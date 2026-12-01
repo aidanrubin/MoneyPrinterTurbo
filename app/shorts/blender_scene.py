@@ -575,7 +575,9 @@ class Show:
         P = self.ambient_period
         kind = shot["kind"]
         # background traffic (cut away during hero/Gary close shots so nothing blocks them)
-        hide_cars = kind in ("hit", "closeup", "charge", "line")
+        hide_cars = kind in ("hit", "closeup", "charge", "line") or (
+            kind == "react" and shot.get("react") in ("none", "glance", "wave", "lost")
+        )
         for c, lane, direction, phase in self.traffic:
             u = (t / self.traffic_period + phase) % 1.0
             c.location = Vector((direction * (-50 + 100 * u), lane, 0.1))
