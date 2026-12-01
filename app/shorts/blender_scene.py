@@ -347,14 +347,28 @@ def build_town(tl):
     # south side: houses facing +Y, trees and lamps
     for i, x in enumerate(range(-30, 31, 8)):
         house(x, -24.0, math.pi, palette[i % 6:] + palette[: i % 6], roofm, dark, glass)
-    trunk = mat("trunk", hex_rgb("#8d5524"), 0.8)
-    leaf = mat("leaf", hex_rgb("#40c057"), 0.7)
-    for x in (-30, -22, -16, 16, 22, 30):
-        cyl(f"trunk{x}", 0.25, 2.2, (x, -7.2, 1.1), trunk)
-        sphere(f"leaf{x}", 1.3, (x, -7.2, 2.9), leaf, subdiv=2)
-    for x in (-19.5, 19.5, 25):
-        cyl(f"trunkN{x}", 0.25, 2.2, (x, 5.6, 1.1), trunk)
-        sphere(f"leafN{x}", 1.3, (x, 5.6, 2.9), leaf, subdiv=2)
+    # greenery: street trees, a tree line peeking over the shop roofs, yard trees
+    rnd = random.Random(21)
+    for x in (-30, -24, -18, -11, 11, 18, 24, 30):
+        tree(x + rnd.uniform(-0.6, 0.6), -7.3, rnd)
+    for x in (-19.5, 17.0, 22.5, 28.0):
+        tree(x, 5.7, rnd, scale=0.9)
+    for x in range(-34, 35, 5):
+        tree(x + rnd.uniform(-1.5, 1.5), 15.5 + rnd.uniform(0, 3), rnd, scale=rnd.uniform(1.4, 1.9))
+    for x in range(-30, 31, 8):
+        tree(x + 3.6, -19.5, rnd, scale=1.1)
+    # flower planters along the shop fronts (kept clear of the hero spot)
+    soil = mat("planter", hex_rgb("#8d5524"), 0.7)
+    flowers = [mat(f"flower{c}", hex_rgb(c), 0.5) for c in ("#ff6b9a", "#ffd43b", "#ff922b", "#cc5de8", "#ffffff")]
+    for x in (-15.6, -10.4, -8.6, -4.4, 4.4, 8.6, 10.4):
+        box(f"planter{x}", (1.3, 0.55, 0.45), (x, 5.95, 0.38), soil, bevel=0.06)
+        sphere(f"bush{x}", 0.42, (x, 5.95, 0.75), mat("bush", hex_rgb("#37b24d"), 0.8), scale=(1.5, 0.7, 0.7))
+        for k in range(4):
+            sphere(f"fl{x}{k}", 0.11, (x - 0.5 + k * 0.33, 5.75, 0.95 + 0.05 * (k % 2)), flowers[(k + int(x)) % 5], subdiv=1)
+    # parked cars, away from where the cast stands
+    for i, (x, y, rot) in enumerate([(-9.5, -2.25, 0), (8.5, -2.25, math.pi), (15.5, -2.25, 0),
+                                     (-18.5, 2.25, math.pi), (12.5, 2.25, 0), (-25, -2.25, math.pi)]):
+        car(f"parked{i}", CAR_COLORS[(i * 2) % len(CAR_COLORS)], (x, y, 0.1), rot)
     lampm = mat("lamp", hex_rgb("#495057"), 0.4)
     bulb = mat("bulb", (1, 0.95, 0.7), 0.3, emit=(1, 0.9, 0.6), strength=2)
     for x in (-9.75, 9.75, -16.25):
@@ -364,6 +378,41 @@ def build_town(tl):
     red = mat("hydrant", hex_rgb("#e03131"), 0.4)
     cyl("hydrant", 0.22, 0.8, (-3.0, 3.4, 0.55), red)
     box("bench", (2.2, 0.7, 0.18), (10.5, 5.2, 0.75), mat("bench", hex_rgb("#a0522d"), 0.7), bevel=0.04)
+
+
+CAR_COLORS = ["#fa5252", "#228be6", "#fab005", "#12b886", "#7950f2", "#fd7e14", "#f06595", "#e9ecef"]
+
+
+def tree(x, y, rnd, scale=1.0):
+    trunk = mat("trunk", hex_rgb("#8d5524"), 0.8)
+    greens = ["#40c057", "#51cf66", "#2f9e44", "#69db7c"]
+    root = empty(f"tree{x:.1f}_{y:.1f}", (x, y, 0))
+    root.scale = (scale, scale, scale)
+    cyl(f"trunk{x:.1f}{y:.1f}", 0.25, 2.4, (0, 0, 1.2), trunk, root)
+    for k in range(3):
+        g = mat(f"leaf{greens[(k + int(x)) % 4]}", hex_rgb(greens[(k + int(x)) % 4]), 0.75)
+        sphere(f"leaf{x:.1f}{y:.1f}{k}", rnd.uniform(0.9, 1.25), (rnd.uniform(-0.5, 0.5), rnd.uniform(-0.4, 0.4), 2.7 + 0.6 * k), g, root, 2)
+
+
+def car(name, color, loc, rot=0.0):
+    """Blocky cartoon car along the X axis; returns its root empty."""
+    root = empty(name, loc)
+    root.rotation_euler = (0, 0, rot)
+    body = mat(f"car{color}", hex_rgb(color), 0.3)
+    glassm = mat("carglass", hex_rgb("#a5d8ff"), 0.1, emit=hex_rgb("#d0ebff"), strength=0.15)
+    tire = mat("tire", hex_rgb("#212529"), 0.8)
+    hub = mat("hub", hex_rgb("#ced4da"), 0.4)
+    head = mat("headlight", (1, 1, 0.8), 0.2, emit=(1, 0.95, 0.7), strength=1.5)
+    box(f"{name}_body", (3.6, 1.7, 0.75), (0, 0, 0.62), body, root, 0.22)
+    box(f"{name}_cab", (2.0, 1.5, 0.7), (-0.2, 0, 1.3), body, root, 0.2)
+    box(f"{name}_wf", (0.08, 1.3, 0.5), (0.82, 0, 1.3), glassm, root, 0.03, rot=(0, -0.35, 0))
+    for side in (-1, 1):
+        box(f"{name}_ws{side}", (1.6, 0.06, 0.45), (-0.2, 0.76 * side, 1.32), glassm, root, 0.03)
+        for wx in (-1.15, 1.15):
+            cyl(f"{name}_t{side}{wx}", 0.38, 0.3, (wx, 0.78 * side, 0.38), tire, root, rot=(math.pi / 2, 0, 0))
+            cyl(f"{name}_h{side}{wx}", 0.18, 0.32, (wx, 0.78 * side, 0.38), hub, root, rot=(math.pi / 2, 0, 0), verts=10)
+        box(f"{name}_hl{side}", (0.06, 0.32, 0.18), (1.8, 0.55 * side, 0.72), head, root, 0.02)
+    return root
 
 
 def house(x, y, rot, palette, roofm, dark, glass):
@@ -417,6 +466,12 @@ class Show:
         for c in [self.hero, *self.neighbors.values()]:
             self.puffs[c.name] = Cloud(f"puff_{c.name}", 9, seed=hash(c.name) % 97)
         self.fog = Cloud("fog", 30, seed=11, color=(0.9, 0.88, 0.97))
+        self.traffic = []
+        for i, (lane, direction, phase) in enumerate([(-1.4, 1, 0.0), (1.4, -1, 0.35), (-1.4, 1, 0.55), (1.4, -1, 0.8)]):
+            c = car(f"traffic{i}", CAR_COLORS[(i * 3 + 1) % len(CAR_COLORS)], (0, lane, 0.1), 0 if direction > 0 else math.pi)
+            self.traffic.append((c, lane, direction, phase))
+        laps = max(1, round(self.T / 12.0))
+        self.traffic_period = self.T / laps
         # light + world
         bpy.ops.object.light_add(type="SUN", location=(0, 0, 30))
         sun = bpy.context.active_object
@@ -519,6 +574,14 @@ class Show:
         self.fog.set(Vector((0, 0, 0)), 0, t)
         P = self.ambient_period
         kind = shot["kind"]
+        # background traffic (cut away during hero/Gary close shots so nothing blocks them)
+        hide_cars = kind in ("hit", "closeup", "charge", "line")
+        for c, lane, direction, phase in self.traffic:
+            u = (t / self.traffic_period + phase) % 1.0
+            c.location = Vector((direction * (-50 + 100 * u), lane, 0.1))
+            c.hide_render = hide_cars
+            for ch in c.children:
+                ch.hide_render = hide_cars
         outro = next((s for s in self.shots if s["kind"] == "outro"), None)
 
         # ---- ambient: everyone puffing (opening, shop strip, outro)

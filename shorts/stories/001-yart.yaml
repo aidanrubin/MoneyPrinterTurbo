@@ -5,7 +5,7 @@
 
 id: 001-yart
 title: "In this town, everyone hits their yart"
-approved: false
+approved: true  # approved by Aidan 2026-12-01 ("the story line is good")
 
 town:
   name: Puffton Hollow            # invented
