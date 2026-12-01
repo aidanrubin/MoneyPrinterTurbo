@@ -1,0 +1,8 @@
+# Extra (free, open-source) deps for the "In this town" shorts generator.
+# Install into the project venv:   uv pip install -r shorts/requirements.txt
+kokoro-onnx==0.6.1   # local Kokoro TTS (Apache-2.0); fallback when Edge TTS is unreachable
+soundfile==0.14.0
+# 3D renderer: Blender (GPL, free). Either install Blender from blender.org and
+# set SHORTS_BLENDER=/path/to/blender, or put the bpy wheel in its own venv:
+#   python3.13 -m venv ~/blendervenv && ~/blendervenv/bin/pip install bpy==5.3.0
+#   export SHORTS_BLENDER_PYTHON=~/blendervenv/bin/python

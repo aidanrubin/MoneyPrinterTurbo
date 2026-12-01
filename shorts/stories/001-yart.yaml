@@ -1,0 +1,136 @@
+# Story spec for one "In this town" doubling short.
+#
+# This file IS the script. `python -m app.shorts script <this file>` prints it
+# for review; `render` refuses to run until `approved: true` is set below.
+
+id: 001-yart
+title: "In this town, everyone hits their yart"
+approved: false
+
+town:
+  name: Puffton Hollow            # invented
+  shops:                          # invented, shown as signs on the shop strip
+    - Yart Mart
+    - Snaccident Deli
+    - Cubeworth Cuts
+    - Gloop & Sons Hardware
+
+hero:
+  name: Benny
+  shirt: "#2f7de1"
+  pants: "#2b3550"
+
+neighbors:
+  - {name: Mrs. Pebble, shirt: "#e0559a", pants: "#4a3b6b", role: waver}
+  - {name: Gary, shirt: "#5bbf4a", pants: "#3d3d3d", role: geeked}
+  - {name: Mailman, shirt: "#3b5bdb", pants: "#1f2a44", role: cougher}
+  - {name: Barber, shirt: "#f08c28", pants: "#333333", role: cougher}
+  - {name: Grandma, shirt: "#b197fc", pants: "#5c5470", role: grandma}
+
+punch_word: "HUSS!"
+
+escalation:
+  # loudness: the shout doubles in volume every hit (the default formula).
+  # effect:   the shout stays the same volume; the effect doubles instead.
+  mode: effect
+  metric: CLOUD SIZE
+  unit: Yartons
+  start: 1
+  pill: "x2 EVERY TIME"
+  fixed_note: "HUSS VOLUME: SAME"   # shown on the stat card in effect mode
+
+voice:
+  engine: auto                    # auto = Edge TTS if reachable, else local Kokoro
+  edge_voice: en-US-AndrewNeural
+  edge_rate: "+22%"
+  kokoro_voice: am_puck
+  kokoro_speed: 1.12
+
+beats:
+  - kind: open
+    shot: town_wide
+    say: "In this town, everyone hits their yart."
+
+  - kind: line
+    shot: shop_strip
+    say: "The mailman hits his yart. The barber hits her yart. Even Grandma hits her yart."
+
+  - kind: line
+    shot: yart_mart
+    say: "So Benny walks into Yart Mart and buys his very first one."
+
+  - kind: hit
+    say: "Benny takes a hit."
+    compare: "a car exhaust"
+    after: "Aww. A tiny little cloud. Cute."
+    react: none
+
+  - kind: hit
+    say: "Second hit."
+    compare: "a burnt pizza oven"
+    after: "Same HUSS. Twice the cloud."
+    react: glance
+
+  - kind: hit
+    say: "Third hit."
+    compare: "a school-dance fog machine"
+    after: "Mrs. Pebble waves it away."
+    react: wave
+
+  - kind: hit
+    say: "Hit number four."
+    compare: "a steam train"
+    after: "The whole street starts coughing. Even Grandma. Grandma started this."
+    react: cough
+
+  - kind: hit
+    say: "Five."
+    compare: "a factory chimney"
+    after: "Snaccident Deli closes early. Nobody can find the door."
+    react: cough_hard
+
+  - kind: hit
+    say: "Six."
+    compare: "a storm cloud"
+    after: "Gary from next door wanders into the cloud."
+    react: lost
+
+  - kind: closeup
+    shot: gary_geeked
+    say: "Gary is not coming back. Gary is gone."
+
+  - kind: charge
+    say: "Benny's yart starts blinking. Pressure building."
+
+  - kind: hit
+    say: "Seven."
+    compare: "a thunderstorm"
+    after: "It starts raining. Indoors. Inside Cubeworth Cuts."
+    react: flee
+
+  - kind: hit
+    say: "Eight."
+    compare: "a hurricane"
+    after: null
+    react: flee
+    news:
+      say: "Breaking news. Puffton Hollow has been replaced by a cloud."
+      ticker: "PUFFTON HOLLOW NOW VISIBLE ONLY AS A CLOUD  •  RESIDENTS REPORT 'HUSS'  •  YART MART SOLD OUT  •"
+
+  - kind: hit
+    say: "Nine."
+    compare: "a weather system"
+    after: "Weather satellites can see Benny now."
+    react: gone
+
+  - kind: hit
+    say: "Ten."
+    compare: "a second sky"
+    after: "The whole town is gone. Just one big, quiet cloud."
+    react: gone
+    final: true
+
+  - kind: outro
+    shot: town_wide_clearing
+    # Ends mid-sentence so it flows straight into the opening line.
+    say: "Slowly, the cloud drifts away. Benny smiles, and lifts his yart again. Because"
