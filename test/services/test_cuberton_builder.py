@@ -167,6 +167,8 @@ class LookAndMotionTest(unittest.TestCase):
 
         from app.cuberton import qc, setup_check
 
+        if not setup_check.ffmpeg_path():
+            self.skipTest("ffmpeg not installed")
         with tempfile.TemporaryDirectory() as tmp:
             dark = os.path.join(tmp, "dark.mp4")
             subprocess.run([setup_check.ffmpeg_path(), "-v", "error", "-f", "lavfi", "-i",
