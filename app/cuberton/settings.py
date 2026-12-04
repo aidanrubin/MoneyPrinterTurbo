@@ -8,7 +8,7 @@ from app.config import config
 _DEFAULTS = {
     "enabled": True,
     "voice_name": "kokoro:am_adam",
-    "voice_rate": 1.3,
+    "voice_rate": 1.05,
     "episodes_file": "cuberton_episodes.json",
     "town_bible_file": "cuberton_town_bible.json",
     "assets_dir": "assets/cuberton",

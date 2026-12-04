@@ -1,0 +1,46 @@
+# Cuberton style rules (read before every build)
+
+The one rulebook for every building, prop, set and townsperson. `style_rules.py`
+checks a .blend against it: `python -m app.cuberton.style_rules path/to/file.blend`.
+
+## Look
+- A chunky toy-block town. Boxes, cylinders and wedges only. Bevels 0.02-0.05.
+- Flat SmoothPlastic colors (roughness 0.4). No textures except the face decals.
+- No realistic detail, dirt, noise or sharp edges.
+
+## Scale (measured from the Paste 4 / Paste 8 builds, 1 Blender unit = 1 stud)
+- R6 townsperson: legs 2, torso 2 (2 wide, 1 deep), head 1.2 tall; about 5.2 studs to the top of the head.
+- Doors: 6.5 tall, 3.0 wide (`kit.DOOR_H`, `kit.DOOR_W`).
+- One storey: 9.0 studs (`kit.STOREY`).
+- Roads: 10 wide with a road_line center dash; sidewalks 3 wide, 0.25 high.
+- Lots sit on the Paste 8 layout grid in 2-stud steps; buildings face the street.
+
+## Palette
+`app/cuberton/palette.json` is the whole palette. Episode prompts use its names
+(grass, road, bakery_wall, house_sky, ...). Add a color only when a request asks
+for one, and give it a name in the file.
+
+## Text
+None in any model. Exceptions: the role-system props (pct_tag, chance_button,
+role_title, word_bubble, word_cards, thesaurus) and the cover/captions added in
+compose. Sign boards are BLANK.
+
+## Light
+The Paste 4 lighting rig (`LOOK` in blender_build.py) and the Standard view
+transform. No per-model lights; lamp bulbs use emission only.
+
+## Silhouette
+Every building needs one bold idea that reads from the town_wide shot in under
+a second: a tower, a giant awning, a giant object on the roof.
+
+## Naming
+`<TYPE>_<id>_<part>[_vN]` with TYPE one of BLD, STR, INT, CHR, PRP, SET, CAM, MARK.
+Example: `BLD_diner_wall_front`, `PRP_trophy_v2`. Registry: `assets/cuberton/kit_registry.json`.
+
+## Versions
+Every new or changed model is a new versioned file; never overwrite. Nothing is
+used in an episode until `python -m app.cuberton --approve <id> <version>`.
+
+## Originality
+Never copy another game's or creator's map, building, character or logo.
+Borrow mechanics only.
