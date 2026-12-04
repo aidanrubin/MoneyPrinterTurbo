@@ -232,6 +232,54 @@ def build_part(ch: Character, part: dict, L: dict, r6: dict):
     ch.add(obj, part["bone"], part["color"])
 
 
+# ---------------------------------------------------------------- hats
+# goopie hats are molded to the head: the crown wraps the top of the block head (sinking past the
+# head top, so no gap ever shows) and the brim grows out of the crown's bottom edge. Every piece
+# rides the Head bone. The spec's sizes give the colour and kind; the head decides the fit.
+
+HAT_SINK = 0.15  # how far a crown reaches down over the head (stays above the brows, keeps the eyes lit)
+
+
+def build_hats_r15(ch: Character, cid: str, hats: list, collection, r15, r6: dict):
+    head_cz = r15.NECK_Z + r15.HEAD / 2
+    top = head_cz + r15.HEAD / 2
+    hh = r15.HEAD / 2
+    for part in hats:
+        name, color = part["name"], part["color"]
+        mat = C.material(color, r6["roughness"])
+        off = part.get("offset", [0, 0, 0])
+        if "brim" in name:
+            back = off[1] > 0  # a backwards cap
+            sx, depth = part["size"][0] * 0.95, part["size"][1]
+            y = (hh + 0.07 + depth / 2 - 0.06) * (1 if back else -1)
+            z = top - HAT_SINK + 0.05
+            obj = C.make_block(f"{cid}_{name}", (sx, depth, 0.07), (0, y, z), mat, collection, 0.03)
+            obj.rotation_euler = (math.radians(-7 if back else 7), 0, 0)  # brim tips down a little
+            ch.add(obj, "Head", color)
+        elif part["shape"] == "cylinder":  # chef's band: a ring around the head top
+            band_h = part["height"]
+            z = top - HAT_SINK + band_h / 2
+            obj = C.make_cylinder(f"{cid}_{name}", hh + 0.17, band_h, (0, 0, z), mat, collection, segments=40,
+                                  bevel=0.03)
+            ch.add(obj, "Head", color)
+            ch.part_info[name] = ((0, 0, z), (2 * hh + 0.34, 2 * hh + 0.34, band_h))
+        elif part["shape"] == "sphere":  # a puff resting on (and sunk into) the piece below it
+            below = next((v for k, v in ch.part_info.items() if k in ("hat",)), None)
+            base = below[0][2] + below[1][2] / 2 if below else top
+            sx, sy, sz = part["size"]
+            obj = C.make_sphere(f"{cid}_{name}", (sx, sy, sz), (0, 0, base + sz * 0.28), mat, collection)
+            ch.add(obj, "Head", color)
+        else:  # a cap crown: a rounded shell one size bigger than the head, sunk over its top
+            crown_h = max(part["size"][2], 0.35) + HAT_SINK - 0.05
+            w = r15.HEAD + 0.14
+            z = top - HAT_SINK + crown_h / 2
+            obj = C.make_block(f"{cid}_{name}", (w, w, crown_h), (0, 0.01, z), mat, collection, 0.24)
+            ch.add(obj, "Head", color)
+            btn = C.make_cylinder(f"{cid}_{name}_button", 0.1, 0.08, (0, 0.01, z + crown_h / 2 + 0.01), mat,
+                                  collection, segments=16, bevel=0.02)
+            ch.add(btn, "Head", color)
+
+
 # ---------------------------------------------------------------- props
 # Built in the arm-down frame: the hand is the arm block's bottom end; a
 # signature pose rotates the arm (and its prop) afterwards.
@@ -379,6 +427,13 @@ R15_STYLE = {
 HAIR_PART_NAMES = ("hair", "bun")
 
 
+def _hair_under(hats: list, st: dict) -> str:
+    """Short hair under a cap shows at the sides; a chef's band covers the head all round (hair would poke out)."""
+    if not hats:
+        return st.get("hair", "messy_fringe")
+    return "none" if any(p.get("shape") == "cylinder" for p in hats) else "buzz"
+
+
 def r15_style(spec: dict) -> dict:
     st = dict(R15_STYLE.get(spec["id"], {}))
     if not st and spec.get("r15"):  # generated townsfolk carry their own pick (render.extra_spec)
@@ -429,7 +484,7 @@ def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
     hats = [p for p in spec.get("parts", []) if p.get("anchor") == "head_top" and not p["name"].startswith(HAIR_PART_NAMES)]
     rspec = {"id": cid, "skin": _hex(spec, "head"), "shirt": shirt, "pants": st.get("pants", _hex(spec, "legs")),
              "pants_kind": st.get("pants_kind", "fabric"), "shoes": st.get("shoes", "#26282E"),
-             "sneakers": st.get("sneakers"), "hair": "buzz" if hats else st.get("hair", "messy_fringe"),
+             "sneakers": st.get("sneakers"), "hair": _hair_under(hats, st),
              "hair_color": st.get("hair_color", "#3B2A1E"), "layer": st.get("layer", "none"),
              "layer_color": _hex(spec, "torso"), "shirt_print": st.get("shirt_print"),
              "print_color": st.get("print_color", "#FFFFFF"), "face_png": face_png,
@@ -441,8 +496,8 @@ def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
     for key, obj in parts.items():
         loc = obj.matrix_basis.translation
         side = "R" if loc.x < 0 else "L"
-        if "hood" in obj.name or "string" in obj.name:
-            bone = "Torso"
+        if ("hood" in obj.name and "hoodie_" not in obj.name) or "string" in obj.name or "hoodie_hem" in obj.name:
+            bone = "Torso"  # the lowered hood and the hem ride the chest; hoodie sleeves follow the arms below
         elif abs(loc.x) >= 1.0 and loc.z < r15.SHOULDER_Z + 0.1:
             bone = f"Forearm.{side}" if loc.z < elbow_z else f"Arm.{side}"
         elif loc.z < r15.HIP_Z - 0.05:
@@ -473,9 +528,11 @@ def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
         if part["name"] == "apron":  # a real 3D apron: bib, skirt, pocket and neck strap, hugging the body
             build_apron(ch, cid, part.get("color") or "#FFFFFF", collection, r15)
             continue
-        if part.get("anchor") == "head_top" and rspec["hair"] != "none":
-            part = dict(part, offset=[a + b for a, b in zip(part.get("offset", [0, 0, 0]), (0, 0, 0.15))])
+        if part in hats:
+            continue  # molded onto the head below
         build_part(ch, part, L15, r6)
+    if hats:
+        build_hats_r15(ch, cid, hats, collection, r15, r6)
     if spec.get("prop"):
         make_prop(ch, spec["prop"], L15, r6)  # in the R15 hand, not where the R6 hand was
     # The skeleton follows the R15 body (joints at its real hip, shoulder, elbow and knee heights), so
