@@ -7,7 +7,7 @@
       "variant": "exception",
       "shape": "solo-skill",
       "exception_cast_id": "narrator_extra",
-      "chant_word": "HUP",
+      "chant_word": "HUSS",
       "stat_card": {"type": "sign", "lines": ["CUBERTON", "POPULATION 214", "JUGGLERS: 213"]},
       "cameos": ["bruno", "brick", "pip", "pearl", "wren", "sal", "fern", "dog"],
       "beats": [

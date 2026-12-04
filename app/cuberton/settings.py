@@ -9,7 +9,6 @@ _DEFAULTS = {
     "enabled": True,
     "voice_name": "kokoro:am_adam",
     "voice_rate": 1.3,
-    "video_provider": "",
     "episodes_file": "cuberton_episodes.json",
     "town_bible_file": "cuberton_town_bible.json",
     "assets_dir": "assets/cuberton",
@@ -38,10 +37,6 @@ def voice_name() -> str:
 
 def voice_rate() -> float:
     return float(_get("voice_rate"))
-
-
-def video_provider() -> str:
-    return str(_get("video_provider"))
 
 
 def episodes_file() -> str:
@@ -73,3 +68,13 @@ def resolve_path(path: str) -> str:
     if os.path.isabs(path):
         return path
     return os.path.join(str(paths.runtime_root()), path)
+
+
+# The [kokoro] section belongs to the shared voice service; these read it the
+# same way app/services/voice.py does, so the package still has one config reader.
+def kokoro_base_url() -> str:
+    return (config.kokoro.get("base_url", "") or "").strip().rstrip("/")
+
+
+def kokoro_api_key() -> str:
+    return config.kokoro.get("api_key", "") or ""

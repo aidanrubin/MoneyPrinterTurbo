@@ -33,6 +33,10 @@ class StageNotImplemented(Exception):
         super().__init__(f"stage '{stage}' is not implemented yet (Paste {paste})")
 
 
+class SetupIncomplete(Exception):
+    """A required external tool is missing; the run stops cleanly (exit 0)."""
+
+
 class StageError(RuntimeError):
     """A stage failed; carries the stage name alongside the original error."""
 
@@ -79,7 +83,23 @@ def stage_script(ctx: dict):
 
 
 def stage_voiceover(ctx: dict):
-    _not_implemented("voiceover")
+    from app.cuberton import voiceover
+
+    script_file = os.path.join(ctx["work_dir"], "script.txt")
+    if not os.path.isfile(script_file):
+        raise FileNotFoundError(f"script not found, run the script stage first: {script_file}")
+    with open(script_file, encoding="utf-8") as f:
+        script_text = f.read().strip()
+
+    voiceover.health_check()
+    narration_path, narration_duration = voiceover.render_narration(script_text, ctx["work_dir"])
+    chant_path = voiceover.render_chant(ctx["episode"], ctx["work_dir"])
+    from app.services import voice
+
+    ctx["narration_file"] = narration_path
+    ctx["narration_duration"] = narration_duration
+    ctx["chant_file"] = chant_path
+    ctx["chant_duration"] = float(voice.get_audio_duration(chant_path))
 
 
 def stage_captions(ctx: dict):
@@ -87,7 +107,69 @@ def stage_captions(ctx: dict):
 
 
 def stage_visuals(ctx: dict):
-    _not_implemented("visuals")
+    from app.cuberton import assets, setup_check, shots
+
+    if not setup_check.check_tools():
+        raise SetupIncomplete("visuals")
+    missing = assets.ensure_pack(ctx["bible"])
+    if missing:
+        raise RuntimeError(
+            f"asset pack incomplete ({len(missing)} missing; run python -m app.cuberton --build-pack first):\n"
+            + "\n".join(missing)
+        )
+    if "narration_duration" not in ctx:
+        raise RuntimeError("no narration duration in the run context; the voiceover stage must run first")
+
+    beats_file = os.path.join(ctx["work_dir"], "beats.json")
+    with open(beats_file, encoding="utf-8") as f:
+        beats = json.load(f)
+    episode = dict(ctx["episode"], beats=beats)
+    targets = shots.beat_targets(ctx["script"], beats, ctx["narration_duration"])
+    by_beat = {t["beat"]: t for t in targets}
+    shot_list = shots.write_shot_list(episode, targets, ctx["bible"])
+    logger.info(f"shot list (work order): {shot_list}")
+
+    loop = shots.loop_beat(episode)
+    problems, found = [], {}
+    for i, beat in enumerate(beats):
+        k = shots.beat_no(beat, i)
+        if k == loop:
+            continue
+        path, missing_problems = shots.find_shot(ctx["episode_no"], k)
+        if missing_problems:
+            problems += missing_problems
+            continue
+        beat_problems = shots.validate_shot(path, dict(beat, beat=k), ctx["bible"], by_beat[k]["target_duration"])
+        problems += [f"beat {k}: {p}" for p in beat_problems]
+        found[k] = path
+    if problems:
+        raise shots.ShotContractError(
+            f"{len(problems)} drop-in problem(s) for episode {ctx['episode_no']} "
+            f"(work order: {shot_list}):\n" + "\n".join(f"  - {p}" for p in problems)
+        )
+
+    entries = []
+    for i, beat in enumerate(beats):
+        k = shots.beat_no(beat, i)
+        shot = found[1] if k == loop else found[k]
+        with open(shots.sidecar_path(shot), encoding="utf-8") as f:
+            source = json.load(f)["source"]
+        entries.append({
+            "beat": k,
+            "shot_file": shot,
+            "target_duration": by_beat[k]["target_duration"],
+            "actual_duration": shots.media_duration(shot),
+            "cast": beat["cast"],
+            "location": beat["location"],
+            "source": source,
+            "loop_of": 1 if k == loop else None,
+        })
+    shots_file = os.path.join(ctx["work_dir"], "shots.json")
+    with open(shots_file, "w", encoding="utf-8") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=2)
+    ctx["shots"] = entries
+    ctx["shots_file"] = shots_file
+    logger.info(f"{len(entries)} shots validated -> {shots_file}")
 
 
 def stage_compose(ctx: dict):
@@ -118,19 +200,24 @@ def run_episode(episode_no: int, stop_at: str | None = None) -> dict:
     if stop_at is not None and stop_at not in STAGES:
         raise ValueError(f"invalid stop_at '{stop_at}', expected one of {STAGES}")
 
-    ctx = {"episode_no": episode_no}
+    ctx = {"episode_no": episode_no, "skipped": []}
     logger.info(f"start cuberton episode: {episode_no}, stop_at: {stop_at}")
     for stage in STAGES:
         logger.info(f"## cuberton stage: {stage}")
         try:
             _STAGE_FUNCS[stage](ctx)
         except StageNotImplemented as e:
-            logger.warning(f"stage '{e.stage}' is not implemented yet (arrives in Paste {e.paste}), stopping here")
+            # Skip and keep going, so later implemented stages still run.
+            logger.warning(f"stage '{e.stage}' is not implemented yet (arrives in Paste {e.paste}), skipping")
+            ctx["skipped"].append(e.stage)
+        except SetupIncomplete:
+            logger.warning(f"stage '{stage}' stopped: setup incomplete (see above); nothing was written")
             return ctx
         except Exception as e:
             logger.error(f"cuberton stage '{stage}' failed: {e}")
             raise StageError(stage, e) from e
-        logger.success(f"## cuberton stage finished: {stage}")
+        else:
+            logger.success(f"## cuberton stage finished: {stage}")
         if stage == stop_at:
             logger.info(f"stop_at '{stop_at}' reached, stopping")
             break
