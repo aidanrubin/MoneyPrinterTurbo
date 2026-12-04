@@ -42,3 +42,78 @@ def speed_lines_dir(width: int, height: int, cache_root: str) -> str:
         if not os.path.exists(p):
             speed_lines_frame(width, height, seed=k * 17 + 3).save(p)
     return out
+
+
+# ---------------------------------------------------------------- FX kit (one-shot bursts)
+
+BURST_FPS = 30
+
+
+def _star(d, cx, cy, r, fill):
+    """A four-point sparkle star: two thin diamonds crossed."""
+    w = r * 0.22
+    d.polygon([(cx, cy - r), (cx + w, cy), (cx, cy + r), (cx - w, cy)], fill=fill)
+    d.polygon([(cx - r, cy), (cx, cy - w), (cx + r, cy), (cx, cy + w)], fill=fill)
+
+
+def sparkle_frames(width: int, height: int, seed: int = 0, n_stars: int = 14, seconds: float = 0.45):
+    """Sparkle burst (FX kit): 8-16 white and pale-yellow four-point stars around the frame's upper middle that
+    pop in (overshoot), twinkle and fade."""
+    rnd = random.Random(seed)
+    stars = []
+    for k in range(n_stars):
+        a = rnd.uniform(0, 2 * math.pi)
+        rr = rnd.uniform(0.18, 0.42) * width
+        stars.append((width / 2 + math.cos(a) * rr, height * 0.42 + math.sin(a) * rr * 1.3,
+                      rnd.uniform(0.035, 0.07) * width, rnd.uniform(0, 0.12),
+                      (255, 255, 255) if k % 3 else (255, 236, 140)))
+    frames = []
+    n = max(2, int(round(seconds * BURST_FPS)))
+    for f in range(n):
+        t = f / (n - 1)
+        img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        for x, y, r, delay, col in stars:
+            u = max(0.0, min(1.0, (t - delay) / (1 - delay)))
+            if u <= 0:
+                continue
+            s = (1.35 * math.sin(min(u, 0.35) / 0.35 * math.pi / 2)) if u < 0.35 else (1.35 - 0.35 * (u - 0.35) / 0.65)
+            alpha = int(255 * (1.0 if u < 0.6 else max(0.0, 1 - (u - 0.6) / 0.4)))
+            _star(d, x, y, r * s, col + (alpha,))
+        frames.append(img.filter(ImageFilter.GaussianBlur(0.6)))
+    return frames
+
+
+def impact_frames(width: int, height: int, seed: int = 0, seconds: float = 0.3):
+    """Impact puff (FX kit): a ring of white cartoon cloud balls that spreads out low in the frame and fades."""
+    rnd = random.Random(seed)
+    n = max(2, int(round(seconds * BURST_FPS)))
+    balls = [(rnd.uniform(-1, 1), rnd.uniform(0.7, 1.25), rnd.uniform(-1, 1)) for _ in range(14)]
+    frames = []
+    for f in range(n):
+        t = f / (n - 1)
+        img = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        spread = 0.12 + 0.3 * (1 - (1 - t) ** 3)
+        alpha = int(240 * (1 - t ** 2))
+        for bx, bs, by in balls:
+            x = width / 2 + bx * spread * width
+            y = height * 0.8 + by * 0.025 * height - (1 - abs(bx)) * 0.03 * height - t * 0.04 * height
+            r = width * 0.08 * bs * (1 - 0.35 * t)
+            d.ellipse((x - r, y - r, x + r, y + r), fill=(255, 255, 255, alpha), outline=(40, 40, 50, alpha // 3),
+                      width=3)
+        frames.append(img)
+    return frames
+
+
+BURSTS = {"sparkles": sparkle_frames, "impact": impact_frames}
+
+
+def burst_dir(kind: str, width: int, height: int, cache_root: str) -> str:
+    """Cached one-shot burst frames (b_000.png ...) at BURST_FPS; returns the directory."""
+    out = os.path.join(cache_root, f"{kind}_{width}x{height}")
+    os.makedirs(out, exist_ok=True)
+    if not os.path.exists(os.path.join(out, "b_000.png")):
+        for k, im in enumerate(BURSTS[kind](width, height, seed=7)):
+            im.save(os.path.join(out, f"b_{k:03d}.png"))
+    return out

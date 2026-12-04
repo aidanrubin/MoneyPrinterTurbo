@@ -228,3 +228,23 @@ class CutPaceTest(unittest.TestCase):
         insert = {"id": 2, "shots": [{"shot": "INSERT"}]}
         self.assertEqual(len(timeline.paced_shots(held, 9.0, 1.1)), 1)
         self.assertEqual(len(timeline.paced_shots(insert, 4.0, 1.1)), 1)
+
+
+class FxKitTest(unittest.TestCase):
+    def test_bursts_follow_the_shot(self):
+        from app.cuberton import render
+
+        reveal = render.fx_bursts({"shot": "REVEAL HOLD", "action": "Rue lifts the bag"}, [], 8.0)
+        self.assertEqual([b["kind"] for b in reveal], ["sparkles"])
+        fall = render.fx_bursts({"shot": "MEDIUM", "action": "Vern walks"}, [{"act": "fall_over", "start": 1.0}], 4.0)
+        self.assertEqual([b["kind"] for b in fall], ["impact"])
+        self.assertEqual(render.fx_bursts({"shot": "MEDIUM", "action": "Vern walks"}, [], 4.0), [])
+
+    def test_burst_frames_are_transparent_overlays(self):
+        from app.cuberton import fx
+
+        for kind in fx.BURSTS:
+            frames = fx.BURSTS[kind](108, 192, seed=1)
+            self.assertGreaterEqual(len(frames), 6)
+            self.assertEqual(frames[0].mode, "RGBA")
+            self.assertEqual(frames[0].getpixel((0, 0))[3], 0)

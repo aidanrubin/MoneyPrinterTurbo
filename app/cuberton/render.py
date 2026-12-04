@@ -222,6 +222,27 @@ def background_crowd_size(shot: dict, cast: list) -> int:
     return BG_CROWD.get((shot.get("shot") or "").upper(), 0)
 
 
+WOW_WORDS = re.compile(r"\b(reveal|reveals|glow|glows|sparkl\w*|gasp\w*|wow|found|shin\w*|biggest|huge|gold\w*)\b", re.I)
+IMPACT_SFX = re.compile(r"thud|slam|crash|bonk|boom|achoo", re.I)
+
+
+def fx_bursts(shot: dict, actions: list, dur: float) -> list[dict]:
+    """FX kit one-shots for a shot (times from the shot's first visible frame): sparkles on reveals and "wow"
+    beats, an impact puff on falls, drops, jumps and thuds. A shot's own "bursts" list wins."""
+    if shot.get("bursts") is not None:
+        return list(shot["bursts"])
+    out = []
+    kind = (shot.get("shot") or "").upper()
+    if kind == "REVEAL HOLD" or WOW_WORDS.search(shot.get("action") or ""):
+        out.append({"kind": "sparkles", "at": round(min(dur * 0.5, 1.0 if kind == "REVEAL HOLD" else 0.25), 2)})
+    hit = next((a for a in actions if a.get("act") in ("fall_over", "drop", "jump")), None)
+    if hit is not None:
+        out.append({"kind": "impact", "at": round(min(dur - 0.3, float(hit.get("start", 0)) + 0.35), 2)})
+    elif any(IMPACT_SFX.search(c.get("file", "")) for c in shot.get("sfx", []) or []):
+        out.append({"kind": "impact", "at": 0.1})
+    return out
+
+
 def sky_preset_for(episode: dict, shot: dict) -> str:
     """One sky change per episode: sunset from the twist beat on. The LOOP shot goes back to day so the
     last frame still matches the first. A shot's own sky_preset wins."""
@@ -322,6 +343,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"), "snap_zoom": bool(shot.get("snap_zoom")),
         "speed_lines": bool(shot.get("speed_lines", (shot.get("shot") or "") in ("REACTION", "REVEAL HOLD")
                                        or shot["index"] == 1 or any(a.get("act") == "run" for a in actions))),
+        "bursts": fx_bursts(shot, actions, dur),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
         "engine": settings.preview_engine() if preview else settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
         "look": LOOK, "action_lib": ACTION_LIB_VERSION, "sky_preset": sky_preset_for(episode, shot),
@@ -346,18 +368,31 @@ def encode(job: dict, out_mp4: str) -> str:
     vf = f"scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
-    if job.get("speed_lines"):
+    if job.get("speed_lines") or job.get("bursts"):
         from app.cuberton import fx
 
-        sl = fx.speed_lines_dir(WIDTH, HEIGHT, os.path.dirname(job["out_dir"]))
-        t0 = float(job.get("pad_seconds", 0))
-        t1 = t0 + float(job.get("speed_lines_seconds", 0.4))
-        graph = (f"[0:v]scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}[bg];"
-                 f"[1:v]fps={FPS},format=rgba[sl];"
-                 f"[bg][sl]overlay=0:0:shortest=0:enable='between(t,{t0:.3f},{t1:.3f})',format=yuv420p[v]")
-        cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern,
-               "-stream_loop", "-1", "-framerate", "12", "-i", os.path.join(sl, "sl_%d.png"),
-               "-filter_complex", graph, "-map", "[v]", "-shortest",
+        cache = os.path.dirname(job["out_dir"])
+        pad = float(job.get("pad_seconds", 0))
+        inputs, chain, last = [], [f"[0:v]scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}[v0]"], "v0"
+        if job.get("speed_lines"):
+            sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
+            t1 = pad + float(job.get("speed_lines_seconds", 0.4))
+            inputs += ["-stream_loop", "-1", "-framerate", "12", "-i", os.path.join(sl, "sl_%d.png")]
+            k = len(inputs) // 6
+            chain += [f"[{k}:v]fps={FPS},format=rgba[o{k}]",
+                      f"[{last}][o{k}]overlay=0:0:shortest=0:enable='between(t,{pad:.3f},{t1:.3f})'[v{k}]"]
+            last = f"v{k}"
+        for b in job.get("bursts", []):  # FX kit one-shots: sparkles, impact puff
+            bd = fx.burst_dir(b["kind"], WIDTH, HEIGHT, cache)
+            t0 = pad + float(b.get("at", 0.0))
+            inputs += ["-framerate", str(fx.BURST_FPS), "-start_number", "0", "-i", os.path.join(bd, "b_%03d.png")]
+            k = len(inputs) // 6
+            chain += [f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.3f}/TB[o{k}]",
+                      f"[{last}][o{k}]overlay=0:0:eof_action=pass[v{k}]"]
+            last = f"v{k}"
+        chain[-1] = chain[-1][: chain[-1].rindex("[")] + ",format=yuv420p[v]"
+        cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, *inputs,
+               "-filter_complex", ";".join(chain), "-map", "[v]", "-t", f"{(job['frames'] - 1) / job['fps']:.3f}",
                "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
