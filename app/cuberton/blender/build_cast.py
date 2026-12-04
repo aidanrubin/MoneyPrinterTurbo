@@ -378,6 +378,8 @@ HAIR_PART_NAMES = ("hair", "bun")
 
 def r15_style(spec: dict) -> dict:
     st = dict(R15_STYLE.get(spec["id"], {}))
+    if not st and spec.get("r15"):  # generated townsfolk carry their own pick (render.extra_spec)
+        return dict(spec["r15"])
     if not st:  # kit characters: a stable pick from the id
         import zlib
 

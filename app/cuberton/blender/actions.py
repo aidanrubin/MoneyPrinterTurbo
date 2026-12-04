@@ -19,7 +19,7 @@ R = math.radians
 ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head_right", "look_down", "look_up",
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
-                "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up")
+                "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by")
 
 
 def _pb(rig, name):
@@ -75,6 +75,9 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     dog = rig.pose.bones.get("Body") is not None
     rnd = random.Random(seed)
     a = act
+    forward = a == "walk_by"  # a background passer-by: walks the way they face (the rig is turned sideways)
+    if forward:
+        a = "walk_cycle"
     if a in ("idle",):
         # Alive, not frozen: a bob, a glance one way then the other, and a small arm sway.
         _bob(rig, start, end, fps, 0.05, rnd.uniform(0.8, 1.1), "Body" if dog else "Hips")
@@ -103,7 +106,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         rig.keyframe_insert("location", frame=start)
         import mathutils
 
-        dirv = rig.matrix_world.to_3x3() @ mathutils.Vector((1, 0, 0))
+        dirv = rig.matrix_world.to_3x3() @ mathutils.Vector((0, -1, 0) if forward else (1, 0, 0))
         rig.location = loc0 + dirv * speed * (end - start) / fps
         rig.keyframe_insert("location", frame=end)
         rig.location = loc0

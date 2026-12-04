@@ -148,13 +148,26 @@ def generated_faces(mouth: str = "flat") -> tuple[str, str]:
     return decal, os.path.join(d, "faces")
 
 
+CROWD_LOOKS = (
+    {"hair": "messy_fringe", "layer": "hoodie", "pants_kind": "denim"},
+    {"hair": "ponytail", "layer": "sweater", "pants_kind": "fabric"},
+    {"hair": "buzz", "layer": "jacket", "pants_kind": "denim"},
+    {"hair": "long_wavy", "layer": "none", "pants_kind": "sweats"},
+    {"hair": "spiky", "layer": "hoodie", "pants_kind": "sweats"},
+    {"hair": "layered_bob", "layer": "jacket", "pants_kind": "fabric"},
+)
+
+
 def extra_spec(seed: int) -> dict:
     rnd = random.Random(seed)
     skin = rnd.choice(EXTRA_SKIN)
     shirt = rnd.choice(EXTRA_SHIRT)
     hair = rnd.choice(("#23272E", "#5C3A21", "#8B5A3C", "#E8C27A"))
+    # goopie review: a varied R15 crowd (six looks), never the same box-hair extra twice in a row
+    look = CROWD_LOOKS[seed % len(CROWD_LOOKS)]
+    r15 = dict(look, hair_color=hair, sneakers=rnd.choice(("#FFFFFF", "#26282E", "#EF3E36", "#3B6FD8")))
     return {"mouth": rnd.choice(("smile", "flat", "small_smile")),
-            "height_scale": rnd.uniform(0.9, 1.05),
+            "height_scale": rnd.uniform(0.86, 1.08), "r15": r15,
             "colors": {"head": skin, "torso": shirt, "arms": shirt, "legs": rnd.choice(EXTRA_LEGS)},
             "parts": [{"name": "hair", "shape": "box", "size": [1.25, 1.25, rnd.choice((0.3, 0.5, 0.8))],
                        "color": hair, "anchor": "head_top", "bone": "Head"}]}
@@ -254,7 +267,11 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         for j, m in enumerate(bg):
             m["uid"], m["background"] = f"bg{j}", True
             acts = ("idle", "talk_gesture", "wave", "idle", "nod", "cheer", "idle", "point")
-            actions.append({"who": m["uid"], "act": acts[(shot["index"] + j) % len(acts)], "start": 0.0, "end": dur})
+            act = acts[(shot["index"] + j) % len(acts)]
+            if j % 3 == 1:  # goopie review: a walking crowd, passers-by crossing behind the action
+                act = "walk_by"
+                m["yaw"] = 90 if (shot["index"] + j) % 2 else -90
+            actions.append({"who": m["uid"], "act": act, "start": 0.0, "end": dur})
         members = members + bg
     expressions = dict(shot.get("expressions", {}))
     for a in actions:

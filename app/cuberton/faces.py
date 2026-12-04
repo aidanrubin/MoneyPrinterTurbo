@@ -112,7 +112,7 @@ def render_face_set(char_dir: str, mouth: str) -> list[str]:
 # ---------------------------------------------------------------- Paste 11 swap set
 # Extra decals for the automatic renderer, drawn from the same parts and written
 # next to the Paste 4 faces (new files only; nothing existing is touched).
-FACE_STYLE = 3  # 2 = goopie rulebook: eye shine, brows on every face, bigger eyes
+FACE_STYLE = 4  # 2 = goopie rulebook: eye shine, brows on every face, bigger eyes
 SWAP_EXPRESSIONS = ("neutral", "blink", "happy", "surprised", "worried", "sleeping", "deadpan", "talk")
 
 
@@ -168,10 +168,11 @@ TEAR, SWEAT, HEART, STAR, CHEEK = (90, 170, 255, 255), (120, 200, 255, 255), (23
 
 def _brows(draw, left, right, lift=0):
     """left/right: (outer dy, inner dy) in px; positive = lower."""
-    y = 0.42 * HEIGHT - EYE_H / 2 - 18 - lift
+    # clear gap above the eye (a brow touching the eye reads as a scowl on every neutral face)
+    y = EYE_CENTERS[0][1] * HEIGHT - EYE_H / 2 - 28 - lift
     for fx, (o, i), sgn in ((0.36, left, -1), (0.64, right, 1)):
         cx = fx * WIDTH
-        draw.line((cx + 36 * sgn, y + o, cx - 36 * sgn, y + i), fill=INK, width=LINE + 2)
+        draw.line((cx + 32 * sgn, y + o, cx - 32 * sgn, y + i), fill=INK, width=LINE - 4)
 
 
 def _closed_arc(draw, cx, cy, up=True):

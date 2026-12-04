@@ -61,9 +61,11 @@ def add_sky(scene):
 # sharp sun shadows, a hint of background blur only on close shots. "drizzle" keeps the softer earlier look.
 LOOKS = {
     "goopie": {"haze": 0.12, "bloom": 0.15, "sun_angle": 2.0, "exposure": -0.2, "fstop_close": 4.0,
-               "fstop_medium": 8.0, "saturation": 1.18, "clouds": "puffs", "skyline": True},
+               "fstop_medium": 8.0, "saturation": 1.18, "clouds": "puffs", "skyline": True,
+               "flat_foliage": True},
     "drizzle": {"haze": 0.35, "bloom": 0.35, "sun_angle": 6.0, "exposure": -0.35, "fstop_close": 0.9,
-                "fstop_medium": 1.6, "saturation": 1.0, "clouds": "painted", "skyline": False},
+                "fstop_medium": 1.6, "saturation": 1.0, "clouds": "painted", "skyline": False,
+                "flat_foliage": False},
 }
 LOOK = LOOKS[os.environ.get("CUBERTON_LOOK", "goopie")]
 
@@ -336,6 +338,20 @@ def surface_material(src, surf):
         ramp.color_ramp.elements[1].color = (0.95, 0.95, 0.93, 1.0)
         nt.links.new(fr.outputs[0], ramp.inputs["Fac"])
         color = ramp.outputs["Color"]
+    elif surf in ("grass", "leaves") and LOOK.get("flat_foliage"):
+        # goopie review: foliage in two clean flat greens (big soft patches), no mottled fine noise
+        noise = N("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = {"grass": 0.18, "leaves": 0.9}[surf]
+        noise.inputs["Detail"].default_value = 0.0
+        nt.links.new(uv, noise.inputs["Vector"])
+        ramp = N("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = "CONSTANT"
+        ramp.color_ramp.elements[1].position = 0.52
+        ramp.color_ramp.elements[0].color = _shade(base, 0.93)
+        ramp.color_ramp.elements[1].color = _shade(base, 1.05)
+        nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        color = ramp.outputs["Color"]
+        rough = 0.8
     elif surf in ("asphalt", "grass", "leaves", "grain"):
         noise = N("ShaderNodeTexNoise")
         noise.inputs["Scale"].default_value = {"asphalt": 9.0, "grass": 0.35, "leaves": 1.6, "grain": 1.2}[surf]
@@ -1119,8 +1135,9 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         if shot in ("WIDE", "LOOP"):
             loc, tgt = P, T
         elif shot == "MEDIUM" and focus_rig is not None:
+            # goopie review: the subject fills 40-55% of the frame width, with set around them
             lens = 28
-            loc, tgt = span_frame(flat, base_z - 0.1 * body_s, top_z + 0.5 * body_s, lens, min_span=5.5)
+            loc, tgt = span_frame(flat, base_z - 1.4 * body_s, top_z + 1.8 * body_s, lens, min_span=9.0)
         elif shot == "MEDIUM":
             loc, tgt, lens = chest + flat * 8.0 + Vector((0, 0, 0.8)), chest + Vector((0, 0, 0.4)), 35
         elif shot == "REACTION" and focus_rig is not None:
@@ -1500,6 +1517,14 @@ def render_job(job: dict) -> dict:
         else:
             mcoll, rig = append_character(member)
         uid = member.get("uid", member["id"])
+        bones = rig.data.bones
+        if bones.get("Arm.R") is not None and bones.get("Forearm.R") is None:
+            # goopie review: one body style everywhere. A humanoid without elbows is the old R6 body.
+            msg = f"{uid} is on the old R6 body ({member.get('blend', 'generated')}); rebuild it on R15"
+            report.setdefault("old_bodies", []).append(uid)
+            if os.environ.get("CUBERTON_REQUIRE_R15", "1") != "0":
+                raise RuntimeError(msg)
+            C.log("WARNING " + msg)
         rigs[uid] = rig
         colls[uid] = mcoll
         if "dog" not in rigs:  # Willa's master walks Dice: his rig answers to "dog" too
