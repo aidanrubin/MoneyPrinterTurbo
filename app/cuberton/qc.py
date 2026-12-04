@@ -230,8 +230,8 @@ def run_all(ctx: dict, final: str | None = None, raise_on_fail: bool = True) -> 
     record("no_music", not music and not uploads, {"music_inputs": len(music), "upload_post_imports": uploads})
 
     if schema2:
-        names = script_mod.narrator_name_violations([w["word"] for w in words] + [" ".join(w["word"] for w in words)])
-        record("narrator_never_named", not names, names or "never named")
+        names = script_mod.narrator_name_violations(" ".join(w["word"] for w in words))
+        record("narrator_named_only_in_intro", not names, names or "named only in his intro")
         if not frame_is_black(final, 0.0):
             record("frame0_not_black", True, "frame 0 shows the hook picture")
         else:

@@ -165,8 +165,9 @@
         "never a distinctive silhouette",
         "no fingers"
       ],
-      "never_named": true,
-      "note": "On-screen townsperson who is NEVER named: not in narration, captions, sidecars or on screen. Narration refers to him only as I, me, my. Dice is his dog and lives at his house."
+      "never_named": false,
+      "spoken_name": "Joe",
+      "note": "On-screen townsperson named Joe. He says it once, in beat 1: My name is Joe. Nobody in town has ever said it; no other line, caption or screen text names him. Otherwise narration is I, me, my. Dice is his dog and lives at his house."
     }
   ],
   "locations": [
@@ -251,7 +252,7 @@
   "continuity_facts": [
     {
       "id": "narrator_never_named",
-      "fact": "The narrator is an on-screen townsperson who is never named. Only I, me, my.",
+      "fact": "The narrator is an on-screen townsperson named Joe. He says it once per episode (My name is Joe.); nobody in town ever says it.",
       "since_episode": 6
     },
     {

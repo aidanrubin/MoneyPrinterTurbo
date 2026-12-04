@@ -520,7 +520,7 @@ def format_checks(episode: dict, words: int | None = None) -> tuple[list[str], l
     names = script_mod.narrator_name_violations(" ".join(b["line"] for b in beats)) \
         if hasattr(script_mod, "narrator_name_violations") else []
     if names:
-        fails.append(f"the narrator is named: {names}")
+        fails.append(f"the narrator is named outside his intro: {names}")
     if episode.get("ending") not in ("loop", "cliffhanger"):
         fails.append("no ending set")
     end = beats[-1]["t_end"] + (episode.get("tail_seconds", 0) if episode.get("ending") == "cliffhanger" else 0)
@@ -571,7 +571,7 @@ def lore_path() -> str:
 
 
 SEED_LORE = [
-    "The narrator is never named. Dice is his dog and lives at his house.",
+    "The narrator is Joe. He says it once, in beat 1: My name is Joe. Nobody in town has ever said it. Dice is his dog and lives at his house.",
     "Every morning at nine a chance button picks INNOCENT, SHERIFF or MURDERER; whoever gets an item has to use it.",
     "Nobody knows what the percentages are of.",
     "Grandma Opal has been at 2% for sixty years.",
@@ -666,7 +666,8 @@ ROUGH_SYSTEM = """You write EPISODE PROMPTs for Cuberton, an original blocky-tow
 format. Fill the template exactly. Rules: one hook said by the narrator in the first 2 s ("In this town, ..."); every
 beat escalates that hook; recurring cast cameos (Mayor Petra, Enzo the baker, Dozer, Grandma Opal, Officer Rue, Vern
 the barber, Jett, Willa, Dice the cube dog); a twist that keeps the premise; loop or cliffhanger ending; 70-80 s;
-170-200 narrated words; the narrator is never named and is the only voice; slow flat deadpan, never explain the joke.
+170-200 narrated words; the narrator is Joe: beat 1 ends "My name is Joe." right after the rule, nobody else ever
+says his name, and he is the only voice; slow flat deadpan, never explain the joke.
 Use only these places: corner, bakery, green, townhall, main_street, town_wide, barbershop, opal_porch,
 narrator_house, townhall_clock; and these shot types: WIDE, MEDIUM, CLOSE-UP, REACTION, INSERT, HIGH ANGLE,
 LOW ANGLE, DICE LOW, TOP-DOWN, OVER-SHOULDER, PULL-BACK REVEAL, REVEAL HOLD, LOOP."""

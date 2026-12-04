@@ -180,3 +180,23 @@ class LookAndMotionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NarratorNameTest(unittest.TestCase):
+    def test_joe_only_in_his_intro(self):
+        from app.cuberton import script
+
+        self.assertEqual(script.narrator_name_violations("In this town, you get one best friend. Ever. My name is Joe."), [])
+        self.assertTrue(script.narrator_name_violations("Willa looked at Joe."))
+        self.assertTrue(script.narrator_name_violations("My name is Joe. Joe said no."))
+        self.assertTrue(script.narrator_name_violations("They call me the quiet one."))
+
+    def test_ep9_prompt_has_intro(self):
+        fields = make.parse_prompt(Path("app/cuberton/prompts/ep009.md").read_text(encoding="utf-8"))
+        self.assertIn("My name is Joe.", str(fields))
+
+    def test_ep9_format_checks_allow_intro(self):
+        fields = make.parse_prompt(Path("app/cuberton/prompts/ep009.md").read_text(encoding="utf-8"))
+        episode, _ = make.build_episode(fields, 9)
+        fails, _ = make.format_checks(episode)
+        self.assertFalse([f for f in fails if "named" in f], fails)
