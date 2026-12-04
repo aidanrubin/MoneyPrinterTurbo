@@ -280,7 +280,7 @@ def _llm_prompts(episode: dict, bible: Bible) -> tuple[str, str]:
     details = [
         f"Premise line (first and last line, word for word): {premise_line(episode)}",
         f"Hook: {episode['hook']}",
-        f"Cameos, in order:\n" + "\n".join(cast),
+        "Cameos, in order:\n" + "\n".join(cast),
     ]
     if episode["shape"] == "two-faction":
         details.append(

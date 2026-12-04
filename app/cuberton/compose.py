@@ -533,7 +533,7 @@ def compose_v2(ctx: dict, bed_file: str | None = None) -> dict:
         zoom = PUNCH_SCALE if s.get("punch") else (1.02 if shake_t is not None else 1.0)
         if zoom != 1.0:
             zw, zh = int(WIDTH * zoom) // 2 * 2, int(HEIGHT * zoom) // 2 * 2
-            x = f"(iw-ow)/2"
+            x = "(iw-ow)/2"
             if shake_t is not None:
                 x = f"(iw-ow)/2+if(between(t\\,{shake_t:.3f}\\,{shake_t + 1.0 / FPS:.3f})\\,{SHAKE_PX}\\,0)"
             fx += f",scale={zw}:{zh},crop={WIDTH}:{HEIGHT}:{x}:(ih-oh)/2"

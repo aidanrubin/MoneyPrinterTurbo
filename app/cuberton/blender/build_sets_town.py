@@ -84,7 +84,7 @@ def build_town_wide():
         K.box(f"STR_tw_road_x{i}", (half * 2, road, 0.08), (0, off, 0.0), P["road"], bevel=0)
         K.box(f"STR_tw_road_y{i}", (road, half * 2, 0.08), (off, 0, 0.01), P["road"], bevel=0)
     K.kit_crosswalk("tw_corner", 6, (0, -4.2, 0.02))
-    named = {
+    named = {  # noqa: F841 (block layout notes)
         (1, 0): ("crumb", "#F6C9A0", "#E85D75", 9), (-1, 0): ("vern", "#A7D8F0", "#E8433F", 9),
         (-1, -1): ("homes", None, None, 0), (1, -1): ("green", None, None, 0), (0, 2): ("townhall", None, None, 0),
     }
@@ -95,7 +95,7 @@ def build_town_wide():
         for by in range(-3, 3):
             cx = -half + (bx + 3) * (block + road) + road / 2 + block / 2
             cy = -half + (by + 3) * (block + road) + road / 2 + block / 2
-            key = (bx if bx < 0 else bx + 1 - 1, by)
+            _key = (bx if bx < 0 else bx + 1 - 1, by)
             if (bx, by) == (0, -1):
                 # Cuberton Green (front-right of The Corner): park + pond.
                 K.box("SET_tw_green", (block, block, 0.15), (cx, cy, 0.05), "#5DBB52", bevel=0)
@@ -262,7 +262,7 @@ def build_townhall_clock():
     K.box("BLD_clock_tower", (16, 6, 30), (0, 3.2, 10), P["townhall_wall"])
     K.box("BLD_clock_trim", (16.6, 6.6, 0.8), (0, 3.2, 24.6), P["townhall_roof"])
     K.wedge("BLD_clock_spire", 17, 7, 6, (0, 3.2, 25), P["townhall_roof"], rot=(0, 0, 0))
-    face = K.cyl("PRP_clock_face", 5.0, 0.4, (0, 0.0, 14.0), P["clock_face"], rot=(math.radians(90), 0, 0), segments=48)
+    K.cyl("PRP_clock_face", 5.0, 0.4, (0, 0.0, 14.0), P["clock_face"], rot=(math.radians(90), 0, 0), segments=48)
     C.make_torus("PRP_clock_rim", 5.0, 0.3, (0, -0.15, 14.0), K.mat(P["townhall_roof"]), K._c(),
                  rotation=(math.radians(90), 0, 0))
     # Hands as separate objects (animatable), pivot at the center. NO numerals, only 12 blank ticks.

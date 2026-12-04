@@ -255,7 +255,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
                 cand = list(frame_for(f2))
                 cand[0] = Vector(cand[0]) + Vector((0, 0, lift))
                 if cand[3]:
-                    cand[3] = [(f, Vector(l) + Vector((0, 0, lift)), t, ln) for f, l, t, ln in cand[3]]
+                    cand[3] = [(f, Vector(cl) + Vector((0, 0, lift)), t, ln) for f, cl, t, ln in cand[3]]
                 prop_only = shot == "INSERT" and bool(job.get("_insert_point"))
                 free = line_is_free(Vector(cand[0]), Vector(cand[1]), focus_rig, prop_only,
                                     job.get("_prop_names", ()))
@@ -276,8 +276,8 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     C.look_at(cam_obj, tgt)
     cam_obj.data.lens = lens
     if moves:
-        for f, l, t, ln in moves:
-            cam_obj.location = clear_camera(Vector(l), Vector(t))
+        for f, ml, t, ln in moves:
+            cam_obj.location = clear_camera(Vector(ml), Vector(t))
             C.look_at(cam_obj, t)
             cam_obj.data.lens = ln
             cam_obj.keyframe_insert("location", frame=f)

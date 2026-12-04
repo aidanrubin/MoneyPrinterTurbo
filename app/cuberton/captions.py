@@ -12,8 +12,6 @@ import re
 
 from loguru import logger
 
-from app.cuberton import settings
-
 ASS_WIDTH, ASS_HEIGHT = 1080, 1920
 FONT_CANDIDATES = ("Archivo Black", "Arial Black", "DejaVu Sans")
 FONT_DIRS = (

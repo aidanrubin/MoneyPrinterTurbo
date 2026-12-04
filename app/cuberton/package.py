@@ -154,7 +154,7 @@ def package(ctx: dict) -> dict:
     with open(os.path.join(ctx["work_dir"], "script.txt"), encoding="utf-8") as f:
         script_text = f.read().strip()
     produced = {e["episode_no"]: e for e in load_produced()}
-    hook_sentence = episode.get("hook_sentence") or f"Nobody here thinks this is strange."
+    hook_sentence = episode.get("hook_sentence") or "Nobody here thinks this is strange."
     caption = post_caption(episode)
 
     lines = [

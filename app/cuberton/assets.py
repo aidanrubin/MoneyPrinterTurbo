@@ -125,7 +125,7 @@ def build_pack(bible: Bible | None = None) -> list[str]:
     if not missing:
         return []
     missing_chars = [c for c in bible.cast_ids() if any(p in missing for p in character_files(c))]
-    missing_sets = [l for l in bible.location_ids() if any(p in missing for p in location_files(l))]
+    missing_sets = [loc for loc in bible.location_ids() if any(p in missing for p in location_files(loc))]
     if welcome_sign_path() in missing:
         missing_sets.append(WELCOME_SIGN)
     extras = []

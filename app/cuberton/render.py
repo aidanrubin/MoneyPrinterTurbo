@@ -25,7 +25,7 @@ from loguru import logger
 from PIL import Image, ImageDraw, ImageFont
 
 from app.cuberton import assets, settings, shot_types
-from app.cuberton.blender_build import BUILD_SPEC, R6, LOOK, _run_blender
+from app.cuberton.blender_build import R6, LOOK, _run_blender
 
 ACTION_LIB_VERSION = "1"
 WIDTH, HEIGHT, FPS = 1080, 1920, 30

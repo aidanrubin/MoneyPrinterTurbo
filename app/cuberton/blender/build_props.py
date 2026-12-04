@@ -64,7 +64,7 @@ def build_props(out, fragments, only):
         blend = os.path.join(out, "props", f"{pid}.blend")
         front = os.path.join(d, "front.png")
         scene, coll = _fresh()
-        root = PL.BUILDERS[pid](coll=coll)
+        PL.BUILDERS[pid](coll=coll)
         objs = [o for o in bpy.data.objects if o.type in ("MESH", "CURVE", "FONT")]
         _render(scene, _frame_camera(scene, objs), front)
         C.save_blend(blend)
