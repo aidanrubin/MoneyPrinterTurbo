@@ -44,3 +44,18 @@ used in an episode until `python -m app.cuberton --approve <id> <version>`.
 ## Originality
 Never copy another game's or creator's map, building, character or logo.
 Borrow mechanics only.
+
+## Characters (Paste 15)
+- Body: always the Paste 4 R6 base rig (same proportions and bone names as the cast). No new body shapes, no extra limbs.
+- Readability: told apart from every cast member at phone size in under a second. ONE signature color (the shirt
+  or whole outfit) and ONE signature item (a hat, a held prop or a big accessory). The signature color must be at
+  least ΔE 20 (CIE76) from every cast member's main color; the silhouette with the item must differ from the cast's.
+- Face: the existing decal parts only (dot eyes, simple line mouth, optional brows, cheeks, glasses). Expressions use
+  the Paste 11 swap set.
+- Colors: palette first. A new color goes into palette.json with a name.
+- Clothes and parts: only the parts kit in kit_specs.py (hats, hair blocks, face extras, torso, legs, accessories,
+  held items), each with its slot: head, face, torso, legs, back, hand.
+- Text: no lettering on clothes or items (no name tags, no logos).
+- Voice: new characters never speak. The narrator is the only voice.
+- Originality: never copy another game's, show's or creator's character, costume or logo; build a generic version.
+- The narrator stays unique: no other character may be all grey with a grey beanie.

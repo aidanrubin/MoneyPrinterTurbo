@@ -40,6 +40,7 @@ _DEFAULTS = {
     "render_fps": 30,
     "render_scale": 1.0,
     "shot_padding": 1.0,
+    "preview_engine": "workbench",
     # Paste 12: finished look
     "caption_y_pct": 58,
     "caption_highlight": "#FFD84D",
@@ -164,6 +165,11 @@ def render_fps() -> int:
 def render_scale() -> float:
     """1.0 = 1080x1920. 0.5 renders 540x960 and upscales (slow machines)."""
     return float(_get("render_scale"))
+
+
+def preview_engine() -> str:
+    """--preview renders with this engine: workbench (fast flat, for checking the story) or eevee."""
+    return str(_get("preview_engine") or "workbench").strip().lower()
 
 
 def shot_padding() -> float:

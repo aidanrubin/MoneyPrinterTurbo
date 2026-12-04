@@ -144,7 +144,11 @@ def hex_to_linear(hex_color: str):
 def material(hex_color: str, roughness: float = 0.4, emissive: float = 0.0):
     key = (hex_color.upper(), emissive)
     if key in _MATERIALS:
-        return _MATERIALS[key]
+        try:
+            _MATERIALS[key].name  # a new .blend was opened since: the cached datablock is gone
+            return _MATERIALS[key]
+        except ReferenceError:
+            _MATERIALS.clear()
     name = hex_color.upper() + (f"_emit{emissive:g}" if emissive else "")
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True

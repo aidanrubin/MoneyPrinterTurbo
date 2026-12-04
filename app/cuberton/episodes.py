@@ -155,6 +155,16 @@ def _validate_common_voice(ep: dict, fail):
             fail("a cliffhanger episode needs a non-empty 'bridge_line'")
 
 
+def _approved_new_characters() -> set:
+    """Paste 15: approved registry characters count as cast."""
+    try:
+        from app.cuberton import registry
+
+        return set(registry.render_members())
+    except Exception:  # the registry is optional (no asset pack yet)
+        return set()
+
+
 def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
     label = f"episode {ep.get('episode_no', f'entry #{index + 1}')}"
 
@@ -174,7 +184,7 @@ def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
     beats = ep["beats"]
     if not isinstance(beats, list) or not MIN_BEATS <= len(beats) <= MAX_BEATS:
         fail(f"schema 2 needs {MIN_BEATS} to {MAX_BEATS} beats, got {len(beats) if isinstance(beats, list) else beats!r}")
-    known_cast = set(bible.characters) | set(SPECIAL_CAST)
+    known_cast = set(bible.characters) | set(SPECIAL_CAST) | _approved_new_characters()
     for i, beat in enumerate(beats):
         blabel = f"beat {i + 1}"
         if not isinstance(beat, dict):

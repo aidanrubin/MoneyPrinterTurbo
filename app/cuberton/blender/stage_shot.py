@@ -199,7 +199,8 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     elif shot == "MEDIUM":
         loc, tgt, lens = chest + flat * 8.0 + Vector((0, 0, 0.8)), chest + Vector((0, 0, 0.4)), 35
     elif shot in ("CLOSE-UP", "REACTION"):
-        loc, tgt, lens = face + flat * 3.6 + Vector((0, 0, 0.15)), face + Vector((0, 0, -0.1)), 50
+        # Head and shoulders: the head about 45% of the frame width, eyes near a third down.
+        loc, tgt, lens = face + flat * 6.5 + Vector((0, 0, 0.2)), face + Vector((0, 0, -0.55)), 50
     elif shot == "INSERT":
         prop = job.get("_insert_point")
         p = Vector(prop) if prop else (hand_point(focus_rig) if focus_rig else T)
@@ -226,7 +227,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         else:
             loc, tgt, lens = face + flat * 5.0 + Vector((1.2, 0, 0.8)), face, 35
     elif shot == "PULL-BACK REVEAL":
-        start = (face + flat * 3.6, face)
+        start = (face + flat * 6.5, face + Vector((0, 0, -0.55)))
         loc, tgt = P, T
         moves = [(1, start[0], start[1], 50), (frames, P, T, job["plate"].get("lens", 24))]
     elif shot == "REVEAL HOLD":
@@ -531,7 +532,16 @@ def render_job(job: dict) -> dict:
     if job.get("engine") == "workbench":
         scene.render.engine = "BLENDER_WORKBENCH"
         scene.display.shading.light = "STUDIO"
-        scene.display.shading.color_type = "MATERIAL"
+        scene.display.shading.color_type = "TEXTURE"  # face decals show; plain materials keep their color
+        scene.display.shading.show_shadows = True
+        scene.display.shading.shadow_intensity = 0.35
+        scene.display.shading.show_cavity = False
+        try:
+            scene.display.shading.background_type = "VIEWPORT"
+            scene.display.shading.background_color = tuple(C.hex_to_linear(SKY)[:3])
+        except (AttributeError, TypeError):
+            pass
+        scene.world.color = tuple(C.hex_to_linear(SKY)[:3])
     else:
         try:
             scene.eevee.taa_render_samples = job.get("samples", 16)

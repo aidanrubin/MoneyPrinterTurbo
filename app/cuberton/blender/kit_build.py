@@ -159,6 +159,35 @@ def act_frames(job):
     return {"files": files}
 
 
+def lineup(job):
+    """The new character next to three cast members, front view, for scale and contrast."""
+    path = os.path.join(job["out_dir"], "lineup.png")
+    if os.path.exists(path):
+        return {"files": [path]}
+    scene, _ = _fresh("LINEUP")
+    objs = []
+    for i, m in enumerate(job["members"]):
+        with bpy.data.libraries.load(m["blend"], link=False) as (src, dst):
+            dst.collections = [m["collection"]]
+        c = dst.collections[0]
+        scene.collection.children.link(c)
+        x = (i - (len(job["members"]) - 1) / 2) * 3.4
+        for o in c.objects:
+            if o.parent is None:
+                o.location.x += x
+        objs += [o for o in c.all_objects if o.type == "MESH"]
+    lo, hi = _bbox(objs)
+    center = (lo + hi) / 2
+    w = max(hi.x - lo.x, (hi.z - lo.z) * 1.0)
+    dist = w * 1.25 / (2 * math.tan(math.atan(18.0 / 50.0)))
+    cam = C.make_camera("STILL_lineup", center + Vector((0, -dist, 0.4)), center, lens=50)
+    scene.camera = cam
+    scene.render.resolution_x = scene.render.resolution_y = PREVIEW
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    return {"files": [path]}
+
+
 # ---------------------------------------------------------------- style check
 
 def _lab(rgb_lin):
@@ -249,7 +278,8 @@ def main():
     if job.get("out_dir"):
         os.makedirs(job["out_dir"], exist_ok=True)
     mode = job["mode"]
-    result = {"building": build_building, "prop": build_prop, "act": act_frames, "check": style_check}[mode](job)
+    result = {"building": build_building, "prop": build_prop, "act": act_frames, "check": style_check,
+              "lineup": lineup}[mode](job)
     out = job.get("result_json")
     if out:
         with open(out, "w", encoding="utf-8") as f:

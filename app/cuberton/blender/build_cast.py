@@ -163,6 +163,22 @@ def anchor_point(anchor: str, size, L: dict) -> Vector:
         return Vector((0, -L["td"] / 2.0 + sy * 0.12, L["torso_cz"] - L["th"] * 0.3))
     if anchor == "torso_back":
         return Vector((0, L["td"] / 2.0 + sy / 2.0 - 0.001, L["torso_cz"]))
+    # Paste 15 parts-kit anchors (new characters only; the cast never used these).
+    if anchor == "face":
+        return Vector((0, -L["head_half_depth"] - sy / 2.0 + 0.02, L["head_cz"]))
+    if anchor == "hips":
+        return Vector((0, 0, L["lh"] - sz / 2.0 + 0.15))
+    if anchor in ("leg_r_top", "leg_l_top"):
+        side = -1.0 if anchor == "leg_r_top" else 1.0
+        return Vector((side * L["leg_x"], 0, L["lh"] - sz / 2.0 + 0.01))
+    if anchor in ("leg_r_foot", "leg_l_foot"):
+        side = -1.0 if anchor == "leg_r_foot" else 1.0
+        return Vector((side * L["leg_x"], -0.05, sz / 2.0 - 0.01))
+    if anchor in ("arm_r_cuff", "arm_l_cuff"):
+        side = -1.0 if anchor == "arm_r_cuff" else 1.0
+        return Vector((side * L["arm_x"], 0, L["hand_z"] + sz / 2.0 + 0.15))
+    if anchor == "hand_r":
+        return Vector((-L["arm_x"], -L["ad"] / 2.0 - sy / 2.0, L["hand_z"] + sz / 2.0 - 0.2))
     raise ValueError(f"unknown anchor {anchor!r}")
 
 

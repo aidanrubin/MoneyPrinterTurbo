@@ -239,7 +239,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "percentages": bible.raw.get("percentages", {}),
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
-        "engine": settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
+        "engine": settings.preview_engine() if preview else settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
         "look": LOOK, "action_lib": ACTION_LIB_VERSION,
     }
     ov = overrides.get(str(shot["index"]), {})

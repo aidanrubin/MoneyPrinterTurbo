@@ -946,6 +946,8 @@ render_fps = 30
 render_scale = 1.0
 # Seconds of handle rendered past each shot's end (lets a cut move later without re-rendering).
 shot_padding = 1.0
+# --preview engine: "workbench" (fast flat check of the story and cuts) or "eevee" (the real look, slow on CPU).
+preview_engine = "workbench"
 # Paste 12: captions in the Reels safe zone, current word highlighted.
 caption_y_pct = 58
 caption_highlight = "#FFD84D"

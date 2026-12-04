@@ -261,6 +261,7 @@ def save_context(ctx: dict):
         text = json.dumps(keep, default=str, indent=1)
     except (TypeError, ValueError):
         return
+    os.makedirs(ctx["work_dir"], exist_ok=True)
     with open(os.path.join(ctx["work_dir"], "run_context.json"), "w", encoding="utf-8") as f:
         f.write(text)
 
