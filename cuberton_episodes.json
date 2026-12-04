@@ -3,32 +3,1071 @@
     {
       "episode_no": 1,
       "hook": "everyone can juggle",
-      "hook_keywords": ["juggle", "juggling", "juggler"],
+      "hook_keywords": [
+        "juggle",
+        "juggling",
+        "juggler"
+      ],
       "variant": "exception",
       "shape": "solo-skill",
       "exception_cast_id": "narrator_extra",
       "chant_word": "HUSS",
       "peak_beat": 11,
       "stamp_beat": 13,
-      "stat_card": {"type": "sign", "lines": ["CUBERTON", "POPULATION 214", "JUGGLERS: 213"]},
-      "cameos": ["bruno", "brick", "pip", "pearl", "wren", "sal", "fern", "dog"],
+      "stat_card": {
+        "type": "sign",
+        "lines": [
+          "CUBERTON",
+          "POPULATION 214",
+          "JUGGLERS: 213"
+        ]
+      },
+      "cameos": [
+        "bruno",
+        "brick",
+        "pip",
+        "pearl",
+        "wren",
+        "sal",
+        "fern",
+        "dog"
+      ],
       "beats": [
-        {"beat": 1, "location": "corner", "cast": ["narrator_extra"], "action": "The narrator stands perfectly still in the middle of the Corner while the whole town juggles around him."},
-        {"beat": 2, "location": "bakery", "cast": ["bruno"], "action": "Enzo juggles loaves without looking up and catches them in his apron; the bakery line shuffles forward."},
-        {"beat": 3, "location": "green", "cast": ["brick", "pip"], "action": "Dozer juggles two dumbbells, a bench, and Jett; Jett waves from the top of the arc, juggling his lollipop."},
-        {"beat": 4, "location": "green", "cast": ["pearl"], "action": "Opal sits on the bench juggling three handbags, a mint tin, and a gossip bubble."},
-        {"beat": 5, "location": "corner", "cast": ["wren"], "action": "Rue juggles four blank paddles to direct traffic that is not there."},
-        {"beat": 6, "location": "green", "cast": ["sal"], "action": "Vern gives a haircut while juggling the scissors; the customer's hair is briefly in the air."},
-        {"beat": 7, "location": "corner", "cast": ["fern", "dog"], "action": "Willa walks the dog while juggling the leash; the dog juggles one cube."},
-        {"beat": 8, "location": "corner", "cast": ["narrator_extra"], "action": "The narrator tries to juggle one cube; it hits him in the face."},
-        {"beat": 9, "location": "green", "cast": ["narrator_extra"], "action": "Training montage day one and day nine: cubes, mostly floor, then some air and one window."},
-        {"beat": 10, "location": "green", "cast": ["narrator_extra", "brick"], "action": "Day thirty: the narrator juggles cubes, loaves, and Dozer's spare dumbbell; Dozer cries with pride."},
-        {"beat": 11, "location": "townhall", "cast": ["narrator_extra", "marla"], "action": "The test on the Town Hall steps: the narrator juggles chainsaws, loaves, a bench, and Petra's golden key, flawlessly."},
-        {"beat": 12, "location": "townhall", "cast": ["narrator_extra", "marla"], "action": "Petra, juggling the stamp, orders him to stop; he cannot; chairs, signs, and the licence itself start juggling."},
-        {"beat": 13, "location": "townhall", "cast": ["narrator_extra", "marla"], "action": "Petra stamps the licence: CONTINUOUS JUGGLER (the stamp and licence text are composited in post, never generated)."},
-        {"beat": 14, "location": "corner", "cast": ["narrator_extra"], "action": "Loop frame: the narrator back at the Corner, juggling everything he touches, visually matching beat 1's framing."}
+        {
+          "beat": 1,
+          "location": "corner",
+          "cast": [
+            "narrator_extra"
+          ],
+          "action": "The narrator stands perfectly still in the middle of the Corner while the whole town juggles around him."
+        },
+        {
+          "beat": 2,
+          "location": "bakery",
+          "cast": [
+            "bruno"
+          ],
+          "action": "Enzo juggles loaves without looking up and catches them in his apron; the bakery line shuffles forward."
+        },
+        {
+          "beat": 3,
+          "location": "green",
+          "cast": [
+            "brick",
+            "pip"
+          ],
+          "action": "Dozer juggles two dumbbells, a bench, and Jett; Jett waves from the top of the arc, juggling his lollipop."
+        },
+        {
+          "beat": 4,
+          "location": "green",
+          "cast": [
+            "pearl"
+          ],
+          "action": "Opal sits on the bench juggling three handbags, a mint tin, and a gossip bubble."
+        },
+        {
+          "beat": 5,
+          "location": "corner",
+          "cast": [
+            "wren"
+          ],
+          "action": "Rue juggles four blank paddles to direct traffic that is not there."
+        },
+        {
+          "beat": 6,
+          "location": "green",
+          "cast": [
+            "sal"
+          ],
+          "action": "Vern gives a haircut while juggling the scissors; the customer's hair is briefly in the air."
+        },
+        {
+          "beat": 7,
+          "location": "corner",
+          "cast": [
+            "fern",
+            "dog"
+          ],
+          "action": "Willa walks the dog while juggling the leash; the dog juggles one cube."
+        },
+        {
+          "beat": 8,
+          "location": "corner",
+          "cast": [
+            "narrator_extra"
+          ],
+          "action": "The narrator tries to juggle one cube; it hits him in the face."
+        },
+        {
+          "beat": 9,
+          "location": "green",
+          "cast": [
+            "narrator_extra"
+          ],
+          "action": "Training montage day one and day nine: cubes, mostly floor, then some air and one window."
+        },
+        {
+          "beat": 10,
+          "location": "green",
+          "cast": [
+            "narrator_extra",
+            "brick"
+          ],
+          "action": "Day thirty: the narrator juggles cubes, loaves, and Dozer's spare dumbbell; Dozer cries with pride."
+        },
+        {
+          "beat": 11,
+          "location": "townhall",
+          "cast": [
+            "narrator_extra",
+            "marla"
+          ],
+          "action": "The test on the Town Hall steps: the narrator juggles chainsaws, loaves, a bench, and Petra's golden key, flawlessly."
+        },
+        {
+          "beat": 12,
+          "location": "townhall",
+          "cast": [
+            "narrator_extra",
+            "marla"
+          ],
+          "action": "Petra, juggling the stamp, orders him to stop; he cannot; chairs, signs, and the licence itself start juggling."
+        },
+        {
+          "beat": 13,
+          "location": "townhall",
+          "cast": [
+            "narrator_extra",
+            "marla"
+          ],
+          "action": "Petra stamps the licence: CONTINUOUS JUGGLER (the stamp and licence text are composited in post, never generated)."
+        },
+        {
+          "beat": 14,
+          "location": "corner",
+          "cast": [
+            "narrator_extra"
+          ],
+          "action": "Loop frame: the narrator back at the Corner, juggling everything he touches, visually matching beat 1's framing."
+        }
       ],
       "script_override": "In this town, everyone can juggle. Except me.\nEnzo juggles loaves without looking up, and catches them in his apron. The bakery line moves at the speed of juggling.\nDozer juggles two dumbbells, one bench, and Jett, and Jett does not mind at all. Jett waves from the top of the arc, still juggling his lollipop.\nGrandma Opal juggles three handbags, a mint tin, and tomorrow's gossip. She has never dropped the gossip, or a handbag, mid-juggle.\nOfficer Rue juggles four paddles to direct traffic. All four are in the air, and the traffic has never been better.\nVern gives haircuts while juggling the scissors. Every customer leaves with the same haircut, and every customer's hair gets juggled once.\nWilla walks the dog without holding the leash, because she is juggling the leash.\nThe dog juggles one cube, and one cube is enough: he is the second-best juggler on his street.\nI can juggle one cube too. It hits me in the face every time. My juggling has a perfect record: the cube has never missed.\nSo I trained. Day one: I juggled one cube, mostly into the floor.\nDay nine: I juggled two cubes, some air, one window.\nDay thirty: I juggled three cubes, four loaves, and Dozer's dumbbell, and Dozer cried: he has never been prouder of a juggler.\nThen came the test, on the Town Hall steps: Mayor Petra, and the Juggling Licence.\nI juggled nine chainsaws, two loaves, a bench, and the Mayor's golden key. Perfect form, not one drop.\nNobody clapped. Juggling is normal here.\nThen Petra, still juggling the stamp, said: now stop.\nI could not stop juggling. Everything I touch starts juggling: chairs, signs, the licence itself.\nEveryone in this town can juggle. They can also stop.\nPetra stamped my licence anyway, still juggling the paperwork. It says: continuous juggler.\nNow I juggle full time. I am juggling this sentence.\nIn this town, everyone can juggle. Except me."
+    },
+    {
+      "episode_no": 8,
+      "schema": 2,
+      "title": "One Word Each",
+      "hook": "In this town, you can only say each word once.",
+      "pace": "town",
+      "slow_open": "In this town,",
+      "chant": false,
+      "beats": [
+        {
+          "id": 1,
+          "t_start": 0.0,
+          "t_end": 3.0,
+          "line": "In this town, you can only say each word once.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "extra"
+              ],
+              "action": "a townsperson opens their mouth",
+              "focus": "extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "poof.wav",
+                  "at": "word:once"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "INSERT",
+              "cast": [
+                "extra"
+              ],
+              "action": "a blank word bubble floats up and poofs",
+              "focus": "extra",
+              "props": [
+                {
+                  "id": "word_bubble",
+                  "pop": 0.15,
+                  "rise": 0.6,
+                  "on": "extra",
+                  "poof": 1.15,
+                  "gone_at": 1.15
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "pop.wav",
+                  "at": 0.15,
+                  "auto": true
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "t_start": 3.0,
+          "t_end": 6.0,
+          "line": "After that, it's gone. Nothing comes out.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "extra"
+              ],
+              "action": "a townsperson tries again",
+              "focus": "extra",
+              "props": []
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "extra"
+              ],
+              "action": "an empty bubble droops",
+              "focus": "extra",
+              "props": [
+                {
+                  "id": "empty_bubble",
+                  "pop": 0.15,
+                  "droop": true,
+                  "on": "extra"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "deflate.wav",
+                  "at": 0.15,
+                  "auto": true
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "t_start": 6.0,
+          "t_end": 11.0,
+          "line": "Jett said cool twice. The second one was empty. He still thinks about it.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "pip"
+              ],
+              "action": "Jett talks",
+              "focus": "pip",
+              "props": []
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "REACTION",
+              "cast": [
+                "pip"
+              ],
+              "action": "a bubble rises",
+              "focus": "pip",
+              "props": [
+                {
+                  "id": "word_bubble",
+                  "pop": 0.15,
+                  "rise": 0.6,
+                  "on": "pip"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "pop.wav",
+                  "at": 0.15,
+                  "auto": true
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pip"
+              ],
+              "action": "he talks again and the bubble comes out empty",
+              "focus": "pip",
+              "props": [
+                {
+                  "id": "empty_bubble",
+                  "pop": 0.15,
+                  "droop": true,
+                  "on": "pip"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "deflate.wav",
+                  "at": 0.15,
+                  "auto": true
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "t_start": 11.0,
+          "t_end": 15.0,
+          "line": "This doesn't apply to me. I'm narrating. Everybody else is careful.",
+          "location": "town_wide",
+          "held": false,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "WIDE",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the whole town nodding at each other in silence",
+              "focus": "crowd",
+              "props": [],
+              "crowd": 8
+            },
+            {
+              "plate": "overhead",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the whole town nodding at each other in silence",
+              "focus": "crowd",
+              "props": [],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "t_start": 15.0,
+          "t_end": 18.0,
+          "line": "Dice barks all day. Dogs are exempt.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog"
+              ],
+              "action": "Dice barking happily, bubbles flying out nonstop",
+              "focus": "dog",
+              "props": [
+                {
+                  "id": "word_bubble",
+                  "pop": 0.15,
+                  "rise": 0.6,
+                  "on": "dog"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "bark.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [
+                "dog"
+              ],
+              "action": "Dice barking happily, bubbles flying out nonstop",
+              "focus": "dog",
+              "props": [
+                {
+                  "id": "word_bubble",
+                  "pop": 0.15,
+                  "rise": 0.6,
+                  "on": "dog"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "pop.wav",
+                  "at": 0.15,
+                  "auto": true
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "t_start": 18.0,
+          "t_end": 22.0,
+          "line": "Enzo sells bread by pointing. Customers point back. It takes a while.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "MEDIUM",
+              "cast": [
+                "bruno"
+              ],
+              "action": "Enzo points at a loaf",
+              "focus": "bruno",
+              "props": []
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "INSERT",
+              "cast": [
+                "extra"
+              ],
+              "action": "the customer points at a coin",
+              "focus": "extra",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "t_start": 22.0,
+          "t_end": 27.0,
+          "line": "Vern said next in 1998. Now he waves. Nobody has been next since.",
+          "location": "barbershop",
+          "held": false,
+          "shots": [
+            {
+              "plate": "barber_chair",
+              "shot": "MEDIUM",
+              "cast": [
+                "sal",
+                "extra"
+              ],
+              "action": "Vern silently waves a customer into the chair",
+              "focus": "sal",
+              "props": []
+            },
+            {
+              "plate": "barber_chair",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "sal",
+                "extra"
+              ],
+              "action": "Vern silently waves a customer into the chair",
+              "focus": "sal",
+              "props": []
+            },
+            {
+              "plate": "barber_chair",
+              "shot": "REACTION",
+              "cast": [
+                "sal",
+                "extra"
+              ],
+              "action": "Vern silently waves a customer into the chair",
+              "focus": "sal",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "t_start": 27.0,
+          "t_end": 33.0,
+          "line": "Mayor Petra gave a speech with no word twice. It took four hours. People brought pillows.",
+          "location": "townhall",
+          "held": false,
+          "shots": [
+            {
+              "plate": "steps_lineup",
+              "shot": "WIDE",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra at the podium flipping a giant thesaurus",
+              "focus": "marla",
+              "props": [
+                {
+                  "id": "thesaurus",
+                  "hand": "R",
+                  "on": "marla"
+                },
+                {
+                  "id": "pillows",
+                  "loc": [
+                    -2,
+                    -1,
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "marla",
+                "crowd"
+              ],
+              "action": "day turns to night",
+              "focus": "marla",
+              "props": [
+                {
+                  "id": "pillows",
+                  "loc": [
+                    -2,
+                    -1,
+                    0
+                  ]
+                }
+              ],
+              "crowd": 4
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "REACTION",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the crowd asleep on pillows",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "pillows",
+                  "loc": [
+                    -2,
+                    -1,
+                    0
+                  ]
+                }
+              ],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "t_start": 33.0,
+          "t_end": 38.0,
+          "line": "Jett runs a word market at recess. Good words are expensive. Prices are up.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "MEDIUM",
+              "cast": [
+                "pip",
+                "extra"
+              ],
+              "action": "Jett at a school table of blank word cards, swapping with kids",
+              "focus": "pip",
+              "props": [
+                {
+                  "id": "word_cards",
+                  "loc": [
+                    1.5,
+                    0,
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "INSERT",
+              "cast": [
+                "pip",
+                "extra"
+              ],
+              "action": "Jett at a school table of blank word cards, swapping with kids",
+              "focus": "pip",
+              "props": [
+                {
+                  "id": "word_cards",
+                  "loc": [
+                    1.5,
+                    0,
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pip",
+                "extra"
+              ],
+              "action": "Jett at a school table of blank word cards, swapping with kids",
+              "focus": "pip",
+              "props": [
+                {
+                  "id": "word_cards",
+                  "loc": [
+                    1.5,
+                    0,
+                    0
+                  ]
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "t_start": 38.0,
+          "t_end": 44.0,
+          "line": "Dozer used all his words on one sandwich order. In 2009. He still has the sandwich.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "HIGH ANGLE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer at the counter, silent, holding a very old sandwich",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "old_sandwich",
+                  "hand": "R",
+                  "on": "brick"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer at the counter, silent, holding a very old sandwich",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "old_sandwich",
+                  "hand": "R",
+                  "on": "brick"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer at the counter, silent, holding a very old sandwich",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "old_sandwich",
+                  "hand": "R",
+                  "on": "brick"
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "t_start": 44.0,
+          "t_end": 49.0,
+          "line": "Officer Rue arrests people with a whistle. Willa is a repeat offender. She whispers.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "MEDIUM",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue blows a whistle",
+              "focus": "wren",
+              "props": [
+                {
+                  "id": "whistle",
+                  "hand": "R",
+                  "on": "wren"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "whistle.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "REACTION",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue blows a whistle",
+              "focus": "wren",
+              "props": [
+                {
+                  "id": "whistle",
+                  "hand": "R",
+                  "on": "wren"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "fern"
+              ],
+              "action": "Willa freezes mid-whisper, hands up",
+              "focus": "fern",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "t_start": 49.0,
+          "t_end": 54.0,
+          "line": "Grandma Opal saved three words. For sixty years. She has never said hello.",
+          "location": "opal_porch",
+          "held": false,
+          "shots": [
+            {
+              "plate": "opal_porch",
+              "shot": "WIDE",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal rocking",
+              "focus": "pearl",
+              "props": []
+            },
+            {
+              "plate": "opal_porch",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal rocking",
+              "focus": "pearl",
+              "props": []
+            },
+            {
+              "plate": "opal_porch",
+              "shot": "REACTION",
+              "cast": [
+                "pearl"
+              ],
+              "action": "three tiny blank bubbles sit beside her chair",
+              "focus": "pearl",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "t_start": 54.0,
+          "t_end": 57.0,
+          "line": "Today she cleared her throat. Everyone came.",
+          "location": "opal_porch",
+          "held": false,
+          "shots": [
+            {
+              "plate": "opal_porch",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal clears her throat",
+              "focus": "pearl",
+              "props": []
+            },
+            {
+              "plate": "opal_porch",
+              "shot": "REACTION",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal clears her throat",
+              "focus": "pearl",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "t_start": 57.0,
+          "t_end": 62.0,
+          "line": "Enzo closed the bakery. Rue stopped traffic. The whole town stood on her porch.",
+          "location": "town_wide",
+          "held": false,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "HIGH ANGLE",
+              "cast": [
+                "bruno"
+              ],
+              "action": "Enzo flips his sign, Rue stops traffic, the whole town packs Opal's porch",
+              "focus": "bruno",
+              "props": []
+            },
+            {
+              "plate": "overhead",
+              "shot": "REACTION",
+              "cast": [
+                "wren"
+              ],
+              "action": "Enzo flips his sign, Rue stops traffic, the whole town packs Opal's porch",
+              "focus": "wren",
+              "props": []
+            },
+            {
+              "plate": "overhead",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd"
+              ],
+              "action": "Enzo flips his sign, Rue stops traffic, the whole town packs Opal's porch",
+              "focus": "crowd",
+              "props": [],
+              "crowd": 4
+            },
+            {
+              "plate": "overhead",
+              "shot": "REACTION",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Enzo flips his sign, Rue stops traffic, the whole town packs Opal's porch",
+              "focus": "pearl",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "t_start": 62.0,
+          "t_end": 69.0,
+          "line": "She looked right at me. She said, who is talking.",
+          "location": "opal_porch",
+          "held": true,
+          "shots": [
+            {
+              "plate": "opal_porch",
+              "shot": "REVEAL HOLD",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal turns slowly and looks straight into the camera",
+              "focus": "pearl",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "poof.wav",
+                  "at": 3.85
+                },
+                {
+                  "file": "poof.wav",
+                  "at": 4.2
+                },
+                {
+                  "file": "poof.wav",
+                  "at": 4.55
+                }
+              ]
+            }
+          ],
+          "twist": true
+        },
+        {
+          "id": 16,
+          "t_start": 69.0,
+          "t_end": 72.0,
+          "line": "I said me.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "I open my mouth",
+              "focus": "narrator_extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "poof.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "REACTION",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "one bubble rises and poofs",
+              "focus": "narrator_extra",
+              "props": [
+                {
+                  "id": "word_bubble",
+                  "pop": 0.15,
+                  "rise": 0.6,
+                  "on": "narrator_extra",
+                  "poof": 1.15,
+                  "gone_at": 1.15
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "pop.wav",
+                  "at": 0.15,
+                  "auto": true
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "t_start": 72.0,
+          "t_end": 77.0,
+          "line": "",
+          "location": "narrator_house",
+          "held": true,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "OVER-SHOULDER",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "I open my mouth again",
+              "focus": "narrator_extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "bark.wav",
+                  "at": 0.25
+                }
+              ]
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "DICE LOW",
+              "cast": [
+                "narrator_extra",
+                "dog"
+              ],
+              "action": "the bubble comes out empty and droops",
+              "focus": "narrator_extra",
+              "props": [
+                {
+                  "id": "empty_bubble",
+                  "pop": 0.15,
+                  "droop": true,
+                  "on": "narrator_extra"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "bark.wav",
+                  "at": 0.25
+                }
+              ]
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "REACTION",
+              "cast": [
+                "dog",
+                "narrator_extra"
+              ],
+              "action": "Dice barks beside me",
+              "focus": "dog",
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "t_start": 77.0,
+          "t_end": 80.0,
+          "line": "",
+          "location": "main_street",
+          "held": true,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "LOOP",
+              "cast": [
+                "extra"
+              ],
+              "action": "a townsperson opens their mouth",
+              "focus": "extra",
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ending": "loop",
+      "cover_text": "One word. Once. Ever.",
+      "post_caption": "What word would you save? Mine's gone.",
+      "lore_added": [
+        "In Cuberton, every person gets each word once. Say it again and nothing comes out. Dogs are exempt.",
+        "Grandma Opal can hear the narrator. She saved her last three words for sixty years to ask who is talking.",
+        "The narrator spent his last word answering her. Do not explain this in the next episode."
+      ],
+      "source_prompt": true
     }
   ]
 }

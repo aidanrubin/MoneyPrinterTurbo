@@ -193,50 +193,85 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     else:
         face = T
         chest = T
-    moves = []
-    if shot in ("WIDE", "LOOP"):
-        loc, tgt = P, T
-    elif shot == "MEDIUM":
-        loc, tgt, lens = chest + flat * 8.0 + Vector((0, 0, 0.8)), chest + Vector((0, 0, 0.4)), 35
-    elif shot in ("CLOSE-UP", "REACTION"):
-        # Head and shoulders: the head about 45% of the frame width, eyes near a third down.
-        loc, tgt, lens = face + flat * 6.5 + Vector((0, 0, 0.2)), face + Vector((0, 0, -0.55)), 50
-    elif shot == "INSERT":
-        prop = job.get("_insert_point")
-        p = Vector(prop) if prop else (hand_point(focus_rig) if focus_rig else T)
-        loc, tgt, lens = p + flat * 3.0 + Vector((0, 0, 0.3)), p, 40
-    elif shot == "HIGH ANGLE":
-        loc, tgt, lens = chest + flat * 7.0 + Vector((0, 0, 7.0)), chest, 30
-    elif shot == "LOW ANGLE":
-        loc, tgt, lens = chest + flat * 5.0 + Vector((0, 0, -chest.z + 0.8)), face + Vector((0, 0, 0.4)), 28
-    elif shot == "DICE LOW":
-        loc, tgt, lens = chest + flat * 4.0, face, 28
-        loc.z = 0.9
-    elif shot == "TOP-DOWN":
-        c = chest if focus_rig else T
-        loc, tgt, lens = Vector((c.x, c.y - 0.5, c.z + 26)), Vector((c.x, c.y, 0)), 30
-    elif shot == "OVER-SHOULDER":
-        if other_rig is not None and focus_rig is not None:
-            a = head_point(other_rig)
-            b = head_point(focus_rig)
-            d = (a - b)
-            d.z = 0
-            d.normalize()
-            side = Vector((-d.y, d.x, 0)) * 0.9
-            loc, tgt, lens = a + d * 2.2 + side + Vector((0, 0, 0.5)), b, 40
+    def frame_for(flat):
+        lens = job["plate"].get("lens", 24)
+        moves = []
+        if shot in ("WIDE", "LOOP"):
+            loc, tgt = P, T
+        elif shot == "MEDIUM":
+            loc, tgt, lens = chest + flat * 8.0 + Vector((0, 0, 0.8)), chest + Vector((0, 0, 0.4)), 35
+        elif shot in ("CLOSE-UP", "REACTION"):
+            # Head and shoulders: the head about 45% of the frame width, eyes near a third down.
+            loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
+        elif shot == "INSERT":
+            prop = job.get("_insert_point")
+            if prop:
+                p = Vector(prop)
+                loc, tgt, lens = p + flat * 4.5 + Vector((0, 0, 1.2)), p, 40
+            else:  # no prop to show: hands and face together, from a little above
+                p = (hand_point(focus_rig) + face) / 2 if focus_rig else T
+                loc, tgt, lens = p + flat * 6.5 + Vector((0, 0, 1.6)), p, 40
+        elif shot == "HIGH ANGLE":
+            loc, tgt, lens = chest + flat * 7.0 + Vector((0, 0, 7.0)), chest, 30
+        elif shot == "LOW ANGLE":
+            loc, tgt, lens = chest + flat * 8.0 + Vector((0, 0, -chest.z + 0.8)), face + Vector((0, 0, 0.2)), 28
+        elif shot == "DICE LOW":
+            loc, tgt, lens = chest + flat * 4.0, face, 28
+            loc.z = 0.9
+        elif shot == "TOP-DOWN":
+            c = chest if focus_rig else T
+            loc, tgt, lens = Vector((c.x, c.y - 0.5, c.z + 26)), Vector((c.x, c.y, 0)), 30
+        elif shot == "OVER-SHOULDER":
+            if other_rig is not None and focus_rig is not None:
+                a = head_point(other_rig)
+                b = head_point(focus_rig)
+                d = (a - b)
+                d.z = 0
+                d.normalize()
+                side = Vector((-d.y, d.x, 0)) * 0.9
+                loc, tgt, lens = a + d * 2.2 + side + Vector((0, 0, 0.5)), b, 40
+            else:
+                loc, tgt, lens = face + flat * 7.5 + Vector((1.2, 0, 0.8)), face + Vector((0, 0, -0.6)), 35
+        elif shot == "PULL-BACK REVEAL":
+            start = (face + flat * 6.5, face + Vector((0, 0, -0.55)))
+            loc, tgt = P, T
+            moves = [(1, start[0], start[1], 50), (frames, P, T, job["plate"].get("lens", 24))]
+        elif shot == "REVEAL HOLD":
+            end_loc = chest + flat * 8.0 + Vector((0, 0, 0.8))
+            loc, tgt = P, T
+            moves = [(1, P, T, job["plate"].get("lens", 24)), (frames, end_loc, chest + Vector((0, 0, 0.4)), 35)]
         else:
-            loc, tgt, lens = face + flat * 5.0 + Vector((1.2, 0, 0.8)), face, 35
-    elif shot == "PULL-BACK REVEAL":
-        start = (face + flat * 6.5, face + Vector((0, 0, -0.55)))
-        loc, tgt = P, T
-        moves = [(1, start[0], start[1], 50), (frames, P, T, job["plate"].get("lens", 24))]
-    elif shot == "REVEAL HOLD":
-        end_loc = chest + flat * 8.0 + Vector((0, 0, 0.8))
-        loc, tgt = P, T
-        moves = [(1, P, T, job["plate"].get("lens", 24)), (frames, end_loc, chest + Vector((0, 0, 0.4)), 35)]
-    else:
-        loc, tgt = P, T
+            loc, tgt = P, T
+        return loc, tgt, lens, moves
+
+    loc, tgt, lens, moves = frame_for(flat)
+    if shot not in ("WIDE", "LOOP", "TOP-DOWN") and focus_rig is not None:
+        # Try a few angles around the subject; take the first with nothing between camera and subject.
+        found = False
+        for lift in (0.0, 2.5, 5.0):  # if every side is blocked, look down over the crowd
+            for ang in (0, 25, -25, 45, -45, 70, -70):
+                r = math.radians(ang)
+                f2 = Vector((flat.x * math.cos(r) - flat.y * math.sin(r), flat.x * math.sin(r) + flat.y * math.cos(r), 0))
+                cand = list(frame_for(f2))
+                cand[0] = Vector(cand[0]) + Vector((0, 0, lift))
+                if cand[3]:
+                    cand[3] = [(f, Vector(l) + Vector((0, 0, lift)), t, ln) for f, l, t, ln in cand[3]]
+                prop_only = shot == "INSERT" and bool(job.get("_insert_point"))
+                free = line_is_free(Vector(cand[0]), Vector(cand[1]), focus_rig, prop_only,
+                                    job.get("_prop_names", ()))
+                if os.environ.get("CUBERTON_CAM_DEBUG"):
+                    C.log(f"cam try {ang} lift {lift}: {tuple(round(x, 1) for x in cand[0])} free={free}")
+                if free:
+                    loc, tgt, lens, moves = cand
+                    found = True
+                    break
+            if found:
+                break
+    want = (Vector(loc) - Vector(tgt)).length
     loc = clear_camera(Vector(loc), Vector(tgt))
+    got = (Vector(loc) - Vector(tgt)).length
+    if want > 1e-3 and got < want * 0.9:  # pushed in by a wall: widen the lens to keep the framing
+        lens = max(16.0, lens * got / want)
     cam_obj.location = loc
     C.look_at(cam_obj, tgt)
     cam_obj.data.lens = lens
@@ -278,21 +313,90 @@ def _fcurves(idblock):
     return out
 
 
+def _is_character(obj) -> bool:
+    if obj.parent is not None and obj.parent.type == "ARMATURE":
+        return True
+    return any(c.name.startswith(("CHAR_", "GEN_", "EXTRA_")) for c in obj.users_collection)
+
+
+def _owner_rig(obj):
+    o = obj
+    while o is not None:
+        if o.type == "ARMATURE":
+            return o
+        o = o.parent
+    return None
+
+
+def _bbox_center(obj) -> Vector:
+    """World-space centre of an object and its children (a prop's root often sits on the ground)."""
+    pts = []
+    for o in [obj, *obj.children_recursive]:
+        if o.type == "MESH":
+            pts += [o.matrix_world @ Vector(c) for c in o.bound_box]
+    if not pts:
+        return obj.matrix_world.translation.copy()
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    return (lo + hi) / 2
+
+
+def _ray_free(dg, scene, loc: Vector, target: Vector, focus_rig, ignore=()) -> bool:
+    d = loc - target
+    dist = d.length
+    if dist < 1e-3:
+        return True
+    n = d.normalized()
+    start, travelled = target + n * 0.3, 0.3
+    for _ in range(16):
+        hit, pos, _n, _i, obj, _m = scene.ray_cast(dg, start, n, distance=max(0.01, dist - travelled))
+        if not hit or obj is None:
+            return True
+        own = _owner_rig(obj)
+        mine = own is not None and (own == focus_rig or own.parent == focus_rig or focus_rig.parent == own)
+        if mine or obj.name in ignore or obj.name.startswith("FX_") or "_face" in obj.name:
+            step = (pos - start).length + 0.05
+            start, travelled = pos + n * 0.05, travelled + step
+            continue
+        if os.environ.get("CUBERTON_CAM_DEBUG"):
+            C.log(f"  blocked by {obj.name}")
+        return False
+    return True
+
+
+def line_is_free(loc: Vector, target: Vector, focus_rig, prop_only=False, ignore=()) -> bool:
+    """True when nothing but the subject itself (and effects) sits between the camera and the subject's
+    head, face and the aim point. A prop INSERT only needs the prop itself in view."""
+    bpy.context.view_layer.update()
+    scene = bpy.context.scene
+    dg = bpy.context.evaluated_depsgraph_get()
+    if prop_only:
+        return _ray_free(dg, scene, loc, target, focus_rig, ignore)
+    pts = [target, head_point(focus_rig), head_point(focus_rig, top=True) + Vector((0, 0, 0.3))]
+    return all(_ray_free(dg, scene, loc, p, focus_rig, ignore) for p in pts)
+
+
 def clear_camera(loc: Vector, target: Vector) -> Vector:
-    """If the camera is inside a mesh (or a wall blocks it), step it toward the target until clear."""
+    """If a wall or prop blocks the camera, step it toward the target until clear.
+    Characters never push the camera (the ray starts inside the subject)."""
     scene = bpy.context.scene
     dg = bpy.context.evaluated_depsgraph_get()
     d = loc - target
     dist = d.length
     if dist < 1e-3:
         return loc
-    hit, pos, _n, _i, obj, _m = scene.ray_cast(dg, target + d.normalized() * 0.6, d.normalized(), distance=dist - 0.6)
-    if hit and obj is not None and not obj.name.startswith(("FX_", "PRP_")) and "_face" not in obj.name:
-        name = obj.name
-        if any(name.startswith(p) for p in ("SET_", "BLD_", "STR_", "INT_")) or "_bd_" in name or True:
-            new = pos - d.normalized() * 0.4
-            if (new - target).length > 1.5:
-                return new
+    n = d.normalized()
+    start, travelled = target + n * 0.6, 0.6
+    for _ in range(12):
+        hit, pos, _n, _i, obj, _m = scene.ray_cast(dg, start, n, distance=max(0.01, dist - travelled))
+        if not hit or obj is None:
+            return loc
+        if obj.name.startswith(("FX_", "PRP_")) or "_face" in obj.name or _is_character(obj):
+            step = (pos - start).length + 0.05
+            start, travelled = pos + n * 0.05, travelled + step
+            continue
+        new = pos - n * 0.4
+        return new if (new - target).length > 1.5 else loc
     return loc
 
 
@@ -413,6 +517,11 @@ def render_job(job: dict) -> dict:
         uid = member.get("uid", member["id"])
         rigs[uid] = rig
         colls[uid] = mcoll
+        if "dog" not in rigs:  # Willa's master walks Dice: his rig answers to "dog" too
+            pup = next((o for o in mcoll.all_objects if o.type == "ARMATURE" and o.name.startswith(f"{member['rig']}_dog")), None) \
+                if member.get("rig") else None
+            if pup is not None:
+                rigs["dog"] = pup
         if member.get("pos"):
             rig.location = Vector(member["pos"])
         elif placed < len(marks):
@@ -451,17 +560,25 @@ def render_job(job: dict) -> dict:
                                                seed=job["index"] * 7 + len(uid), sleeping=expr == "sleeping")
 
     # Props.
-    insert_point = None
+    insert_point, built = None, []
     for spec in job.get("props", []):
         obj = build_prop(spec, coll, rigs, frames, fps, pad, job)
+        built.append(obj)
+        r = rigs.get(spec.get("on"))
+        if insert_point is None and r is not None:
+            bpy.context.view_layer.update()
+            if spec["id"] in HEAD_SLOT_PROPS:  # aim at the prop itself (plus half of any rise)
+                insert_point = tuple(obj.matrix_world.translation + Vector((0, 0, spec.get("rise", 0) / 2)))
+            elif spec["id"] in HAND_SLOT_PROPS:
+                insert_point = tuple(hand_point(r, spec.get("hand", "R")))
         if spec.get("insert"):
-            insert_point = tuple(obj.matrix_world.translation)
-    if insert_point is None and job.get("props"):
-        first = job["props"][0]
-        o = bpy.data.objects.get({"pct_tag": f"PCT_{first.get('value', '')}"}.get(first["id"], ""))
-        if o is not None:
-            insert_point = tuple(o.matrix_world.translation)
+            bpy.context.view_layer.update()
+            insert_point = tuple(_bbox_center(obj))
+    if insert_point is None and built:
+        bpy.context.view_layer.update()
+        insert_point = tuple(_bbox_center(built[0]))  # INSERT frames the shot's first prop
     job["_insert_point"] = insert_point
+    job["_prop_names"] = {o.name for b in built for o in [b, *b.children_recursive]}
 
     # Clock: the minute hand clicks to 12.
     if job.get("clock_click") is not None:

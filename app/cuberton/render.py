@@ -220,6 +220,9 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         p = {"id": p} if isinstance(p, str) else dict(p)
         props.append(p)
     focus = shot.get("focus")
+    if shot.get("shot") == "DICE LOW":  # the dog's-eye shot is about Dice when he is in it
+        dog = next((m["uid"] for m in members if m["id"] in ("dog", "fern")), None)
+        focus = "dog" if any(m["id"] == "dog" for m in members) else (dog or focus)
     if not focus:
         named = [m["uid"] for m in members if m["id"] not in ("crowd", "extra")]
         focus = named[0] if named else (members[0]["uid"] if members else None)
@@ -227,6 +230,21 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     if not other and shot.get("shot") == "OVER-SHOULDER":
         rest = [m["uid"] for m in members if m["uid"] != focus]
         other = rest[0] if rest else None
+    # Generated townsfolk get numbered uids (extra0, crowd3): point 'extra' / 'crowd' at the first one.
+    first_uid = {}
+    for m in members:
+        first_uid.setdefault(m["id"], m["uid"])
+
+    def _uid(x):
+        return first_uid.get(x, x) if x in ("extra", "crowd") or x not in {m["uid"] for m in members} else x
+
+    focus = _uid(focus) if focus else focus
+    other = _uid(other) if other else other
+    for p in props:
+        if p.get("on"):
+            p["on"] = _uid(p["on"])
+    for a in actions:
+        a["who"] = _uid(a["who"])
     hidden = list(shot.get("cast_hidden", [])) if shot.get("hands_only") else []
     set_blend = assets.set_blend(set_id)
     job = {
