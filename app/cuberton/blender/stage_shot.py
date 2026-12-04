@@ -918,6 +918,24 @@ def add_clouds(scene, seed=7):
             i += 1
 
 
+def add_face_fill(scene, cam, preset="day"):
+    """A soft shadowless fill from the camera's side (review 3: faces under caps and brims went dark).
+    Parented to the camera so it follows every move; it lights what we look at, the way a bounce card does."""
+    light = bpy.data.lights.new("FX_face_fill", type="SUN")
+    light.energy = {"night": 0.25, "sunset": 0.55}.get(preset, 0.8)
+    light.color = (1.0, 0.97, 0.92)
+    try:
+        light.use_shadow = False
+        light.angle = math.radians(30)
+    except AttributeError:
+        pass
+    obj = bpy.data.objects.new("FX_face_fill", light)
+    scene.collection.objects.link(obj)
+    obj.parent = cam
+    obj.rotation_euler = (math.radians(-12), math.radians(8), 0)  # from a little above and to the side
+    return obj
+
+
 def add_sun_disk(scene, coll):
     """A visible cartoon sun: a bright disk with a soft halo, up and to one side of where the camera
     looks, far behind everything, so wide and low shots show a sun in the sky."""
@@ -1702,6 +1720,7 @@ def render_job(job: dict) -> dict:
     if clouds is not None and job.get("sky_preset", "day") != "night":
         scene.frame_set(1)
         add_sun_disk(scene, clouds)
+    add_face_fill(scene, cam, job.get("sky_preset", "day"))
 
     # Projected heads: faces 20-60% from the top, hidden heads outside the frame.
     scene.frame_set(1 + int(frames / 2))

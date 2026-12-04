@@ -252,11 +252,12 @@ def make_prop(ch: Character, prop: dict, L: dict, r6: dict):
         ch.add(C.make_block(f"{n}_tooth1", (0.24, 0.12, 0.12), (hx + side * -0.16, front, hz - 0.12), mat, col), bone, hexc)
         ch.add(C.make_block(f"{n}_tooth2", (0.18, 0.12, 0.12), (hx + side * -0.13, front, hz + 0.08), mat, col), bone, hexc)
     elif kind == "rolling_pin":
-        cx = hx - side * 0.9  # reach across behind the head once the arm is raised back
+        # held by one handle in the fist, the roller across the front of the body (review 3: pin in his hand)
         rot_y90 = (0, math.radians(90), 0)
-        ch.add(C.make_cylinder(f"{n}_roller", 0.17, 2.0, (cx, 0.15, hz - 0.1), mat, col, rotation=rot_y90), bone, hexc)
-        for i, dx in enumerate((-1.225, 1.225)):
-            ch.add(C.make_cylinder(f"{n}_handle{i}", 0.07, 0.45, (cx + dx, 0.15, hz - 0.1), mat, col,
+        cx = hx - side * 1.35
+        ch.add(C.make_cylinder(f"{n}_roller", 0.2, 2.0, (cx, front - 0.15, hz), mat, col, rotation=rot_y90), bone, hexc)
+        for i, dx in enumerate((-1.2, 1.2)):
+            ch.add(C.make_cylinder(f"{n}_handle{i}", 0.08, 0.42, (cx + dx, front - 0.15, hz), mat, col,
                                    rotation=rot_y90, bevel=0.01), bone, hexc)
     elif kind == "dumbbell":
         ch.add(C.make_cylinder(f"{n}_bar", 0.09, 1.1, (hx, 0, hz - 0.15), mat, col, rotation=rot_x90, bevel=0.01), bone, hexc)
@@ -281,8 +282,10 @@ def make_prop(ch: Character, prop: dict, L: dict, r6: dict):
             ch.add(C.make_torus(f"{n}_ring{i}", 0.20, 0.05, (hx + dx, cy, hz + 0.12), mat, col, rotation=rot_x90), bone, hexc)
     elif kind == "lollipop":
         base = hz - 0.1
-        ch.add(C.make_cylinder(f"{n}_stick", 0.06, 0.75, (hx, front, base + 0.375), mat, col, bevel=0.01), bone, hexc)
-        ch.add(C.make_cylinder(f"{n}_disc", 0.5, 0.12, (hx, front, base + 0.75 + 0.45), mat, col, rotation=rot_x90), bone, hexc)
+        # out in front of the fist, clear of the sleeve (review 3: the stick read as a strap across the face)
+        fy = front - 0.32
+        ch.add(C.make_cylinder(f"{n}_stick", 0.06, 0.75, (hx, fy, base + 0.375), mat, col, bevel=0.01), bone, hexc)
+        ch.add(C.make_cylinder(f"{n}_disc", 0.5, 0.12, (hx, fy, base + 0.75 + 0.45), mat, col, rotation=rot_x90), bone, hexc)
     elif kind == "leash":
         pass  # built after scaling, once the dog stands at her side (see build_leash)
     else:
@@ -498,8 +501,9 @@ def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
                 for o, b in ch.parts]
     pivots = {"Torso": Vector((0, 0, hip)), "Arm.R": Vector((-ax, 0, sh)), "Arm.L": Vector((ax, 0, sh))}
     parent = dict(BONE_PARENT, **{"Forearm.R": "Arm.R", "Forearm.L": "Arm.L", "Shin.R": "Leg.R", "Shin.L": "Leg.L"})
-    for bone, degrees in spec.get("pose", {}).items():
-        ch.transform(C.rotation_about(pivots[bone], "X", degrees), descendants(bone, parent))
+    # Review 3: a baked rest pose (mesh rotated, bones not) leaves the raised arm floating off the shoulder on
+    # R15. The pose is now an idle style keyed on the bones (actions.CAST_IDLE), so R15 rests arms-down.
+    del pivots, parent
     ch.scale(st.get("height_scale", spec.get("height_scale", 1.0)))
     ch.layout = L
     return ch
