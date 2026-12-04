@@ -42,7 +42,7 @@ Originality
 - Recurring cast, one consistent voice, so a viewer recognizes the channel in under a second.
 
 ### 4. Narrator voice
-- An on-screen townsperson who is NEVER named, anywhere (narration, captions, sidecars, screen). He is "I", "me", "my". Look: all grey (grey beanie, grey hoodie), dot eyes, flat mouth; he mostly stands still. No other character may look like him.
+- An on-screen townsperson who is NEVER named, anywhere (narration, captions, sidecars, screen). He is "I", "me", "my". Look (Aidan, Dec 4): white (light skin) in a tan hoodie, brown messy hair, dark sweats, white sneakers, dot eyes, flat mouth; he mostly stands still. No other character may look like him.
 - Voice: Kokoro am_adam for every episode, deep male, calm, flat, a little eerie, with the narration_fx chain (light EQ, compression, de-ess) on by default from Episode 6. Episode 1 stays as made. Default pace "town" (1.05, set in config so speech measures 180-190 wpm) with the slow open "In this town," at 0.95. Pace "slow" (0.95 throughout, 110-150 words) is opt-in per episode. The wave's common recipe is a deep "Adam"-type voice at 1.3-1.4x, so both are on-format.
 - Slow open: a pause after "In this town," (default 0.4 s, allowed 0.3-0.6). Gaps between lines 0.15 s. One optional twist pause before the twist line (0.35 s default, 0.2-0.5 allowed). The rule line is fully spoken by 3.0 s; the twist starts at 65-80% of runtime; the picture runs 1.5-2.0 s after the last word.
 - Statements only, no exclamation marks, no emotion even when things get strange. Short sentences. Slightly clueless. He never explains the joke.

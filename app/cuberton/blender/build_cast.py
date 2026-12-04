@@ -369,7 +369,7 @@ R15_STYLE = {
     "pip": {"hair": "spiky", "hair_color": "#3B2A1E", "layer": "hoodie", "pants_kind": "denim", "sneakers": "#EF3E36"},
     "fern": {"hair": "long_wavy", "hair_color": "#23272E", "layer": "sweater", "pants_kind": "denim",
              "sneakers": "#FFFFFF"},
-    "narrator_extra": {"hair": "messy_fringe", "hair_color": "#5C3A21", "layer": "hoodie", "pants_kind": "sweats",
+    "narrator_extra": {"hair": "messy_fringe", "hair_color": "#5C3A21", "layer": "hoodie", "shirt": "#C9A27A", "pants_kind": "sweats",
                        "sneakers": "#FFFFFF"},
 }
 HAIR_PART_NAMES = ("hair", "bun")
@@ -428,10 +428,15 @@ def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
     for hexc in (_hex(spec, "head"), _hex(spec, "torso"), _hex(spec, "legs"), spec["signature_color"]):
         if hexc and hexc.upper() not in ch.palette:
             ch.palette.append(hexc.upper())
+    # hats, vests and aprons sit on the R15 body, not on the old R6 layout (the R6 head top floats above it)
+    head_cz = r15.NECK_Z + r15.HEAD / 2
+    L15 = dict(L, torso_top=r15.SHOULDER_Z, torso_cz=r15.HIP_Z + (r15.SHOULDER_Z - r15.HIP_Z) / 2, td=r15.TORSO_D,
+               head_cz=head_cz, head_top=head_cz + r15.HEAD / 2 + (0.08 if rspec["hair"] != "none" else 0),
+               head_half_depth=r15.HEAD / 2, lh=r15.HIP_Z)
     for part in spec.get("parts", []):
         if part["name"].startswith(HAIR_PART_NAMES):
             continue
-        build_part(ch, part, L, r6)
+        build_part(ch, part, L15, r6)
     if spec.get("prop"):
         make_prop(ch, spec["prop"], L, r6)
     elbow_z, knee_z = r15.SHOULDER_Z - r15.UPPER_ARM_H, r15.FOOT_H + r15.LOWER_LEG_H

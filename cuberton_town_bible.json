@@ -156,9 +156,9 @@
       "id": "narrator_extra",
       "name": "The Exception",
       "role": "The narrator's on-screen body when an episode's exception is not a named cast member: an unremarkable resident. His plainness is the design. The exception may also be a named cast member per episode; the narrator VOICE never changes.",
-      "signature_color": "#8A8D93",
+      "signature_color": "#C9A27A",
       "prop": "none",
-      "identity_string": "an unremarkable blocky avatar resident, medium build, plain grey hoodie torso, plain dark block legs, plain brown block head with a plain flat brown hair block, no props, simple dot eyes and a flat deadpan mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "identity_string": "an unremarkable blocky avatar resident, medium build, plain tan hoodie torso, plain dark block legs, plain light-skinned block head with a plain flat brown hair block, no props, simple dot eyes and a flat deadpan mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
       "never_list": [
         "never a signature prop",
         "never a bright signature color",

@@ -174,7 +174,7 @@ BUILD_SPEC = {
     },
     "narrator_extra": {
         "mouth": "flat",
-        "colors": {"head": "#9A6B4F", "torso": "#8A8D93", "arms": "#8A8D93", "legs": "#33333A"},
+        "colors": {"head": "#F0C8A0", "torso": "#C9A27A", "arms": "#C9A27A", "legs": "#33333A"},
         "parts": [
             {"name": "hair", "shape": "box", "size": [1.25, 1.25, 0.3], "color": "#5C3A21",
              "anchor": "head_top", "bone": "Head"},
