@@ -1038,6 +1038,32 @@ def set_face(face_obj, png):
         tex.image = bpy.data.images.load(png, check_existing=True)
 
 
+def face_track(face_obj, png, spans, proud=0.003):
+    """A hard face swap (no blend) shown only during spans [(f0, f1), ...]: a copy of the face decal with that
+    face, set a hair in front of the base face (and its blinks) so it covers them while shown."""
+    if not spans or not png or not os.path.isfile(png):
+        return None
+    ov = face_obj.copy()
+    ov.data = face_obj.data.copy()
+    ov.name = face_obj.name + "_" + os.path.splitext(os.path.basename(png))[0]
+    for c in face_obj.users_collection:
+        c.objects.link(ov)
+    set_face(ov, png)
+    ov.matrix_parent_inverse = face_obj.matrix_parent_inverse.copy()
+    if ov.data.polygons:
+        n = ov.data.polygons[0].normal.copy()
+        for v in ov.data.vertices:
+            v.co += n * proud
+    ov.hide_render = True
+    ov.keyframe_insert("hide_render", frame=1)
+    for f0, f1 in spans:
+        ov.hide_render = False
+        ov.keyframe_insert("hide_render", frame=max(1, f0))
+        ov.hide_render = True
+        ov.keyframe_insert("hide_render", frame=max(f0 + 1, f1))
+    return ov
+
+
 def add_blinks(face_obj, blink_png, frames, fps, seed, sleeping=False):
     """Every visible character blinks every 2-4 s (randomized) unless sleeping."""
     if sleeping or not blink_png or not os.path.isfile(blink_png):
@@ -1283,52 +1309,135 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
             for kp in fc.keyframe_points:
                 kp.interpolation = "SINE"
-    elif shot in ("REACTION", "REVEAL HOLD") or job.get("snap_zoom"):
-        # Goopie-Motion-Specs snap zoom: from 30% wider to the framing in 6 frames at 30 fps (0.2 s), ease
-        # in-out, starting on the shot's first visible frame (speed lines play over it), then a slow 3% settle.
-        start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
-        f0 = 1 + int(round(float(job.get("pad_seconds", 0)) * fps))
-        f1 = min(max(2, frames) - 1, f0 + max(2, int(round(0.2 * fps))))
-        end_f = max(f1 + 1, frames)
-        cam_obj.data.lens = lens0 / 1.3
-        for f in sorted({1, f0}):
-            cam_obj.keyframe_insert("location", frame=f)
-            cam_obj.data.keyframe_insert("lens", frame=f)
-        cam_obj.data.lens = lens0
-        cam_obj.keyframe_insert("location", frame=f1)
-        cam_obj.data.keyframe_insert("lens", frame=f1)
-        cam_obj.location = start + (Vector(tgt) - start) * 0.03
-        cam_obj.data.lens = lens0 * 1.02
-        cam_obj.keyframe_insert("location", frame=end_f)
-        cam_obj.data.keyframe_insert("lens", frame=end_f)
-        for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
-            for kp in fc.keyframe_points:
-                kp.interpolation = "SINE" if kp.co.x >= f1 else "CUBIC"
-                kp.easing = "EASE_IN_OUT" if kp.co.x < f1 else "EASE_OUT"
     else:
-        # The goopie "mini zoom": every shot pushes in (dolly + a little lens zoom) so nothing is static.
-        # Reactions and close-ups snap in fast and settle (ease-out); other shots glide in for the whole shot.
-        snap = shot in ("CLOSE-UP", "INSERT")
-        start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
-        end_f = max(2, frames)
-        cam_obj.keyframe_insert("location", frame=1)
-        cam_obj.data.keyframe_insert("lens", frame=1)
-        push = 0.10 if snap else 0.07
-        if snap:
-            mid = min(end_f - 1, 1 + int(round(0.35 * fps)))
-            cam_obj.location = start + (Vector(tgt) - start) * push * 0.8
-            cam_obj.data.lens = lens0 * 1.08
-            cam_obj.keyframe_insert("location", frame=mid)
-            cam_obj.data.keyframe_insert("lens", frame=mid)
-        cam_obj.location = start + (Vector(tgt) - start) * push
-        cam_obj.data.lens = lens0 * (1.1 if snap else 1.04)
-        cam_obj.keyframe_insert("location", frame=end_f)
-        cam_obj.data.keyframe_insert("lens", frame=end_f)
-        for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
-            for kp in fc.keyframe_points:
-                kp.interpolation = "SINE" if not snap else "EXPO"
-                kp.easing = "EASE_OUT"
+        move_camera(job, cam_obj, Vector(tgt), frames, fps, focus_rig)
     return {"loc": [round(x, 2) for x in loc], "target": [round(x, 2) for x in tgt], "lens": lens}
+
+
+# ---------------------------------------------------------------- camera moves (Goopie-Motion-Specs v2, section 2)
+
+CREEP_PER_S = 0.05  # 2b: linear 4-6% scale per second, no easing
+PULL_PER_S = 0.06
+PUNCH_PCT, PUNCH_F30, PUNCH_HOLD_F30 = 0.18, 5, 4  # 2c: +10-30% over 4-7 f (sine bell), then a dead hold
+
+
+def _key_cam(cam_obj, f, rot=False):
+    cam_obj.keyframe_insert("location", frame=f)
+    cam_obj.data.keyframe_insert("lens", frame=f)
+    if rot:
+        cam_obj.keyframe_insert("rotation_euler", frame=f)
+
+
+def _interp(cam_obj, kind="LINEAR", easing=None):
+    for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
+        for kp in fc.keyframe_points:
+            kp.interpolation = kind
+            if easing:
+                kp.easing = easing
+
+
+def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
+    """One camera state per shot: locked (dead still), creep (linear push), pull (linear lens widen), track
+    (follows the subject's travel), establish (an 8% kick over 9 f, then the creep) or fly (one accelerating
+    flight that lands on the framing). A punch zoom (sine bell, then a dead hold to the cut) can sit on a
+    locked or creeping shot."""
+    mode = job.get("camera") or "creep"
+    pad = float(job.get("pad_seconds", 0))
+    end_f = max(2, frames)
+    start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
+    off = start - tgt
+    punch_f = None
+    if job.get("punch_at") is not None and mode in ("locked", "creep"):
+        punch_f = 1 + int(round((pad + float(job["punch_at"])) * fps))
+        if punch_f >= end_f - 1:
+            punch_f = None
+
+    def creep_loc(f):  # distance d -> d / (1 + 5%/s * t), linear in time from frame 1
+        return tgt + off / (1.0 + CREEP_PER_S * (f - 1) / fps)
+
+    if mode == "fly" and job.get("fly"):
+        cam_obj.data.dof.use_dof = False  # focus would smear the whole town on the way down
+        mult = job["fly"]["mult"]
+        d_end = off.length
+        v_end = off.normalized()
+        v_high = (v_end + Vector((0, 0, 1.6))).normalized()
+        m_max = mult[0]
+        f0 = 1 + int(round(pad * fps))
+        for f in range(1, end_f + 1):
+            i30 = max(0.0, (f - f0) * 30.0 / fps)
+            k = int(i30)
+            m = mult[min(k, len(mult) - 1)]
+            if k + 1 < len(mult):
+                m = m + (mult[k + 1] - m) * (i30 - k)
+            if i30 >= len(mult) - 1:  # landed: the slow creep takes over
+                m = 1.0 / (1.0 + CREEP_PER_S * (i30 - len(mult) + 1) / 30.0)
+            u = max(0.0, min(1.0, (m - 1.0) / (m_max - 1.0)))
+            d = (v_end * (1 - u) + v_high * u).normalized()
+            cam_obj.location = tgt + d * d_end * m
+            C.look_at(cam_obj, tgt)
+            _key_cam(cam_obj, f, rot=True)
+        _interp(cam_obj)
+        return
+    if mode == "track" and focus_rig is not None:
+        scene = bpy.context.scene
+        base = None
+        for f in list(range(1, end_f + 1, 2)) + [end_f]:
+            scene.frame_set(f)
+            p = focus_rig.matrix_world.translation.copy()
+            base = base or p
+            cam_obj.location = start + (p - base)
+            _key_cam(cam_obj, f)
+        scene.frame_set(1)
+        _interp(cam_obj)
+        return
+    if mode == "pull":
+        cam_obj.data.lens = lens0 * (1.0 + PULL_PER_S * (end_f - 1) / fps)
+        _key_cam(cam_obj, 1)
+        cam_obj.data.lens = lens0
+        _key_cam(cam_obj, end_f)
+        _interp(cam_obj)
+        return
+    if mode == "establish":
+        kick = max(2, int(round(9 * fps / 30)))
+        cam_obj.location = tgt + off * 1.08
+        _key_cam(cam_obj, 1)
+        cam_obj.location = tgt + off
+        _key_cam(cam_obj, kick)
+        cam_obj.location = tgt + off / (1.0 + CREEP_PER_S * (end_f - kick) / fps)
+        _key_cam(cam_obj, end_f)
+        _interp(cam_obj)
+        for fc in _fcurves(cam_obj):
+            fc.keyframe_points[0].interpolation = "SINE"
+            fc.keyframe_points[0].easing = "EASE_OUT"
+        return
+    # locked / creep, with an optional punch
+    stop = punch_f if punch_f else end_f
+    cam_obj.location = start
+    _key_cam(cam_obj, 1)
+    if mode == "creep":
+        cam_obj.location = creep_loc(stop)
+        _key_cam(cam_obj, stop)
+    if punch_f:
+        held = cam_obj.location.copy()
+        if mode != "creep":
+            _key_cam(cam_obj, punch_f)
+        n = max(2, int(round(PUNCH_F30 * fps / 30)))
+        pf1 = min(end_f, punch_f + n)
+        cam_obj.location = held
+        cam_obj.data.lens = lens0 * (1.0 + PUNCH_PCT)
+        _key_cam(cam_obj, pf1)
+        _key_cam(cam_obj, end_f)  # dead hold to the cut: no drift after a punch
+    elif mode == "locked":
+        _key_cam(cam_obj, end_f)
+    _interp(cam_obj)
+    if punch_f:
+        for fc in _fcurves(cam_obj.data):
+            for kp in fc.keyframe_points:
+                if abs(kp.co.x - punch_f) < 0.5:
+                    kp.interpolation, kp.easing = "SINE", "EASE_IN_OUT"
+                elif kp.co.x > punch_f:
+                    kp.interpolation = "CONSTANT"
+    job["_punch_frame"] = punch_f
 
 
 def _fcurves(idblock):
@@ -1662,6 +1771,18 @@ def render_job(job: dict) -> dict:
                 set_face(fo, os.path.join(faces_dir, f"swap_{expr}.png"))
                 report["blinks"] += add_blinks(fo, os.path.join(faces_dir, "swap_blink.png"), frames, fps,
                                                seed=job["index"] * 7 + len(uid), sleeping=expr == "sleeping")
+                tracks = []
+                if uid in job.get("talkers", []):  # v2 3c: the mouth swaps every 2-4 f (30 fps) while talking
+                    step = max(1, int(round(3 * fps / 30)))
+                    tracks.append(("talk", [(f, f + step) for f in range(1, frames + 1, 2 * step)]))
+                if uid == job.get("focus") and job.get("punch_at") is not None:  # v2 3d: shocked on the punch
+                    pf = 1 + int(round((pad + float(job["punch_at"])) * fps))
+                    if pf < frames:
+                        tracks = [(n, [(a, min(b, pf)) for a, b in r if a < pf]) for n, r in tracks]
+                        tracks.append(("shocked" if os.path.isfile(os.path.join(faces_dir, "swap_shocked.png"))
+                                       else "surprised", [(pf, frames + 1)]))
+                for n, (name, spans) in enumerate(tracks):
+                    face_track(fo, os.path.join(faces_dir, f"swap_{name}.png"), spans, proud=0.003 * (n + 1))
 
     # Props.
     insert_point, built = None, []

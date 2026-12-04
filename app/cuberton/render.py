@@ -280,6 +280,24 @@ def sky_preset_for(episode: dict, shot: dict) -> str:
     return "day"
 
 
+FIRST_PERSON = re.compile(r"\b(I|I'm|I've|my|me|mine|myself)\b")
+
+
+def fly_schedule(fps: int) -> dict:
+    """v2 2d fly-through: the per-frame zoom rate (at 30 fps) ramps exponentially 0.2% -> 25%, then cruises at
+    25% until the camera lands. Returns the distance multiplier per 30 fps frame (landing = 1.0) and the
+    seconds where the rate is above 10% (speed lines on)."""
+    ramp = [0.002, 0.005, 0.012, 0.03, 0.07, 0.12, 0.18, 0.25]
+    rates = ramp + [0.25] * 13
+    mult, m = [], 1.0
+    for r in reversed(rates):
+        m *= 1.0 + r
+        mult.append(m)
+    mult = list(reversed(mult)) + [1.0]
+    fast = [i for i, r in enumerate(rates) if r > 0.10]
+    return {"mult": [round(x, 4) for x in mult], "lines": [fast[0] / 30.0, (fast[-1] + 1) / 30.0]}
+
+
 def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overrides: dict, registry_chars: dict) -> dict:
     from app.cuberton.blender.plates import PLATE_CAMERAS
 
@@ -321,8 +339,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     for a in actions:
         if a["act"] == "sleep":
             expressions.setdefault(a["who"], "sleeping")
-        if a["act"] == "talk":
-            expressions.setdefault(a["who"], "talk")
+        # talkers keep their face; the talk mouth flaps over it in stage_shot (v2 3c)
     props = []
     for p in shot.get("props", []):
         p = {"id": p} if isinstance(p, str) else dict(p)
@@ -348,6 +365,15 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
 
     focus = _uid(focus) if focus else focus
     other = _uid(other) if other else other
+    camera = shot.get("camera") or "creep"
+    lead = next((a for a in actions if a["who"] == focus), None)
+    if camera in ("locked", "establish") and lead is not None and lead["act"] in ("idle", "idle_still", "stare") \
+            and not str(lead["who"]).startswith(("dog", "bg")):
+        # v2 3a: on a locked camera the subject always has a looping action (Joe talks his line, others gesture)
+        lead["act"] = "talk" if lead["who"] == "narrator_extra" else "talk_gesture"
+    talkers = sorted({a["who"] for a in actions if a["act"] in ("talk", "talk_gesture") and not str(a["who"]).startswith("bg")})
+    if any(m["uid"] == "narrator_extra" for m in members) and FIRST_PERSON.search(shot.get("line") or ""):
+        talkers = sorted(set(talkers) | {"narrator_extra"})  # Joe's own lines: his mouth flaps (v2 3c)
     for p in props:
         if p.get("on"):
             p["on"] = _uid(p["on"])
@@ -364,13 +390,17 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "expressions": expressions, "props": props, "hidden": hidden,
         "percentages": bible.raw.get("percentages", {}),
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"), "snap_zoom": bool(shot.get("snap_zoom")),
-        "speed_lines": bool(shot.get("speed_lines", (shot.get("shot") or "") in ("REACTION", "REVEAL HOLD")
-                                       or shot["index"] == 1 or any(a.get("act") == "run" for a in actions))),
+        "camera": camera, "punch_at": shot.get("punch_at"), "talkers": talkers,
+        # v2: speed lines only while a fly-through is fast (or when a shot asks for them), never on punches
+        "speed_lines": bool(shot.get("speed_lines", camera == "fly")),
         "bursts": fx_bursts(shot, actions, dur),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
         "engine": settings.preview_engine() if preview else settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
         "look": LOOK, "action_lib": ACTION_LIB_VERSION, "sky_preset": sky_preset_for(episode, shot),
     }
+    if camera == "fly":
+        job["fly"] = fly_schedule(fps)
+        job["speed_lines_from"], job["speed_lines_seconds"] = job["fly"]["lines"]
     if job["shot"] == "LOOP":  # the last frame should match the first: frame it like the opening shot
         first = next((sh for b in episode.get("beats", []) for sh in b.get("shots", [])), {})
         job["loop_shot"] = first.get("shot") or "WIDE"
@@ -399,11 +429,12 @@ def encode(job: dict, out_mp4: str) -> str:
         inputs, chain, last = [], [f"[0:v]scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}[v0]"], "v0"
         if job.get("speed_lines"):
             sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
+            t0 = pad + float(job.get("speed_lines_from", 0.0))
             t1 = pad + float(job.get("speed_lines_seconds", 0.4))
             inputs += ["-stream_loop", "-1", "-framerate", "12", "-i", os.path.join(sl, "sl_%d.png")]
             k = len(inputs) // 6
             chain += [f"[{k}:v]fps={FPS},format=rgba[o{k}]",
-                      f"[{last}][o{k}]overlay=0:0:shortest=0:enable='between(t,{pad:.3f},{t1:.3f})'[v{k}]"]
+                      f"[{last}][o{k}]overlay=0:0:shortest=0:enable='between(t,{t0:.3f},{t1:.3f})'[v{k}]"]
             last = f"v{k}"
         for b in job.get("bursts", []):  # FX kit one-shots: sparkles, impact puff
             bd = fx.burst_dir(b["kind"], WIDTH, HEIGHT, cache)

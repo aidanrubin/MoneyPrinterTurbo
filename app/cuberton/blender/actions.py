@@ -137,7 +137,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         for b in ("Head",):
             _hold(rig, b, start, end)
     elif a in ("walk_cycle", "run"):
-        period = 0.6 if a == "walk_cycle" else 0.36
+        period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
         sw = 30 if a == "walk_cycle" else 45
         _loop(rig, "Leg.L", start, end, period, [{"x": sw}, {"x": -sw}], fps)
         _loop(rig, "Leg.R", start, end, period, [{"x": -sw}, {"x": sw}], fps)
@@ -283,7 +283,7 @@ def _joints(rig, a, start, end, fps, rnd):
     """R15 elbows and knees: bend the forearms and shins with each action so limbs never move as stiff
     sticks. Forearm x < 0 bends the hand forward and up; Shin x > 0 bends the foot back."""
     if a in ("walk_cycle", "run"):
-        period = 0.6 if a == "walk_cycle" else 0.36
+        period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
         bend = 40 if a == "walk_cycle" else 70
         half = max(1, int(round(period * fps / 4)))  # the knee folds as that leg swings back
         _loop(rig, "Shin.L", start + half, end, period, [{"x": bend}, {"x": 5}], fps)

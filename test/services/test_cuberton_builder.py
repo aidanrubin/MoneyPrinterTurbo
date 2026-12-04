@@ -28,11 +28,13 @@ class PromptImporterTest(unittest.TestCase):
         for beat in episode["beats"][1:]:
             self.assertLessEqual(len(beat["shots"]), make.MAX_SHOTS_PER_BEAT)
         first = episode["beats"][0]
-        if not first.get("held"):  # opening dive: 0.75 s snap-zoom cuts from the town into the hook's place
-            dur = first["t_end"] - first["t_start"]
-            self.assertGreaterEqual(len(first["shots"]), round(dur / make.DIVE_CUT_S))
-            self.assertTrue(all(s.get("snap_zoom") and s.get("speed_lines") for s in first["shots"]))
+        if not first.get("held"):  # v2 opening: one establishing wide, then one fly-through (not a string of cuts)
+            self.assertEqual(first["shots"][0]["camera"], "establish")
             self.assertIn(first["shots"][0]["plate"], make.DIVE_PLATES)
+            self.assertLessEqual(first["shots"][0]["dur"], make.ESTABLISH_S)
+            if len(first["shots"]) > 1:
+                self.assertEqual(first["shots"][1]["camera"], "fly")
+            self.assertEqual(sum(s.get("camera") == "fly" for s in first["shots"]), min(1, len(first["shots"]) - 1))
         for beat in episode["beats"]:
             for shot in beat["shots"]:
                 self.assertIn(shot["shot"], shot_types.SHOT_TYPES)
@@ -184,6 +186,46 @@ class LookAndMotionTest(unittest.TestCase):
             self.assertTrue(any("lightness" in w for w in warns))
             self.assertTrue(any("saturation" in w for w in warns))
 
+
+
+class MotionSpecV2Test(unittest.TestCase):
+    """Goopie-Motion-Specs v2: shot length mix, camera state mix, punch spacing, caption pop."""
+
+    def test_length_mix_and_camera_plan(self):
+        from app.cuberton import timeline
+
+        mix = timeline.LENGTH_MIX
+        self.assertAlmostEqual(sum(mix) / len(mix), 1.0, places=1)
+        shots = [{"index": i + 1, "start": i * 1.75, "duration": 1.75 * mix[i % len(mix)], "shot": "REACTION",
+                  "cast": ["wren"], "action": "stands"} for i in range(40)]
+        plan = timeline.camera_plan(shots)
+        modes = [s["camera"] for s in plan]
+        run = best = 0
+        for m in modes:
+            run = run + 1 if m == "locked" else 0
+            best = max(best, run)
+        self.assertLessEqual(best, 3)
+        self.assertTrue(0.35 <= modes.count("locked") / len(modes) <= 0.55)
+        punches = [s["start"] + s["punch_at"] for s in plan if s.get("punch_at") is not None]
+        self.assertTrue(all(b - a >= timeline.PUNCH_GAP_S - 1e-6 for a, b in zip(punches, punches[1:])))
+        for s in plan:
+            if s.get("punch_at") is not None:  # a dead hold of at least 4 frames after the 5-frame punch
+                self.assertGreaterEqual(s["duration"] - s["punch_at"] - 5 / 30, 4 / 30 - 1e-6)
+
+    def test_caption_pop_table(self):
+        from app.cuberton import captions
+
+        self.assertEqual(captions.WORD_POP_TABLE, (0.38, 0.65, 0.92, 1.16, 1.13, 1.08, 1.03, 1.00))
+        self.assertTrue(captions.WORD_POP.startswith("{\\fscx38"))
+
+    def test_fly_schedule_accelerates(self):
+        from app.cuberton import render
+
+        m = render.fly_schedule(15)["mult"]
+        rates = [a / b - 1 for a, b in zip(m, m[1:])]
+        self.assertEqual(m[-1], 1.0)
+        self.assertTrue(all(b >= a - 1e-3 for a, b in zip(rates, rates[1:])))
+        self.assertLessEqual(max(rates), 0.3)
 
 if __name__ == "__main__":
     unittest.main()

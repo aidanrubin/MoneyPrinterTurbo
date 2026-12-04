@@ -284,6 +284,22 @@ def _two_lines(tokens: list[str]) -> list[list[int]]:
     return [list(range(best)), list(range(best, len(tokens)))]
 
 
+# Goopie-Motion-Specs v2 section 5, measured on "sprints": scale per 30 fps frame from the word's first frame.
+WORD_POP_TABLE = (0.38, 0.65, 0.92, 1.16, 1.13, 1.08, 1.03, 1.00)
+
+
+def _word_pop() -> str:
+    first = round(WORD_POP_TABLE[0] * 100)
+    parts = [f"\\fscx{first}\\fscy{first}"]
+    for i, sc in enumerate(WORD_POP_TABLE[1:]):
+        t0, t1 = round(i * 1000 / 30), round((i + 1) * 1000 / 30)
+        parts.append(f"\\t({t0},{t1},\\fscx{round(sc * 100)}\\fscy{round(sc * 100)})")
+    return "{" + "".join(parts) + "}"
+
+
+WORD_POP = _word_pop()
+
+
 def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
     """One word at a time: Fredoka, yellow fill, thick dark outline, soft drop shadow, a bouncy pop on every word."""
     cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
@@ -311,8 +327,7 @@ def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
         role = re.sub(r"[^A-Z]", "", tok)
         color = ("{\\c" + _ass_color(ROLE_COLORS[role]).replace("&H00", "&H") + "&}") if role in ROLE_COLORS else ""
         pos = "{\\pos(%d,%d)}" % (cx, ASS_HEIGHT * y / 100.0)
-        pop = "{\\fscx70\\fscy70\\t(0,55,\\fscx112\\fscy112)\\t(55,90,\\fscx100\\fscy100)}"
-        events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{pop}{color}{tok}")
+        events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{WORD_POP}{color}{tok}")
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(header + events) + "\n")
     return {"events": len(events), "chunks": len(positions), "y_min_pct": min(positions) if positions else None,

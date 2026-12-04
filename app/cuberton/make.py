@@ -218,27 +218,23 @@ ALTERNATES = {"WIDE": "CLOSE-UP", "MEDIUM": "CLOSE-UP", "CLOSE-UP": "REACTION", 
               "TOP-DOWN": "INSERT", "OVER-SHOULDER": "CLOSE-UP"}
 
 
-MAX_SHOT_S = 1.3  # goopie cut rule: average shot about 1.0 s (measured 0.98 s), range 0.5-2.0 s
-MAX_SHOTS_PER_BEAT = 5
-DIVE_CUT_S = 0.75  # opening dive: fixed, metronomic 0.75 s cuts under the hook (Goopie-Motion-Specs)
-DIVE_PLATES = ("overhead", "townhall_long")  # sky/town from above, then down the street, then the beat's own shots
+MAX_SHOT_S = 2.2  # Goopie-Motion-Specs v2: mean shot 1.6-1.9 s, median 1.4-1.5 s (measured over 210 shots)
+MAX_SHOTS_PER_BEAT = 4
+ESTABLISH_S = 1.6  # v2 2d: one wide establishing shot (1.3-2.6 s) under "In this town,"
+DIVE_PLATES = ("overhead",)  # the establishing wide: the town from above
 
 
 def opening_dive(shots: list[dict], dur: float) -> list[dict]:
-    """Beat 1 as a dive into town: snap-zoom cuts every 0.75 s, from the town from above to the street to the
-    beat's own place, each with speed lines. The beat's own shots stay last so the hook lands on them."""
-    n = max(len(shots), int(round(dur / DIVE_CUT_S)))
-    rest, seq = list(shots), []
-    for p in DIVE_PLATES:  # the beat's own wide on a dive plate takes that plate's place in the dive order
-        mine = next((o for o in rest if (o.get("plate") or shot_types.LOCATION_PLATE.get(o.get("_loc"))) == p
-                     and o["shot"] == "WIDE"), None)
-        if mine is not None:
-            rest.remove(mine)
-        seq.append(mine or {"plate": p, "shot": "WIDE", "_loc": None})
-    seq += rest
-    while len(seq) < n:
-        seq.append(dict(seq[-1], shot=ALTERNATES.get(seq[-1]["shot"], "CLOSE-UP")))
-    return [dict(sp, _dive=True) for sp in seq]
+    """Beat 1 (v2 2d): ONE wide establishing shot of the town under "In this town," (a small kick, then a slow
+    creep), then ONE continuous accelerating fly-through that lands on the beat's own first shot. No string
+    of cuts. The rest of the beat's shots follow as normal cuts."""
+    own = next((o for o in shots if (o.get("plate") or shot_types.LOCATION_PLATE.get(o.get("_loc"))) == "overhead"
+                and o["shot"] == "WIDE"), None)
+    rest = [o for o in shots if o is not own]
+    est = dict(own or {"plate": "overhead", "shot": "WIDE", "_loc": None}, _dive="establish")
+    if not rest:
+        return [est]
+    return [est, dict(rest[0], _dive="fly")] + rest[1:]
 
 
 def split_for_pace(shots: list[dict], dur: float, held: bool) -> list[dict]:
@@ -450,8 +446,10 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
                 shot["location"] = sp["_loc"]
             if "crowd" in seg_cast:
                 shot["crowd"] = 8 if "WIDE" in sp["shot"] or "HIGH" in sp["shot"] else 4
-            if sp.get("_dive"):
-                shot["snap_zoom"] = shot["speed_lines"] = True
+            if sp.get("_dive") == "fly":
+                shot["camera"] = "fly"  # speed lines come with the fast part of the flight (render.py)
+            elif sp.get("_dive") == "establish":
+                shot["camera"], shot["dur"] = "establish", min(ESTABLISH_S, max(0.8, dur * 0.5))
                 if sp["plate"] in DIVE_PLATES and sp["shot"] == "WIDE" and sp.get("_loc") is None:
                     # an added establishing cut: the town, nobody posed in it
                     shot["cast"], shot["focus"], shot["props"] = [], None, []
