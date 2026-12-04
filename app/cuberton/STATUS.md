@@ -27,8 +27,12 @@ ALL_CHARACTERS_NEW_LOOK.png, town_textures_test.png, ep9_props_v3.png). Prop bui
 - Still to do for the Drizzle look: grass scatter, speckled asphalt, soft shadow pools under characters, cobble
   paving, string lights at night, crowd farther back for small subjects, R15 cast rebuild.
 
+## Dec 4 12:30 UTC: main cast rebuilt on R15 (commit 445805c), lineup at
+/mnt/project-files/cuberton-characters/CAST_R15.png. Rebuilt masters are in /tmp/ft/r15out (not yet installed into
+assets/cuberton/masters; back up the R6 masters first). Open: Rue's sign is held high; Willa's hair sits close to the face.
+
 ## Next (in order)
-1. Rebuild the whole cast + 15 new characters on r15.py (needs bones: one per part, R15 names, and the action
+1. Install the R15 masters, rebuild the 15 new kit characters + crowd extras on r15.py (needs bones: one per part, R15 names, and the action
    library mapped onto them: Arm.L -> LeftUpperArm etc.). Vary heights a little per character (Jett shortest).
    Give each main cast member one signature 3D piece + a hair style; send Aidan the lineup.
 2. Model lots of Episode 9 props + set dressing (bracelets on pairs, envelopes, posters on walls, Jett's bike,
