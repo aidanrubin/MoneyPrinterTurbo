@@ -10,7 +10,7 @@ MARK_1..3 near the origin.
 """
 
 PLATE_CAMERAS = {
-    "overhead": {"set": "town_wide", "loc": (0.0, -150.0, 170.0), "target": (0.0, 20.0, 0.0), "lens": 30},
+    "overhead": {"set": "town_wide", "loc": (0.0, -150.0, 118.0), "target": (0.0, 25.0, 0.0), "lens": 28},  # ~34 deg, horizon in view
     "corner_wide": {"set": "corner", "loc": (-11.0, -14.0, 7.5), "target": (0.0, 3.0, 2.2), "lens": 24},
     "narrator_house": {"set": "narrator_house", "loc": (2.0, -16.0, 4.5), "target": (0.0, 4.0, 2.6), "lens": 24},
     "bakery_counter": {"set": "bakery", "loc": (-1.0, -9.0, 3.2), "target": (-0.5, 3.0, 2.6), "lens": 28},

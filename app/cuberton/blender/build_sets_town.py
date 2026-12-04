@@ -18,6 +18,7 @@ The Corner) and Willa, Cuberton Green front-right, Town Hall at the far end of
 
 import argparse
 import math
+import random
 import os
 import sys
 
@@ -111,6 +112,67 @@ def build_main_street():
     return {"wide": ((0, -16, 7.5), (0, 40, 3.5), 24), "medium": ((9.0, -7.0, 2.6), (0, 2.0, 2.4), 30)}
 
 
+TW_WATER = "#2F86D6"  # deeper lake blue (review 3)
+
+
+def _tw_dress_green(key, cx, cy, block, rnd):
+    """Paths, benches, flower beds and bushes so an open green never reads as an empty lawn from the air."""
+    K.box(f"STR_tw_{key}_path_x", (block - 2, 1.6, 0.06), (cx, cy - 1, 0.14), "#E6D3A3", bevel=0)
+    K.box(f"STR_tw_{key}_path_y", (1.6, block - 2, 0.06), (cx - 1, cy, 0.14), "#E6D3A3", bevel=0)
+    for k in range(4):
+        K.kit_bench(f"tw_{key}_bench{k}", (cx - 6 + k * 4, cy - 2.6, 0.1), rot_z=0)
+    for k in range(6):
+        K.kit_bush(f"tw_{key}_bush{k}", (cx + rnd.uniform(-10, 10), cy + rnd.uniform(-10, 10), 0.1), 0.9,
+                   flowers=rnd.choice(("#E8433F", "#FFD84D", "#FFD3E0", None)))
+    for k in range(3):
+        K.kit_flower_bed(f"tw_{key}_bed{k}", (cx - 8 + k * 8, cy + 9.5, 0.1), w=3.5)
+
+
+def _tw_playground(key, x, y):
+    """A small toy playground: red tower with a yellow slide, a blue swing frame, a sandbox (aerial scale)."""
+    K.box(f"PRP_tw_{key}_mat", (11, 9, 0.1), (x, y, 0.13), "#E8826B", bevel=0)
+    K.box(f"PRP_tw_{key}_tower", (2.6, 2.6, 3.2), (x - 2.5, y, 1.7), "#E8433F")
+    K.box(f"PRP_tw_{key}_roof", (3.0, 3.0, 0.6), (x - 2.5, y, 3.6), "#FFD84D")
+    K.box(f"PRP_tw_{key}_slide", (1.4, 4.2, 0.3), (x - 2.5, y - 3.2, 1.5), "#FFD84D", rot=(math.radians(-35), 0, 0))
+    for k, dx in enumerate((1.5, 5.0)):
+        K.box(f"PRP_tw_{key}_swing_post{k}", (0.3, 0.3, 3.4), (x + dx, y, 1.8), "#3B6FD8")
+    K.box(f"PRP_tw_{key}_swing_bar", (3.9, 0.3, 0.3), (x + 3.25, y, 3.5), "#3B6FD8")
+    for k, dx in enumerate((2.4, 4.1)):
+        K.box(f"PRP_tw_{key}_seat{k}", (0.9, 0.5, 0.15), (x + dx, y, 1.2), "#26282E")
+    K.box(f"PRP_tw_{key}_sand", (3.2, 3.2, 0.25), (x + 2.5, y + 3.2, 0.2), "#EED9A6")
+
+
+def _tw_plaza(key, cx, cy, block, rnd):
+    """Town plaza: paved square, a fountain, benches round it, planter trees at the corners, lamps."""
+    K.box(f"STR_tw_{key}_paving", (block + 2.4, block + 2.4, 0.14), (cx, cy, 0.05), "#E3DCCB", bevel=0)
+    K.grid_slabs(f"STR_tw_{key}_tiles", (block - 2, block - 2), (cx, cy, 0.12), 3.0, "#D6CDB8", gap=0.25, height=0.05,
+                 bevel=0.0)
+    K.kit_fountain(f"tw_{key}", (cx, cy, 0.15), r=3.6)
+    for k, (dx, dy, rz) in enumerate(((0, -6.5, 0), (0, 6.5, 180), (-6.5, 0, 90), (6.5, 0, -90))):
+        K.kit_bench(f"tw_{key}_bench{k}", (cx + dx, cy + dy, 0.15), rot_z=rz)
+    for k, (dx, dy) in enumerate(((-9, -9), (9, -9), (-9, 9), (9, 9))):
+        K.kit_tree(f"tw_{key}_tree{k}", 1.2, (cx + dx, cy + dy, 0.15))
+        K.kit_lamp_post(f"tw_{key}_lamp{k}", (cx + dx * 0.6, cy + dy * 0.6, 0.15))
+
+
+def _tw_shops(key, cx, cy, block, rnd):
+    """A Main Street block: two or three 2-3 storey shops shoulder to shoulder facing the front road, with
+    striped awnings and blank sign boards, and a sidewalk with planters."""
+    K.box(f"STR_tw_walk{key}", (block + 2.4, block + 2.4, 0.12), (cx, cy, 0.04), P["sidewalk"], bevel=0)
+    n = rnd.choice((2, 3))
+    w = (block - 1) / n
+    for k in range(n):
+        x = cx - (block - 1) / 2 + w * (k + 0.5)
+        spec = {"id": f"tw_shop{key}_{k}", "footprint": (w - 0.4, 12), "storeys": rnd.choice((2, 2, 3)),
+                "wall": rnd.choice(("#F6C9A0", "#FFD3E0", "#B5D8FF", "#FFF1C1", "#C9B6F2", "#A8E6CF")),
+                "trim": "#FFFFFF", "roof": "flat", "roof_color": rnd.choice(TW_ROOFS), "door": "plain",
+                "door_x": 0.0, "window_xs": [-(w - 0.4) * 0.3, (w - 0.4) * 0.3], "window_size": (1.8, 2.0),
+                "awning": rnd.choice(("#E8433F", "#3B6FD8", "#3FA34D", "#FF8C1A")), "sign": True}
+        K.kit_building(spec, origin=(x, cy - 4.5, 0.1))
+    for k in range(4):
+        K.kit_planter_tree(f"tw_shop{key}_pt{k}", (cx - 9 + k * 6, cy - block / 2 - 0.4, 0.1))
+
+
 TW_WALLS = ("#A8E6CF", "#FFD3E0", "#B5D8FF", "#FFF1C1", "#C9B6F2", "#FFB38A", "#F6C9A0", "#BDE3A8")
 TW_ROOFS = ("#C4473A", "#3B5B8C", "#E0763A", "#5A8F3E", "#7A4A9C")
 
@@ -158,7 +220,6 @@ def build_town_wide():
         (1, 0): ("crumb", "#F6C9A0", "#E85D75", 9), (-1, 0): ("vern", "#A7D8F0", "#E8433F", 9),
         (-1, -1): ("homes", None, None, 0), (1, -1): ("green", None, None, 0), (0, 2): ("townhall", None, None, 0),
     }
-    import random
 
     rnd = random.Random(3)
     for bx in range(-3, 3):
@@ -172,6 +233,7 @@ def build_town_wide():
                 K.cyl("SET_tw_pond", 4.0, 0.12, (cx + 3, cy - 2, 0.1), P["water"])
                 for t in range(5):
                     K.kit_tree(f"tw_green_t{t}", 1.1, (cx - 8 + t * 4, cy + 7, 0))
+                _tw_dress_green("green", cx, cy, block, rnd)
                 continue
             if (bx, by) == (-1, -1):
                 # Front-left block: Opal (lilac), the narrator (grey, black roof), Willa (yellow); Jett behind.
@@ -210,7 +272,15 @@ def build_town_wide():
                 continue
             if (bx, by) == (-3, 2):
                 K.box("SET_tw_park", (block, block, 0.12), (cx, cy, 0.05), "#5DBB52", bevel=0)
-                K.cyl("SET_tw_park_pond", 6.0, 0.12, (cx, cy, 0.1), P["water"])
+                K.cyl("SET_tw_park_pond", 4.5, 0.12, (cx + 5, cy + 5, 0.1), TW_WATER)
+                _tw_playground("park", cx - 4, cy - 4)
+                _tw_dress_green("park", cx, cy, block, rnd)
+                continue
+            if (bx, by) == (1, 1):
+                _tw_plaza("plaza", cx, cy, block, rnd)
+                continue
+            if by == -2 and bx in (-2, -1, 0, 1):
+                _tw_shops(f"{bx}{by}", cx, cy, block, rnd)  # Main Street: shops face the front road
                 continue
             # Generic blocks (goopie review, Opal-cottage mold everywhere): a sidewalk ring, then four molded
             # houses facing their street (windows, shutters, door, tiled gable roof), with trees, bushes and
@@ -225,9 +295,20 @@ def build_town_wide():
                 K.kit_car(f"tw_cx{i}_{k}", (t, off + rnd.choice((-1.4, 1.4)), 0.05), rnd.choice(K.HOUSE_COLORS + ("#E8433F", "#26282E")), 90.0)
             if rnd.random() < 0.5:
                 K.kit_car(f"tw_cy{i}_{k}", (off + rnd.choice((-1.4, 1.4)), t, 0.05), rnd.choice(K.HOUSE_COLORS + ("#3B6FD8", "#FFFFFF")), 0.0)
-    # The lake strip with a short pier at the front edge, and the ring of trees.
-    K.box("SET_tw_lake", (half * 2 + 120, 30, 0.12), (0, -half - 22, 0.05), P["water"], bevel=0)
+    # The lake strip (deeper blue) with a sand shoreline band and a short pier at the front edge.
+    K.box("SET_tw_lake", (half * 2 + 120, 30, 0.12), (0, -half - 22, 0.05), TW_WATER, bevel=0)
+    K.box("SET_tw_shore", (half * 2 + 120, 3.0, 0.16), (0, -half - 7.2, 0.06), "#EED9A6", bevel=0)
     K.box("SET_tw_pier", (4, 14, 0.6), (10, -half - 12, 0.5), P["wood"])
+    # Tree walls on the three land sides: dense clustered rows, big trees in front (goopie's forest edge).
+    r3 = random.Random(9)
+    for row in range(3):
+        for k in range(26):
+            t = -half - 10 + k * (2 * half + 20) / 25 + r3.uniform(-2, 2)
+            size = r3.uniform(1.8, 2.6) - row * 0.2
+            off = half + 9 + row * 6 + r3.uniform(-1.5, 1.5)
+            K.kit_tree(f"tw_wall_n{row}_{k}", size, (t, off, 0))
+            K.kit_tree(f"tw_wall_w{row}_{k}", size, (-off, t + 8, 0))
+            K.kit_tree(f"tw_wall_e{row}_{k}", size, (off, t + 8, 0))
     import random as _r
 
     r2 = _r.Random(5)
