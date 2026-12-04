@@ -70,3 +70,11 @@ Write render jobs with render.build_job for chosen shot indexes, set frames=1, a
 - Aidan's workflow: send approval sheets to /mnt/project-files/cuberton-town/molds-progress/ BEFORE building.
   Sent: 03 faces, 04 sky, 05 prop library plan. Waiting on his notes. Still to sheet: buildings at Opal's level,
   goopie-depth pets.
+
+## Resume note, Dec 4 18:30 UTC
+Done since 16:30: Dice creature remodel; all masters rebuilt (R15 hand props, hats over hair, heights, bigger eyes);
+face style 4 (brows lifted); MEDIUM 40-55% width; flat foliage; Opal porch plate; R6 body check (CUBERTON_REQUIRE_R15);
+six-look walking R15 crowd (walk_by); camera kit (snap zoom +30%/0.2 s, opening dive 0.75 s, ~1.1 s shots);
+FX kit (sparkles, impact puff); town_wide remodel; foreground-person camera check. Sheet 14 sent.
+Next: street kit + prop library, 10 s motion clip (sheet 15), goopie side-by-side benchmark, then Ep 10 final render
+(restart Kokoro first; HUSS off until huss_chant_v4.mp3 exists).
