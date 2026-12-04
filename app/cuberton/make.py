@@ -34,7 +34,14 @@ SFX_SYNONYMS = {"door slam": "slam", "slam": "slam", "door": "door", "lock clunk
                 "paper flap": "paper", "paper": "paper", "chair creak": "creak", "creak": "creak", "oven hum": "hum",
                 "hum": "hum", "sniffle": "sniff", "sniff": "sniff", "paw steps": "steps", "footsteps": "steps",
                 "steps": "steps", "wind": "wind", "crowd murmur": "murmur", "murmur": "murmur", "gasp": "gasp",
-                "throat clear": "ahem", "clears her throat": "ahem", "ahem": "ahem"}
+                "throat clear": "ahem", "clears her throat": "ahem", "ahem": "ahem",
+                "rustle": "paper", "page turn": "paper", "rip": "rip", "tear": "rip", "splash": "splash",
+                "drip": "drip", "reel": "reel", "crack": "crack", "coin": "coin", "coins": "coin",
+                "heartbeat": "heartbeat", "snore": "snore", "jingle": "jingle", "engine": "engine",
+                "munch": "munch", "chew": "munch", "hiss": "hiss", "clack": "clack", "register": "ding",
+                "drawer": "slam", "knock": "door", "squeak": "pop", "puff": "poof", "achoo": "sniff",
+                "cheer": "murmur", "crickets": "chime", "rumble": "thud", "heave": "thud", "birds": "chime",
+                "pen": "scratch", "swish": "whoosh", "chair": "creak", "beep": "bing", "siren": "whistle"}
 SPECIAL_WORDS = [(r"\b(townsperson|customer|customers|kids|kid|stranger)\b", "extra"),
                  (r"\b(whole town|everyone|everybody|the town|crowd|the line)\b", "crowd"),
                  (r"\b(murderer|knife hands|the hands|whose hands|hands only)\b", "murderer")]
@@ -232,6 +239,10 @@ def parse_sfx(text: str, line: str, warnings: list, beat_no: int) -> list[dict]:
         return cues
     if re.search(r"cut to black", text, re.I):
         text = re.sub(r"cut to black[^,]*", "", text, flags=re.I)
+    # "HUSS!" marks a chant point and "+ CARD value" a stat-card beat; build_episode reads both, not the sfx bus.
+    text = re.sub(r"(\d),(\d{3})", r"\1\2", text)  # 9,000 -> 9000 before splitting on commas
+    text = re.sub(r"\bHUSS!?\s*(x\s*\d+)?\s*(\+[^,]*)?", "", text, flags=re.I)
+    text = re.sub(r"\bsilence\b", "", text, flags=re.I)  # deliberate silence: no cue, no warning
     for item in [x.strip() for x in text.split(",") if x.strip()]:
         low = item.lower()
         word = _quoted(item)
@@ -414,6 +425,7 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
                 shot["crowd"] = 8 if "WIDE" in sp["shot"] or "HIGH" in sp["shot"] else 4
             shots.append(shot)
         # sfx: word cues go where the word is said (the timeline finds it); "each" goes on every shot.
+        huss_here = bool(re.search(r"\bHUSS\b", rb["sfx"], re.I))
         cues = parse_sfx(rb["sfx"], rb["line"], warnings, rb["n"])
         for k, cue in enumerate(cues):
             if cue.pop("each", False):
@@ -442,6 +454,11 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
                 s.pop("sfx")
         beat = {"id": i, "t_start": rb["t0"], "t_end": rb["t1"], "line": rb["line"], "location": loc,
                 "held": rb["held"] or (not rb["line"] and not is_loop) or is_loop, "shots": shots}
+        if huss_here:
+            m = re.search(r"\bHUSS!?\s*x\s*(\d+)", rb["sfx"], re.I)
+            beat["huss"] = int(m.group(1)) if m else 1
+        if re.search(r"\bsilence\b", rb["sfx"], re.I):
+            beat["silence"] = True
         if hands:
             beat["hands_only"] = True
             beat["cast_hidden"] = hidden or ["murderer"]
@@ -540,7 +557,7 @@ def format_checks(episode: dict, words: int | None = None) -> tuple[list[str], l
         per = (b["t_end"] - b["t_start"]) / n
         if not b["held"] and per > 2.5:
             warns.append(f"beat {b['id']}: shots of {per:.1f}s (non-held shots over 2.5 s)")
-        if not b["held"] and not any(s.get("sfx") for s in b["shots"]):
+        if not b["held"] and not b.get("silence") and not b.get("huss") and not any(s.get("sfx") for s in b["shots"]):
             warns.append(f"beat {b['id']}: no sfx cue (top shorts run about one sound per shot)")
     return fails, warns
 

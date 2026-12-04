@@ -46,6 +46,39 @@ RECIPES = {
     "click": "aevalsrc='0.8*sin(2*PI*1800*t)*exp(-t*200)':d=0.03:s=48000",
     "slam": "anoisesrc=d=0.4:c=brown:a=1.0:r=48000,lowpass=f=220,afade=t=out:st=0.01:d=0.39",
     "chime": "aevalsrc='0.4*sin(2*PI*1046*t)*exp(-t*2)+0.3*sin(2*PI*1318*t)*exp(-t*2.5)':d=1.6:s=48000",
+    # Common sheet cues (Dec 4): every name the prompt importer maps to has a recipe here.
+    "paper": "anoisesrc=d=0.3:c=white:a=0.5:r=48000,bandpass=f=4000:width_type=h:w=3000,tremolo=f=30:d=0.7,"
+             "afade=t=out:st=0.05:d=0.25",
+    "rip": "anoisesrc=d=0.4:c=white:a=0.7:r=48000,bandpass=f=3000:width_type=h:w=3500,tremolo=f=60:d=0.9,"
+           "afade=t=out:st=0.25:d=0.15",
+    "creak": "aevalsrc='0.5*sin(2*PI*(140+40*sin(2*PI*3*t))*t)*(0.6+0.4*sin(2*PI*35*t))':d=0.7:s=48000,"
+             "afade=t=in:d=0.05,afade=t=out:st=0.5:d=0.2",
+    "hum": "aevalsrc='0.25*sin(2*PI*110*t)+0.1*sin(2*PI*220*t)':d=1.5:s=48000,afade=t=in:d=0.2,afade=t=out:st=1.2:d=0.3",
+    "sniff": "anoisesrc=d=0.25:c=pink:a=0.5:r=48000,bandpass=f=2500:width_type=h:w=2000,afade=t=in:d=0.1,"
+             "afade=t=out:st=0.15:d=0.1",
+    "steps": "aevalsrc='0.8*sin(2*PI*120*t)*exp(-mod(t,0.3)*40)':d=1.2:s=48000,lowpass=f=600",
+    "wind": "anoisesrc=d=2:c=pink:a=0.35:r=48000,bandpass=f=500:width_type=h:w=600,tremolo=f=0.7:d=0.5,"
+            "afade=t=in:d=0.4,afade=t=out:st=1.5:d=0.5",
+    "murmur": "anoisesrc=d=2:c=brown:a=0.5:r=48000,bandpass=f=350:width_type=h:w=400,tremolo=f=4:d=0.6,"
+              "afade=t=in:d=0.3,afade=t=out:st=1.5:d=0.5",
+    "gasp": "anoisesrc=d=0.35:c=pink:a=0.7:r=48000,bandpass=f=1800:width_type=h:w=2000,afade=t=in:d=0.05,"
+            "afade=t=out:st=0.15:d=0.2",
+    "ahem": "aevalsrc='0.6*sin(2*PI*(180-40*t)*t)*exp(-mod(t,0.22)*12)':d=0.45:s=48000,lowpass=f=1200",
+    "zipper": "anoisesrc=d=0.4:c=white:a=0.6:r=48000,highpass=f=2000,tremolo=f=80:d=1.0,afade=t=out:st=0.3:d=0.1",
+    "splash": "anoisesrc=d=0.6:c=white:a=0.8:r=48000,bandpass=f=1500:width_type=h:w=3000,afade=t=out:st=0.05:d=0.55",
+    "drip": "aevalsrc='0.7*sin(2*PI*(900+1600*t)*t)*exp(-t*50)':d=0.08:s=48000",
+    "reel": "aevalsrc='0.6*sin(2*PI*2200*t)*exp(-mod(t,0.04)*90)':d=0.8:s=48000",
+    "crack": "anoisesrc=d=0.15:c=white:a=1.0:r=48000,highpass=f=800,afade=t=out:st=0.005:d=0.145",
+    "coin": "aevalsrc='0.5*sin(2*PI*2637*t)*exp(-t*12)+0.3*sin(2*PI*3951*t)*exp(-t*15)':d=0.4:s=48000",
+    "heartbeat": "aevalsrc='0.9*sin(2*PI*55*t)*(exp(-mod(t,0.8)*25)+exp(-mod(t-0.22,0.8)*25)*0.7)':d=1.6:s=48000,"
+                 "lowpass=f=200",
+    "snore": "anoisesrc=d=1.6:c=brown:a=0.6:r=48000,lowpass=f=400,tremolo=f=0.6:d=0.95",
+    "jingle": "aevalsrc='0.3*sin(2*PI*3500*t)*exp(-mod(t,0.12)*30)+0.2*sin(2*PI*4700*t)*exp(-mod(t,0.09)*30)':d=0.6:s=48000",
+    "engine": "aevalsrc='0.4*sin(2*PI*60*t+3*sin(2*PI*30*t))':d=1.5:s=48000,lowpass=f=500,afade=t=in:d=0.3,"
+              "afade=t=out:st=1.1:d=0.4",
+    "munch": "anoisesrc=d=0.6:c=brown:a=0.8:r=48000,lowpass=f=900,tremolo=f=6:d=1.0",
+    "hiss": "anoisesrc=d=0.5:c=white:a=0.4:r=48000,highpass=f=4000,afade=t=in:d=0.05,afade=t=out:st=0.3:d=0.2",
+    "clack": "aevalsrc='0.8*sin(2*PI*900*t)*exp(-t*90)':d=0.06:s=48000,highpass=f=300",
     # Room tone: a very quiet bed (about -50 LUFS after the mix) under every non-black frame.
     "room_tone": "anoisesrc=d=8:c=brown:a=0.02:r=48000,lowpass=f=600,highpass=f=60",
 }

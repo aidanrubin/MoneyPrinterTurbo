@@ -46,6 +46,20 @@ class PromptImporterTest(unittest.TestCase):
         cues = make.parse_sfx("bonk", "", warnings, 1)
         self.assertTrue(cues)
 
+    def test_huss_stat_numbers_and_silence(self):
+        warnings = []
+        cues = make.parse_sfx("boing, HUSS! x3 + 9,000, ticket rip", "", warnings, 4)
+        self.assertEqual([c["file"] for c in cues], ["boing.wav", "rip.wav"])
+        self.assertEqual(warnings, [])
+        self.assertEqual(make.parse_sfx("silence", "", warnings, 5), [])
+        self.assertEqual(warnings, [])
+
+    def test_every_sfx_word_has_a_sound(self):
+        from app.cuberton import sfx
+
+        missing = sorted({v for v in make.SFX_SYNONYMS.values() if v not in sfx.RECIPES})
+        self.assertEqual(missing, [])
+
     def test_template_has_every_field(self):
         text = (PROMPTS / "TEMPLATE.md").read_text(encoding="utf-8")
         for field in ("Hook line:", "Beat-by-beat:", "Ending:", "Chant:"):
