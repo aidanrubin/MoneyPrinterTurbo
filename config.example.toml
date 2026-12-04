@@ -896,6 +896,19 @@ model_id = "kokoro"
 # from the server (GET {base_url}/audio/voices).
 voices = []
 
+[cuberton]
+# Serialized "cuberton" short-form series (python -m app.cuberton).
+# voice_rate 1.3 is deliberate: the narrator is the sped-up am_adam voice.
+enabled = true
+voice_name = "kokoro:am_adam"
+voice_rate = 1.3
+video_provider = ""
+episodes_file = "cuberton_episodes.json"
+town_bible_file = "cuberton_town_bible.json"
+assets_dir = "assets/cuberton"
+output_dir = "storage/cuberton/output"
+caption_style = "yellow"
+
 [fish_audio]
 # Fish Audio TTS service: https://fish.audio
 # API key: https://fish.audio/app/developers

@@ -1,0 +1,32 @@
+{
+  "episodes": [
+    {
+      "episode_no": 1,
+      "hook": "everyone can juggle",
+      "hook_keywords": ["juggle", "juggling", "juggler"],
+      "variant": "exception",
+      "shape": "solo-skill",
+      "exception_cast_id": "narrator_extra",
+      "chant_word": "HUP",
+      "stat_card": {"type": "sign", "lines": ["CUBERTON", "POPULATION 214", "JUGGLERS: 213"]},
+      "cameos": ["bruno", "brick", "pip", "pearl", "wren", "sal", "fern", "dog"],
+      "beats": [
+        {"beat": 1, "location": "corner", "cast": ["narrator_extra"], "action": "The narrator stands perfectly still in the middle of the Corner while the whole town juggles around him."},
+        {"beat": 2, "location": "bakery", "cast": ["bruno"], "action": "Enzo juggles loaves without looking up and catches them in his apron; the bakery line shuffles forward."},
+        {"beat": 3, "location": "green", "cast": ["brick", "pip"], "action": "Dozer juggles two dumbbells, a bench, and Jett; Jett waves from the top of the arc, juggling his lollipop."},
+        {"beat": 4, "location": "green", "cast": ["pearl"], "action": "Opal sits on the bench juggling three handbags, a mint tin, and a gossip bubble."},
+        {"beat": 5, "location": "corner", "cast": ["wren"], "action": "Rue juggles four blank paddles to direct traffic that is not there."},
+        {"beat": 6, "location": "green", "cast": ["sal"], "action": "Vern gives a haircut while juggling the scissors; the customer's hair is briefly in the air."},
+        {"beat": 7, "location": "corner", "cast": ["fern", "dog"], "action": "Willa walks the dog while juggling the leash; the dog juggles one cube."},
+        {"beat": 8, "location": "corner", "cast": ["narrator_extra"], "action": "The narrator tries to juggle one cube; it hits him in the face."},
+        {"beat": 9, "location": "green", "cast": ["narrator_extra"], "action": "Training montage day one and day nine: cubes, mostly floor, then some air and one window."},
+        {"beat": 10, "location": "green", "cast": ["narrator_extra", "brick"], "action": "Day thirty: the narrator juggles cubes, loaves, and Dozer's spare dumbbell; Dozer cries with pride."},
+        {"beat": 11, "location": "townhall", "cast": ["narrator_extra", "marla"], "action": "The test on the Town Hall steps: the narrator juggles chainsaws, loaves, a bench, and Petra's golden key, flawlessly."},
+        {"beat": 12, "location": "townhall", "cast": ["narrator_extra", "marla"], "action": "Petra, juggling the stamp, orders him to stop; he cannot; chairs, signs, and the licence itself start juggling."},
+        {"beat": 13, "location": "townhall", "cast": ["narrator_extra", "marla"], "action": "Petra stamps the licence: CONTINUOUS JUGGLER (the stamp and licence text are composited in post, never generated)."},
+        {"beat": 14, "location": "corner", "cast": ["narrator_extra"], "action": "Loop frame: the narrator back at the Corner, juggling everything he touches, visually matching beat 1's framing."}
+      ],
+      "script_override": "In this town, everyone can juggle. Except me.\nEnzo juggles loaves without looking up, and catches them in his apron. The bakery line moves at the speed of juggling.\nDozer juggles two dumbbells, one bench, and Jett, and Jett does not mind at all. Jett waves from the top of the arc, still juggling his lollipop.\nGrandma Opal juggles three handbags, a mint tin, and tomorrow's gossip. She has never dropped the gossip, or a handbag, mid-juggle.\nOfficer Rue juggles four paddles to direct traffic. All four are in the air, and the traffic has never been better.\nVern gives haircuts while juggling the scissors. Every customer leaves with the same haircut, and every customer's hair gets juggled once.\nWilla walks the dog without holding the leash, because she is juggling the leash.\nThe dog juggles one cube, and one cube is enough: he is the second-best juggler on his street.\nI can juggle one cube too. It hits me in the face every time. My juggling has a perfect record: the cube has never missed.\nSo I trained. Day one: I juggled one cube, mostly into the floor.\nDay nine: I juggled two cubes, some air, one window.\nDay thirty: I juggled three cubes, four loaves, and Dozer's dumbbell, and Dozer cried: he has never been prouder of a juggler.\nThen came the test, on the Town Hall steps: Mayor Petra, and the Juggling Licence.\nI juggled nine chainsaws, two loaves, a bench, and the Mayor's golden key. Perfect form, not one drop.\nNobody clapped. Juggling is normal here.\nThen Petra, still juggling the stamp, said: now stop.\nI could not stop juggling. Everything I touch starts juggling: chairs, signs, the licence itself.\nEveryone in this town can juggle. They can also stop.\nPetra stamped my licence anyway, still juggling the paperwork. It says: continuous juggler.\nNow I juggle full time. I am juggling this sentence.\nIn this town, everyone can juggle. Except me."
+    }
+  ]
+}
