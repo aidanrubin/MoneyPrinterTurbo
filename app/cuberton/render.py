@@ -197,7 +197,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         plate_id = shot_types.LOCATION_PLATE.get(set_id, plate_id)
         cam = PLATE_CAMERAS[plate_id]
     fps = PREVIEW_FPS if preview else settings.render_fps()
-    pad = 0.0 if preview else float(getattr(settings, "shot_padding", lambda: 1.0)())
+    pad = 0.0 if preview else settings.shot_padding()
     dur = float(shot["duration"])
     frames = max(2, int(round((dur + 2 * pad) * fps)) + 1)
     scale = PREVIEW_SCALE if preview else settings.render_scale()
@@ -236,7 +236,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "shot": shot.get("shot") or "WIDE", "fps": fps, "frames": frames, "pad_seconds": pad,
         "content_seconds": dur, "cast": members, "focus": focus, "other": other, "actions": actions,
         "expressions": expressions, "props": props, "hidden": hidden,
-        "percentages": bible.raw.get("percentages", {}) if hasattr(bible, "raw") else {},
+        "percentages": bible.raw.get("percentages", {}),
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
         "engine": settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),

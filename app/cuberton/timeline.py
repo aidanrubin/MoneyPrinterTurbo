@@ -90,6 +90,7 @@ def render_beats(episode: dict, work_dir: str) -> dict:
         tail_info = None
     narration = os.path.join(work_dir, "narration.wav")
     duration = voiceover.join_audio(pieces, narration)
+    voiceover.apply_narration_fx(narration)
     return {"beats": beats_out, "tail": tail_info, "narration_file": narration,
             "narration_duration": round(duration, 3), "planned_total": round(t, 3)}
 

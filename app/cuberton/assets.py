@@ -139,4 +139,8 @@ def build_pack(bible: Bible | None = None) -> list[str]:
         extras.append(("build_props.py", "poof fx", ["--what", "fx"]))
     if any(f in missing for f in plate_files()):
         extras.append(("build_props.py", "plate stills", ["--what", "plates"]))
-    return blender_build.build(bible, missing_chars, missing_sets, extras)
+    made = blender_build.build(bible, missing_chars, missing_sets, extras)
+    from app.cuberton import registry
+
+    registry.seed_existing(bible)  # Paste 13: the existing pack is version 1, approved
+    return made

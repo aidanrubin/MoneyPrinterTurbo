@@ -56,6 +56,10 @@ class Bible:
     locations: dict = field(default_factory=dict)
     lore: list = field(default_factory=list)
     continuity: list = field(default_factory=list)
+    raw: dict = field(default_factory=dict)
+
+    def percentage(self, char_id: str):
+        return self.raw.get("percentages", {}).get(char_id)
 
     def character(self, char_id: str) -> dict:
         if char_id not in self.characters:
@@ -155,6 +159,7 @@ def load_bible(path: str | None = None) -> Bible:
         locations=_check_ids(locations, "location", path),
         lore=lore,
         continuity=list(continuity),
+        raw=data,
     )
     for char in bible.characters.values():
         for name in ("name", "identity_string"):

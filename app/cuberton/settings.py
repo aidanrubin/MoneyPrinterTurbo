@@ -22,6 +22,12 @@ _DEFAULTS = {
     "slow_open_pause_max": 0.6,
     "line_gap": 0.15,
     "twist_pause": 0.35,
+    # Voice polish on the joined narration (research thread, Dec 4). "" = off.
+    "narration_fx": "highpass=f=80,equalizer=f=3000:t=q:w=1:g=2,"
+                    "acompressor=threshold=-18dB:ratio=3:attack=5:release=80:makeup=3,deesser=i=0.3",
+    # separate: "In this town," synthesized alone; sentence_cut: the whole first sentence at the
+    # slow rate, cut after the slow phrase (Kokoro is weak on very short inputs).
+    "slow_open_mode": "separate",
     "hook_by_seconds": 3.0,
     "words_town": [170, 200],
     "words_slow": [110, 150],
@@ -33,10 +39,12 @@ _DEFAULTS = {
     "render_samples": 16,
     "render_fps": 30,
     "render_scale": 1.0,
+    "shot_padding": 1.0,
     # Paste 12: finished look
     "caption_y_pct": 58,
     "caption_highlight": "#FFD84D",
-    "cut_whoosh": False,
+    "cut_whoosh": "gags",
+    "stat_card_y": 300,
     "room_tone_file": "",
     # Paste 6/HUSS: the series chant file; per-episode "chant": true turns it on.
     "chant_file": "assets/cuberton/sfx/huss_chant_v4.mp3",
@@ -107,6 +115,15 @@ def line_gap() -> float:
     return float(_get("line_gap"))
 
 
+def narration_fx() -> str:
+    return str(_get("narration_fx") or "").strip()
+
+
+def slow_open_mode() -> str:
+    v = str(_get("slow_open_mode") or "separate").strip().lower()
+    return v if v in ("separate", "sentence_cut") else "separate"
+
+
 def twist_pause() -> float:
     """One optional pause before the twist beat (a beat with "twist": true)."""
     return float(_get("twist_pause"))
@@ -149,6 +166,11 @@ def render_scale() -> float:
     return float(_get("render_scale"))
 
 
+def shot_padding() -> float:
+    """Extra seconds rendered after each shot (handles for re-cutting). 0 on slow machines."""
+    return float(_get("shot_padding"))
+
+
 def caption_y_pct() -> float:
     return float(_get("caption_y_pct"))
 
@@ -157,8 +179,20 @@ def caption_highlight() -> str:
     return str(_get("caption_highlight"))
 
 
-def cut_whoosh() -> bool:
-    return _bool(_get("cut_whoosh"))
+def cut_whoosh() -> str:
+    """gags (default): a soft whoosh on cuts into punch shots; all: every cut; off."""
+    v = _get("cut_whoosh")
+    if v is True:
+        return "all"
+    if v in (False, None, ""):
+        return "off"
+    v = str(v).strip().lower()
+    return v if v in ("gags", "all", "off") else "gags"
+
+
+def stat_card_y() -> int:
+    """Top edge of the stat card in px; 300 or lower keeps it out from under the Reels top bar."""
+    return int(_get("stat_card_y"))
 
 
 def room_tone_file() -> str:

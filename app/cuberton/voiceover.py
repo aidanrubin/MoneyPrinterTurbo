@@ -7,6 +7,7 @@ the Kokoro server before any synthesis.
 """
 
 import os
+import subprocess
 
 import requests
 from loguru import logger
@@ -139,6 +140,69 @@ def join_audio(pieces: list, out_path: str) -> float:
     return float(voice.get_audio_duration(out_path))
 
 
+def apply_narration_fx(path: str, chain: str | None = None) -> str:
+    """Run the narration polish chain in place (settings.narration_fx); "" leaves the file alone."""
+    chain = settings.narration_fx() if chain is None else chain
+    if not chain:
+        return path
+    tmp = path + ".fx" + os.path.splitext(path)[1]
+    codec = ["-c:a", "libmp3lame", "-b:a", "192k"] if path.endswith(".mp3") else ["-c:a", "pcm_s16le"]
+    _run([_ffmpeg(), "-v", "error", "-y", "-i", path, "-af", chain, "-ar", "48000", "-ac", "1", *codec, tmp],
+         "narration fx")
+    os.replace(tmp, path)
+    return path
+
+
+def _silences(path: str, noise_db: float = -40.0, min_d: float = 0.06) -> list[tuple[float, float]]:
+    proc = subprocess.run([_ffmpeg(), "-hide_banner", "-nostats", "-i", path, "-af",
+                           f"silencedetect=noise={noise_db}dB:d={min_d}", "-f", "null", "-"],
+                          capture_output=True, text=True)
+    out, start = [], None
+    for line in proc.stderr.splitlines():
+        if "silence_start:" in line:
+            start = float(line.split("silence_start:")[1].split()[0])
+        elif "silence_end:" in line and start is not None:
+            out.append((start, float(line.split("silence_end:")[1].split()[0])))
+            start = None
+    return out
+
+
+def _cut_audio(in_path: str, out_path: str, start: float, end: float | None) -> float:
+    args = ["-ss", f"{start:.3f}"] + (["-to", f"{end:.3f}"] if end is not None else [])
+    _run([_ffmpeg(), "-v", "error", "-y", "-i", in_path, *args, "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le",
+          out_path], "cut")
+    trim_silence(out_path, out_path + ".t.wav")
+    return _replace(out_path + ".t.wav", out_path)
+
+
+def _replace(src: str, dst: str) -> float:
+    from app.services import voice
+
+    os.replace(src, dst)
+    return float(voice.get_audio_duration(dst))
+
+
+def slow_open_sentence_cut(phrase: str, rest: str, out_open: str, out_rest_slow: str | None = None) -> float:
+    """Render "<phrase> <first sentence of rest>" at the slow rate and keep only the phrase,
+    cut at the pause nearest the phrase's share of the text. Returns the phrase's seconds."""
+    first = rest.split(". ")[0] if rest else ""
+    text = f"{phrase} {first}".strip()
+    raw = out_open + ".sent.mp3"
+    _synthesize(text, raw, "slow open sentence", settings.voice_rate_slow())
+    full = out_open + ".sent.wav"
+    dur = trim_silence(raw, full)
+    os.remove(raw)
+    guess = dur * len(phrase) / max(1, len(text))
+    gaps = [g for g in _silences(full) if 0.2 < g[0] < dur - 0.1]
+    if gaps:
+        cut = min(gaps, key=lambda g: abs(g[0] - guess))[0] + 0.02
+    else:
+        cut = guess
+    d = _cut_audio(full, out_open, 0.0, cut)
+    os.remove(full)
+    return d
+
+
 def trim_silence(in_path: str, out_path: str) -> float:
     """Trim the TTS server's leading/trailing silence so line gaps are exact."""
     from app.services import voice
@@ -184,8 +248,11 @@ def render_line(text: str, out_wav: str, episode: dict) -> dict:
     phrase, rest = parts
     pause = slow_open_pause(episode)
     a, b = out_wav + ".open.wav", out_wav + ".rest.wav"
-    _synthesize(phrase, tmp, "slow open", settings.voice_rate_slow())
-    da = trim_silence(tmp, a)
+    if settings.slow_open_mode() == "sentence_cut":
+        da = slow_open_sentence_cut(phrase, rest, a)
+    else:
+        _synthesize(phrase, tmp, "slow open", settings.voice_rate_slow())
+        da = trim_silence(tmp, a)
     pieces = [a, pause]
     db = 0.0
     if rest:
@@ -193,9 +260,10 @@ def render_line(text: str, out_wav: str, episode: dict) -> dict:
         db = trim_silence(tmp, b)
         pieces.append(b)
     duration = join_audio(pieces, out_wav)
-    os.remove(tmp)
+    if os.path.exists(tmp):
+        os.remove(tmp)
     return {"file": out_wav, "duration": duration, "rate": rate,
-            "parts": {"slow_open": phrase, "slow_rate": settings.voice_rate_slow(), "slow_seconds": round(da, 3),
+            "parts": {"mode": settings.slow_open_mode(), "slow_open": phrase, "slow_rate": settings.voice_rate_slow(), "slow_seconds": round(da, 3),
                       "pause": pause, "join_at": round(da + pause, 3), "rest": rest, "rest_seconds": round(db, 3)}}
 
 

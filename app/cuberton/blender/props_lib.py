@@ -33,7 +33,11 @@ _font = None
 
 def _font_data():
     global _font
-    if _font is None or _font.name not in bpy.data.fonts:
+    try:
+        alive = _font is not None and _font.name in bpy.data.fonts
+    except ReferenceError:  # the file was reloaded (new .blend), the cached font is gone
+        alive = False
+    if not alive:
         path = os.path.abspath(FONT_FILE)
         _font = bpy.data.fonts.load(path, check_existing=True) if os.path.isfile(path) else None
     return _font
