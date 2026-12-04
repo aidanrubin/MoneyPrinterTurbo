@@ -1,0 +1,12 @@
+# DISABLED STUB. Cuberton episodes are generated on Aidan's own machine: the
+# Kokoro voice server, Blender and the provider accounts live there, so a
+# hosted runner cannot build an episode. Manual trigger only; no schedule and
+# no secrets, on purpose.
+name: cuberton (disabled stub)
+on:
+  workflow_dispatch:
+jobs:
+  explain:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Cuberton generation runs locally (python -m app.cuberton.schedule_local). This workflow does nothing."

@@ -14,7 +14,6 @@ _REQUIRED = (
     "hook_keywords",
     "variant",
     "shape",
-    "chant_word",
     "stat_card",
     "cameos",
     "beats",
@@ -45,9 +44,13 @@ def _validate_episode(ep, index: int, bible: Bible, path: str) -> dict:
 
     if not isinstance(ep["episode_no"], int) or isinstance(ep["episode_no"], bool) or ep["episode_no"] < 1:
         fail(f"field 'episode_no' must be a positive integer, got {ep['episode_no']!r}")
-    for name in ("hook", "chant_word"):
-        if not _nonempty_str(ep[name]):
-            fail(f"field '{name}' must be a non-empty string")
+    if not _nonempty_str(ep["hook"]):
+        fail("field 'hook' must be a non-empty string")
+    ep.setdefault("chant_word", "")
+    # Paste 6: the chant is optional (empty chant_word = no chant).
+    if not isinstance(ep["chant_word"], str):
+        fail("field 'chant_word' must be a string (empty = no chant)")
+    _validate_common_voice(ep, fail)
 
     keywords = ep["hook_keywords"]
     if not isinstance(keywords, list) or not keywords or not all(_nonempty_str(k) for k in keywords):
@@ -119,6 +122,127 @@ def _validate_episode(ep, index: int, bible: Bible, path: str) -> dict:
     return ep
 
 
+# ---------------------------------------------------------------- schema 2 (Paste 10)
+
+PACES = ("town", "slow")
+ENDINGS = ("loop", "cliffhanger")
+MIN_BEATS, MAX_BEATS = 8, 30
+MAX_SHOTS_PER_BEAT = 4
+# Cast ids a shot may name besides bible characters: "murderer" is the hidden
+# role (hands only); "extra" is one generic townsperson; "crowd" is a group.
+SPECIAL_CAST = ("murderer", "extra", "crowd")
+_S2_REQUIRED = ("episode_no", "schema", "hook", "ending", "beats")
+
+
+def _validate_common_voice(ep: dict, fail):
+    pace = ep.get("pace", "town")
+    if pace not in PACES:
+        fail(f"field 'pace' must be one of {PACES}, got {pace!r}")
+    if "slow_open" in ep:
+        if not _nonempty_str(ep["slow_open"]):
+            fail("field 'slow_open' must be a non-empty string when present")
+        from app.cuberton import settings as _s
+
+        pause = ep.get("slow_open_pause", _s.slow_open_pause())
+        limit = _s.slow_open_pause_max()
+        if not isinstance(pause, (int, float)) or isinstance(pause, bool) or not 0 <= pause <= limit:
+            fail(f"field 'slow_open_pause' must be 0 to {limit} seconds (longer is dead air), got {pause!r}")
+    ending = ep.get("ending", "loop")
+    if ending not in ENDINGS:
+        fail(f"field 'ending' must be one of {ENDINGS}, got {ending!r}")
+    if ending == "cliffhanger":
+        if not _nonempty_str(ep.get("bridge_line")):
+            fail("a cliffhanger episode needs a non-empty 'bridge_line'")
+
+
+def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
+    label = f"episode {ep.get('episode_no', f'entry #{index + 1}')}"
+
+    def fail(msg: str):
+        raise EpisodeError(f"{path}: {label}: {msg}")
+
+    for name in _S2_REQUIRED:
+        if name not in ep:
+            fail(f"missing required field '{name}'")
+    if not isinstance(ep["episode_no"], int) or isinstance(ep["episode_no"], bool) or ep["episode_no"] < 1:
+        fail(f"field 'episode_no' must be a positive integer, got {ep['episode_no']!r}")
+    if not _nonempty_str(ep["hook"]):
+        fail("field 'hook' must be a non-empty string")
+    _validate_common_voice(ep, fail)
+    from app.cuberton import shot_types
+
+    beats = ep["beats"]
+    if not isinstance(beats, list) or not MIN_BEATS <= len(beats) <= MAX_BEATS:
+        fail(f"schema 2 needs {MIN_BEATS} to {MAX_BEATS} beats, got {len(beats) if isinstance(beats, list) else beats!r}")
+    known_cast = set(bible.characters) | set(SPECIAL_CAST)
+    for i, beat in enumerate(beats):
+        blabel = f"beat {i + 1}"
+        if not isinstance(beat, dict):
+            fail(f"{blabel} must be an object")
+        if beat.get("id") != i + 1:
+            fail(f"{blabel}: 'id' must be {i + 1} (beats are numbered 1..N in order), got {beat.get('id')!r}")
+        for name in ("t_start", "t_end"):
+            if not isinstance(beat.get(name), (int, float)):
+                fail(f"{blabel}: '{name}' must be a number (seconds)")
+        if beat["t_end"] <= beat["t_start"]:
+            fail(f"{blabel}: t_end must be after t_start")
+        if not isinstance(beat.get("line", ""), str):
+            fail(f"{blabel}: 'line' must be a string (\"\" for a silent beat)")
+        if beat.get("location") not in bible.locations:
+            fail(f"{blabel}: unknown location id {beat.get('location')!r} (not in the town bible)")
+        for c in beat.get("cast_hidden", []):
+            if c not in known_cast:
+                fail(f"{blabel}: unknown cast_hidden id {c!r}")
+        shots = beat.get("shots")
+        if not isinstance(shots, list) or not 1 <= len(shots) <= MAX_SHOTS_PER_BEAT:
+            fail(f"{blabel}: 'shots' must be a list of 1 to {MAX_SHOTS_PER_BEAT} shot entries")
+        for j, shot in enumerate(shots):
+            slabel = f"{blabel} shot {j + 1}"
+            if not isinstance(shot, dict):
+                fail(f"{slabel} must be an object")
+            problem = shot_types.check_plate_and_shot(shot.get("plate"), shot.get("shot"))
+            if problem:
+                fail(f"{slabel}: {problem}")
+            for c in shot.get("cast", []):
+                if c not in known_cast:
+                    fail(f"{slabel}: unknown cast id {c!r} (not in the town bible)")
+                if c in beat.get("cast_hidden", []) and not beat.get("hands_only"):
+                    fail(f"{slabel}: {c!r} is hidden in this beat; only a hands_only beat may show them (hands only)")
+            for cue in shot.get("sfx", []):
+                if not isinstance(cue, dict) or not _nonempty_str(cue.get("file")):
+                    fail(f"{slabel}: each sfx cue must be {{file, at}}")
+                at = cue.get("at", "start")
+                if not (isinstance(at, (int, float)) or at in ("start", "end") or
+                        (isinstance(at, str) and at.startswith("word:"))):
+                    fail(f"{slabel}: sfx 'at' must be start, end, word:<word> or seconds, got {at!r}")
+            if "dur" in shot and (not isinstance(shot["dur"], (int, float)) or shot["dur"] <= 0):
+                fail(f"{slabel}: 'dur' must be a positive number of seconds")
+    if ep["ending"] == "loop":
+        first, last = beats[0]["shots"][0], beats[-1]["shots"][-1]
+        if (first.get("plate"), first.get("shot")) != (last.get("plate"), last.get("shot")) and last.get("shot") != "LOOP":
+            fail(
+                f"a loop ending's last shot must reuse the first shot's plate + shot "
+                f"({first.get('plate')} + {first.get('shot')}), got {last.get('plate')} + {last.get('shot')}"
+            )
+    else:
+        cut = ep.get("cut_on_word")
+        if not _nonempty_str(cut):
+            fail("a cliffhanger episode needs 'cut_on_word'")
+        spoken = [b for b in beats if b.get("line", "").strip()]
+        last_line = spoken[-1]["line"].strip() if spoken else ""
+        if not last_line.endswith(("—", "-", "–")):
+            fail(f"a cliffhanger's last spoken line must end on a dash, got {last_line!r}")
+        if cut.lower() not in last_line.lower():
+            fail(f"cut_on_word {cut!r} is not in the last spoken line {last_line!r}")
+    if ep.get("stat_card") not in (None, False) and not isinstance(ep["stat_card"], dict):
+        fail("field 'stat_card' must be an object or null")
+    return ep
+
+
+def is_schema2(episode: dict) -> bool:
+    return episode.get("schema") == 2
+
+
 def load_episodes(path: str | None = None, bible: Bible | None = None) -> dict[int, dict]:
     path = settings.resolve_path(path or settings.episodes_file())
     bible = bible or default_bible()
@@ -135,7 +259,10 @@ def load_episodes(path: str | None = None, bible: Bible | None = None) -> dict[i
 
     by_no = {}
     for i, raw in enumerate(data["episodes"]):
-        ep = _validate_episode(raw, i, bible, path)
+        if isinstance(raw, dict) and raw.get("schema") == 2:
+            ep = _validate_schema2(raw, i, bible, path)
+        else:
+            ep = _validate_episode(raw, i, bible, path)
         if ep["episode_no"] in by_no:
             raise EpisodeError(f"{path}: duplicate episode_no {ep['episode_no']}")
         by_no[ep["episode_no"]] = ep

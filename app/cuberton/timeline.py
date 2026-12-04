@@ -1,0 +1,193 @@
+"""Schema 2 timing (Paste 10): narration per beat, then real beat and shot times.
+
+The voiceover is the clock. Each beat's line is rendered on its own (trimmed of
+the TTS server's padding), so every beat's real start and end are exact:
+
+- a voiced beat lasts its line plus the line gap (research: zero dead air);
+- a held beat stretches to its planned length (t_end - t_start); its line
+  starts at the beat start and the rest is picture and SFX;
+- a silent beat (line "") lasts its planned length;
+- a beat marked "twist": true gets one twist pause before it;
+- the shots inside a beat split its time evenly unless a shot sets dur;
+- a cliffhanger ends with tail_seconds of black (no line).
+
+Word timings come from Whisper when it is available; otherwise each word gets
+a share of its own line's audio by length (lines are short, so this lands
+within a fraction of a second and the beat edges are exact either way).
+"""
+
+import json
+import os
+import re
+
+from loguru import logger
+
+from app.cuberton import settings, voiceover
+
+MIN_SHOT, MAX_SHOT = 0.5, 2.5
+MIN_BEAT = 0.5
+DASHES = "—–-"
+
+
+class TimelineError(RuntimeError):
+    pass
+
+
+def spoken_lines(episode: dict) -> list[str]:
+    return [b["line"].strip() for b in episode["beats"] if b.get("line", "").strip()]
+
+
+def script_text(episode: dict) -> str:
+    return "\n".join(spoken_lines(episode))
+
+
+def _norm(word: str) -> str:
+    return re.sub(r"[^a-z0-9']", "", word.lower())
+
+
+def render_beats(episode: dict, work_dir: str) -> dict:
+    """Render each beat's line, lay out the beat/shot timeline, write narration.wav."""
+    seg_dir = os.path.join(work_dir, "lines")
+    os.makedirs(seg_dir, exist_ok=True)
+    gap = settings.line_gap()
+    beats_out, pieces, t = [], [], 0.0
+    first_voiced = True
+    for beat in episode["beats"]:
+        line = beat.get("line", "").strip()
+        planned = float(beat["t_end"]) - float(beat["t_start"])
+        if beat.get("twist") and t > 0:
+            pieces.append(settings.twist_pause())
+            t += settings.twist_pause()
+        start = t
+        info = None
+        if line:
+            ep_for_line = episode if first_voiced else dict(episode, slow_open=None)
+            first_voiced = False
+            info = voiceover.render_line(line, os.path.join(seg_dir, f"beat_{beat['id']:02d}.wav"), ep_for_line)
+            voiced = info["duration"]
+            length = voiced + gap
+            if beat.get("held"):
+                length = max(length, planned)
+            pieces += [info["file"], length - voiced]
+        else:
+            length = planned
+            pieces.append(length)
+        length = max(length, MIN_BEAT, MIN_SHOT * len(beat["shots"]))
+        pieces[-1] = length - info["duration"] if line else length
+        beats_out.append({
+            "id": beat["id"], "start": round(start, 3), "end": round(start + length, 3),
+            "line": line, "voiced": round(info["duration"], 3) if info else 0.0,
+            "held": bool(beat.get("held")), "line_file": info["file"] if info else None,
+            "slow_open": info["parts"] if info else None,
+        })
+        t += length
+    if episode.get("ending") == "cliffhanger":
+        tail = float(episode.get("tail_seconds", 2.0))
+        pieces.append(tail)
+        tail_info = {"start": round(t, 3), "end": round(t + tail, 3)}
+        t += tail
+    else:
+        tail_info = None
+    narration = os.path.join(work_dir, "narration.wav")
+    duration = voiceover.join_audio(pieces, narration)
+    return {"beats": beats_out, "tail": tail_info, "narration_file": narration,
+            "narration_duration": round(duration, 3), "planned_total": round(t, 3)}
+
+
+def shot_times(episode: dict, beat_times: list[dict]) -> list[dict]:
+    """Every shot in order with its real start, duration and warnings."""
+    out, k = [], 0
+    by_id = {b["id"]: b for b in beat_times}
+    for beat in episode["beats"]:
+        bt = by_id[beat["id"]]
+        length = bt["end"] - bt["start"]
+        shots = beat["shots"]
+        fixed = sum(float(s["dur"]) for s in shots if s.get("dur"))
+        free = [s for s in shots if not s.get("dur")]
+        share = (length - fixed) / len(free) if free else 0.0
+        if free and share < 0.2:
+            share = 0.2
+        t = bt["start"]
+        for j, s in enumerate(shots):
+            k += 1
+            d = float(s["dur"]) if s.get("dur") else share
+            if j == len(shots) - 1:
+                d = bt["end"] - t  # the last shot closes the beat exactly
+            warn = None
+            if not beat.get("held") and s.get("shot") not in ("PULL-BACK REVEAL", "REVEAL HOLD") and not MIN_SHOT <= d <= MAX_SHOT:
+                warn = f"shot {k} (beat {beat['id']}, {s.get('plate')} {s.get('shot')}) is {d:.2f}s, outside {MIN_SHOT}-{MAX_SHOT}s"
+            out.append(dict(s, index=k, beat=beat["id"], start=round(t, 3), duration=round(d, 3),
+                            location=beat["location"], hands_only=bool(beat.get("hands_only")),
+                            cast_hidden=list(beat.get("cast_hidden", [])), held=bool(beat.get("held")),
+                            line=beat.get("line", ""), warning=warn))
+            t += d
+    return out
+
+
+def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
+    """Words with times: Whisper over the whole narration when available, else
+    each line's words shared over that line's audio by length."""
+    words = []
+    for b in timing["beats"]:
+        if not b["line"]:
+            continue
+        tokens = b["line"].split()
+        start, dur = b["start"], b["voiced"]
+        so = b.get("slow_open")
+        segments = []
+        if so:
+            n_open = len(so["slow_open"].split())
+            segments.append((tokens[:n_open], start, so["slow_seconds"]))
+            segments.append((tokens[n_open:], start + so["join_at"], so["rest_seconds"]))
+        else:
+            segments.append((tokens, start, dur))
+        for toks, s0, d in segments:
+            weights = [max(1, len(_norm(w))) + 1 for w in toks]
+            total = sum(weights) or 1
+            t = s0
+            for w, wt in zip(toks, weights):
+                span = d * wt / total
+                words.append({"word": w, "start": round(t, 3), "end": round(t + span, 3), "beat": b["id"]})
+                t += span
+    source = "line-proportional"
+    try:
+        from app.services import subtitle
+
+        raw = os.path.join(work_dir, "captions_raw.srt")
+        if os.path.exists(raw):
+            os.remove(raw)
+        subtitle.create(audio_file=timing["narration_file"], subtitle_file=raw, word_level=True)
+        if os.path.isfile(raw):
+            from app.cuberton import captions
+
+            heard = captions.parse_srt_words(raw)
+            if heard:
+                aligned, report = captions.align_to_script(heard, " ".join(w["word"] for w in words),
+                                                           timing["narration_duration"])
+                if report["alignment"] >= captions.MIN_ALIGNMENT:
+                    # Keep Whisper's timing but never let a word leave its own beat.
+                    by_beat = {b["id"]: b for b in timing["beats"]}
+                    for w, a in zip(words, aligned):
+                        b = by_beat[w["beat"]]
+                        w["start"] = round(min(max(a["start"], b["start"]), b["end"]), 3)
+                        w["end"] = round(min(max(a["end"], w["start"] + 0.05), b["end"]), 3)
+                    source = f"whisper ({report['alignment']:.0%} aligned)"
+    except Exception as e:  # Whisper is optional here; the line timings are exact at beat edges.
+        logger.warning(f"whisper word timing unavailable ({type(e).__name__}: {e}); using line-proportional timing")
+    return words, source
+
+
+def run(episode: dict, work_dir: str) -> dict:
+    timing = render_beats(episode, work_dir)
+    shots = shot_times(episode, timing["beats"])
+    timing["shots"] = shots
+    lo, hi = voiceover.MIN_NARRATION_SECONDS, voiceover.MAX_NARRATION_SECONDS
+    total = timing["planned_total"]
+    if not lo <= total <= hi:
+        raise TimelineError(f"episode length {total:.2f}s is outside the {lo}-{hi}s sanity range")
+    path = os.path.join(work_dir, "timeline.json")
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(timing, f, ensure_ascii=False, indent=1)
+    timing["timeline_file"] = path
+    logger.info(f"timeline: {len(timing['beats'])} beats, {len(shots)} shots, {total:.2f}s -> {path}")
+    return timing

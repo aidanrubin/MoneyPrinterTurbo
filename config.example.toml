@@ -911,6 +911,38 @@ caption_style = "yellow"
 # Optional user-supplied music bed, mixed low (0.15) under the narration.
 # Leave empty: by default the episode has NO music (attach the song in-app instead).
 bed_file = ""
+# Paste 6: "slow" pace episodes (Aidan's locked alt take) speak at this rate.
+voice_rate_slow = 0.95
+# Research pacing (Aidan, Dec 4): episodes open with a slow "In this town,"
+# (voice_rate_slow), pause slow_open_pause s (max slow_open_pause_max), then
+# run at voice_rate (trend speed, ~160-190 words/min while talking).
+slow_open_pause = 0.4
+slow_open_pause_max = 0.6
+line_gap = 0.15          # silence between narration lines
+twist_pause = 0.35       # one optional pause before a beat marked "twist": true
+hook_by_seconds = 3.0    # the rule line must be spoken by this time
+words_town = [170, 200]  # word budget, pace "town" (warning outside it)
+words_slow = [110, 150]  # word budget, pace "slow"
+# The series chant (HUSS). Off unless an episode sets "chant": true (or a
+# chant_word / chant_file of its own). Point this at any file to swap it.
+chant_file = "assets/cuberton/sfx/huss_chant_v4.mp3"
+# Paste 7: read-only YouTube Data API stats. Leave empty = "not configured".
+youtube_channel_id = ""
+youtube_api_key = ""
+# Paste 11: the automatic shot renderer. eevee is the house look; workbench is a
+# fast flat preview. render_fps < 30 renders fewer frames and holds each one
+# (toy-like stepped motion, much faster). render_scale 0.5 renders 540x960 and
+# upscales to 1080x1920 (for slow machines).
+render_engine = "eevee"
+render_samples = 16
+render_fps = 30
+render_scale = 1.0
+# Paste 12: captions in the Reels safe zone, current word highlighted.
+caption_y_pct = 58
+caption_highlight = "#FFD84D"
+cut_whoosh = false
+# Optional room tone file; empty = a synthesized -50 LUFS bed.
+room_tone_file = ""
 
 [fish_audio]
 # Fish Audio TTS service: https://fish.audio

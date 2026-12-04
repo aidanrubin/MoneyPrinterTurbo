@@ -15,6 +15,31 @@ _DEFAULTS = {
     "output_dir": "storage/cuberton/output",
     "caption_style": "yellow",
     "bed_file": "",
+    # Paste 6: voice pace
+    "voice_rate_slow": 0.95,
+    # Research pacing (Aidan, Dec 4): slow "In this town," then trend speed.
+    "slow_open_pause": 0.4,
+    "slow_open_pause_max": 0.6,
+    "line_gap": 0.15,
+    "twist_pause": 0.35,
+    "hook_by_seconds": 3.0,
+    "words_town": [170, 200],
+    "words_slow": [110, 150],
+    # Paste 7: read-only analytics
+    "youtube_channel_id": "",
+    "youtube_api_key": "",
+    # Paste 11: automatic shot renderer
+    "render_engine": "eevee",
+    "render_samples": 16,
+    "render_fps": 30,
+    "render_scale": 1.0,
+    # Paste 12: finished look
+    "caption_y_pct": 58,
+    "caption_highlight": "#FFD84D",
+    "cut_whoosh": False,
+    "room_tone_file": "",
+    # Paste 6/HUSS: the series chant file; per-episode "chant": true turns it on.
+    "chant_file": "assets/cuberton/sfx/huss_chant_v4.mp3",
 }
 
 
@@ -63,6 +88,86 @@ def caption_style() -> str:
 def bed_file() -> str:
     """Optional music bed; empty (the default) means no music input at all."""
     return str(_get("bed_file") or "").strip()
+
+
+def voice_rate_slow() -> float:
+    return float(_get("voice_rate_slow"))
+
+
+def slow_open_pause() -> float:
+    return float(_get("slow_open_pause"))
+
+
+def slow_open_pause_max() -> float:
+    return float(_get("slow_open_pause_max"))
+
+
+def line_gap() -> float:
+    """Silence between narration lines (no dead air beyond this)."""
+    return float(_get("line_gap"))
+
+
+def twist_pause() -> float:
+    """One optional pause before the twist beat (a beat with "twist": true)."""
+    return float(_get("twist_pause"))
+
+
+def hook_by_seconds() -> float:
+    """The rule line must be fully spoken by this time."""
+    return float(_get("hook_by_seconds"))
+
+
+def word_range(pace: str) -> tuple[int, int]:
+    lo, hi = _get("words_slow" if pace == "slow" else "words_town")
+    return int(lo), int(hi)
+
+
+def youtube_channel_id() -> str:
+    return str(_get("youtube_channel_id") or "").strip()
+
+
+def youtube_api_key() -> str:
+    return str(_get("youtube_api_key") or "").strip()
+
+
+def render_engine() -> str:
+    """eevee (the house look) or workbench (a fast flat preview)."""
+    return str(_get("render_engine")).strip().lower()
+
+
+def render_samples() -> int:
+    return int(_get("render_samples"))
+
+
+def render_fps() -> int:
+    """Frames Blender renders per second; the encoder always writes 30 fps (held frames)."""
+    return int(_get("render_fps"))
+
+
+def render_scale() -> float:
+    """1.0 = 1080x1920. 0.5 renders 540x960 and upscales (slow machines)."""
+    return float(_get("render_scale"))
+
+
+def caption_y_pct() -> float:
+    return float(_get("caption_y_pct"))
+
+
+def caption_highlight() -> str:
+    return str(_get("caption_highlight"))
+
+
+def cut_whoosh() -> bool:
+    return _bool(_get("cut_whoosh"))
+
+
+def room_tone_file() -> str:
+    return str(_get("room_tone_file") or "").strip()
+
+
+def chant_file() -> str:
+    """The series chant (HUSS). Swappable: point this at any file."""
+    return str(_get("chant_file") or "").strip()
 
 
 def resolve_path(path: str) -> str:
