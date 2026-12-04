@@ -346,8 +346,9 @@ def build_character(spec: dict, coll, tmp_dir=None):
     # head: classic soft box, heavily rounded
     head_c = Vector((0, 0, NECK_Z + HEAD / 2))
     P["Head"] = _box(f"{sid}_Head", (HEAD, HEAD, HEAD), head_c, skin, coll, bevel=0.3, segs=6)
-    face_png = _print_png("face", "", "", os.path.join(tmp_dir, f"{sid}_face.png"))
-    P["Face"] = _decal(f"{sid}_face", face_png, (1.0, 1.0), head_c + Vector((0, -HEAD / 2 - 0.012, -0.05)), coll)
+    face_png = spec.get("face_png") or _print_png("face", "", "", os.path.join(tmp_dir, f"{sid}_face.png"))
+    fw, fh = spec.get("face_size", (1.0, 1.0))
+    P["Face"] = _decal(f"{sid}_face", face_png, (fw, fh), head_c + Vector((0, -HEAD / 2 - 0.012, -0.05)), coll)
 
     # 2D shirt print on the chest
     pr = spec.get("shirt_print")
@@ -415,7 +416,9 @@ def build_character(spec: dict, coll, tmp_dir=None):
                 P[f"{side}Lace{k}"] = _box(f"{sid}_{side}_lace{k}", (0.5, 0.05, 0.05),
                                            (sx, -0.1 - (LEG_D + 0.3) / 2 - 0.01, 0.26 + k * 0.1), lace, coll, bevel=0)
     # hair
-    for o in build_hair(spec.get("hair", "messy_fringe"), spec.get("hair_color", "#5C3A21"), head_c, coll,
-                        seed=len(sid)):
-        P[o.name] = o
+    if spec.get("hair") != "none":
+        for o in build_hair(spec.get("hair", "messy_fringe"), spec.get("hair_color", "#5C3A21"), head_c, coll,
+                            seed=len(sid)):
+            o.name = f"{sid}_{o.name}"
+            P[o.name] = o
     return P

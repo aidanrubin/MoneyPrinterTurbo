@@ -353,6 +353,114 @@ def build_r6(spec: dict, r6: dict, collection, face_png: str) -> Character:
     return ch
 
 
+# R15 look (Character-Kit-Specs.md, Drizzle-Style-Specs.md): per-character hair, 3D layer and shoes.
+# Anything not listed gets a style picked from its colors (see r15_style).
+R15_STYLE = {
+    "marla": {"hair": "fluffy", "hair_color": "#2A1B12", "layer": "jacket", "shirt": "#FFFFFF",
+              "shirt_print": "zip", "print_color": "#F5C542", "shoes": "#26282E"},
+    "bruno": {"hair": "buzz", "hair_color": "#3B2A1E", "layer": "none", "pants_kind": "fabric", "shoes": "#5C3A21"},
+    "brick": {"hair": "buzz", "hair_color": "#17181C", "layer": "hoodie", "pants_kind": "sweats", "sneakers": "#FFFFFF",
+              "height_scale": 1.15},
+    "pearl": {"hair": "fluffy", "hair_color": "#C9CDD2", "layer": "sweater", "pants_kind": "fabric", "pants": "#6B6F78",
+              "height_scale": 0.94, "shoes": "#7A4A21"},
+    "wren": {"hair": "messy_fringe", "hair_color": "#1E1410", "layer": "jacket", "shirt": "#2B6FB0", "shoes": "#26282E"},
+    "sal": {"hair": "wolf_cut", "hair_color": "#20242A", "layer": "jacket", "shirt": "#FFFFFF", "shoes": "#26282E",
+            "height_scale": 1.03},
+    "pip": {"hair": "spiky", "hair_color": "#3B2A1E", "layer": "hoodie", "pants_kind": "denim", "sneakers": "#EF3E36"},
+    "fern": {"hair": "long_wavy", "hair_color": "#23272E", "layer": "sweater", "pants_kind": "denim",
+             "sneakers": "#FFFFFF"},
+    "narrator_extra": {"hair": "messy_fringe", "hair_color": "#5C3A21", "layer": "hoodie", "pants_kind": "sweats",
+                       "sneakers": "#FFFFFF"},
+}
+HAIR_PART_NAMES = ("hair", "bun")
+
+
+def r15_style(spec: dict) -> dict:
+    st = dict(R15_STYLE.get(spec["id"], {}))
+    if not st:  # kit characters: a stable pick from the id
+        import zlib
+
+        h = zlib.crc32(spec["id"].encode())
+        st = {"hair": ("messy_fringe", "wolf_cut", "fluffy", "layered_bob", "spiky", "buzz")[h % 6],
+              "layer": ("hoodie", "jacket", "sweater", "none")[(h // 7) % 4], "pants_kind": ("denim", "sweats")[h % 2],
+              "sneakers": ("#FFFFFF", "#26282E", "#EF3E36")[(h // 3) % 3]}
+        hair_part = next((p for p in spec.get("parts", []) if p.get("name", "").startswith(HAIR_PART_NAMES)), None)
+        st["hair_color"] = hair_part["color"] if hair_part else "#3B2A1E"
+    return st
+
+
+def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
+    """The R15 blocky body with textured clothes, a 3D layer and lock hair (r15.py), on the same seven-bone rig
+    the action library knows (plus Forearm and Shin bones so elbows and knees can bend later)."""
+    import r15
+
+    ch = Character(spec["id"], collection)
+    L = layout(spec, r6)
+    cid = spec["id"]
+    st = r15_style(spec)
+    shirt = st.get("shirt", _hex(spec, "torso"))
+    hats = [p for p in spec.get("parts", []) if p.get("anchor") == "head_top" and not p["name"].startswith(HAIR_PART_NAMES)]
+    rspec = {"id": cid, "skin": _hex(spec, "head"), "shirt": shirt, "pants": st.get("pants", _hex(spec, "legs")),
+             "pants_kind": st.get("pants_kind", "fabric"), "shoes": st.get("shoes", "#26282E"),
+             "sneakers": st.get("sneakers"), "hair": "buzz" if hats else st.get("hair", "messy_fringe"),
+             "hair_color": st.get("hair_color", "#3B2A1E"), "layer": st.get("layer", "none"),
+             "layer_color": _hex(spec, "torso"), "shirt_print": st.get("shirt_print"),
+             "print_color": st.get("print_color", "#FFFFFF"), "face_png": face_png,
+             "face_size": tuple(x * 1.25 for x in r6["face_plane"]), "elbow_bend": 6,
+             "long_sleeves": _hex(spec, "arms") != _hex(spec, "head")}
+    parts = r15.build_character(rspec, collection)
+    elbow_z = r15.SHOULDER_Z - r15.UPPER_ARM_H
+    knee_z = r15.FOOT_H + r15.LOWER_LEG_H
+    for key, obj in parts.items():
+        loc = obj.matrix_basis.translation
+        side = "R" if loc.x < 0 else "L"
+        if "hood" in obj.name or "string" in obj.name:
+            bone = "Torso"
+        elif abs(loc.x) >= 1.0 and loc.z < r15.SHOULDER_Z + 0.1:
+            bone = f"Forearm.{side}" if loc.z < elbow_z else f"Arm.{side}"
+        elif loc.z < r15.HIP_Z - 0.05:
+            bone = f"Shin.{side}" if loc.z < knee_z else f"Leg.{side}"
+        elif loc.z > r15.SHOULDER_Z + 0.1:
+            bone = "Head"
+        else:
+            bone = "Torso"
+        ch.add(obj, bone, None)
+    for hexc in (_hex(spec, "head"), _hex(spec, "torso"), _hex(spec, "legs"), spec["signature_color"]):
+        if hexc and hexc.upper() not in ch.palette:
+            ch.palette.append(hexc.upper())
+    for part in spec.get("parts", []):
+        if part["name"].startswith(HAIR_PART_NAMES):
+            continue
+        build_part(ch, part, L, r6)
+    if spec.get("prop"):
+        make_prop(ch, spec["prop"], L, r6)
+    elbow_z, knee_z = r15.SHOULDER_Z - r15.UPPER_ARM_H, r15.FOOT_H + r15.LOWER_LEG_H
+    ch.bones = {
+        "Hips": [Vector((0, 0, L["lh"])), Vector((0, 0, L["lh"] + 0.5)), None],
+        "Torso": [Vector((0, 0, L["lh"])), Vector((0, 0, L["torso_top"])), "Hips"],
+        "Head": [Vector((0, 0, L["torso_top"])), Vector((0, 0, L["head_top"])), "Torso"],
+        "Arm.R": [Vector((-L["arm_x"], 0, L["torso_top"])), Vector((-L["arm_x"], 0, elbow_z)), "Torso"],
+        "Arm.L": [Vector((L["arm_x"], 0, L["torso_top"])), Vector((L["arm_x"], 0, elbow_z)), "Torso"],
+        "Forearm.R": [Vector((-L["arm_x"], 0, elbow_z)), Vector((-L["arm_x"], 0, L["hand_z"])), "Arm.R"],
+        "Forearm.L": [Vector((L["arm_x"], 0, elbow_z)), Vector((L["arm_x"], 0, L["hand_z"])), "Arm.L"],
+        "Leg.R": [Vector((-L["leg_x"], 0, L["lh"])), Vector((-L["leg_x"], 0, knee_z)), "Hips"],
+        "Leg.L": [Vector((L["leg_x"], 0, L["lh"])), Vector((L["leg_x"], 0, knee_z)), "Hips"],
+        "Shin.R": [Vector((-L["leg_x"], 0, knee_z)), Vector((-L["leg_x"], 0, 0)), "Leg.R"],
+        "Shin.L": [Vector((L["leg_x"], 0, knee_z)), Vector((L["leg_x"], 0, 0)), "Leg.L"],
+    }
+    # props held in the hand ride the forearm
+    ch.parts = [(o, ("Forearm." + b[-1]) if b in ("Arm.R", "Arm.L") and o.name.startswith(f"{cid}_prop") else b)
+                for o, b in ch.parts]
+    pivots = {"Torso": Vector((0, 0, L["lh"])), "Arm.R": Vector((-L["arm_x"], 0, L["torso_top"] - 0.4)),
+              "Arm.L": Vector((L["arm_x"], 0, L["torso_top"] - 0.4))}
+    parent = dict(BONE_PARENT, **{"Forearm.R": "Arm.R", "Forearm.L": "Arm.L", "Shin.R": "Leg.R", "Shin.L": "Leg.L"})
+    for bone, degrees in spec.get("pose", {}).items():
+        ch.transform(C.rotation_about(pivots[bone], "X", degrees), descendants(bone, parent))
+    ch.scale(st.get("height_scale", spec.get("height_scale", 1.0)))
+    ch.layout = L
+    return ch
+
+
 def build_dog(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0, 0), name_prefix="dog") -> Character:
     ch = Character(name_prefix, collection)
     hexc = spec["colors"]["body"]
@@ -553,8 +661,12 @@ def build_one(spec: dict, all_specs: dict, r6: dict, out: str, fragments: str):
         face_obj = next(o for o, _ in ch.parts if o.name.endswith("_face"))
         objects = [o for o, _ in ch.parts]
     else:
-        ch = build_r6(spec, r6, coll, face_png)
-        ch.scale_factor = spec.get("height_scale", 1.0)
+        if os.environ.get("CUBERTON_BODY", "r15") == "r15":
+            ch = build_r15(spec, r6, coll, face_png)
+            ch.scale_factor = r15_style(spec).get("height_scale", spec.get("height_scale", 1.0))
+        else:
+            ch = build_r6(spec, r6, coll, face_png)
+            ch.scale_factor = spec.get("height_scale", 1.0)
         rig = ch.rig(f"RIG_{char_id}")
         palette = list(ch.palette)
         face_obj = next(o for o, _ in ch.parts if o.name == f"{char_id}_face")
