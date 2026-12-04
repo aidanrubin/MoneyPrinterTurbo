@@ -134,6 +134,74 @@ def car(n, p, rnd, yaw=0.0):
               rot=(math.pi / 2, 0, yaw))
 
 
+def _is_green(obj):
+    """Only lawns get grass: the hit object's first material is clearly green."""
+    m = obj.material_slots[0].material if obj.material_slots else None
+    if m is None or not m.use_nodes:
+        return False
+    b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if b is None:
+        return False
+    r, g, bl = tuple(b.inputs["Base Color"].default_value)[:3]
+    return g > r * 1.25 and g > bl * 1.15
+
+
+def scatter_grass(coll, cam, look, right, up, vfov, hfov, dg, rnd, n_rays=900):
+    """Grass tufts, pebbles and tiny flowers on every visible lawn (shared meshes, so cheap)."""
+    tuft_src = None
+    pebble_src = None
+    flower_srcs = []
+    count = 0
+    for _ in range(n_rays):
+        u = rnd.uniform(-1, 1) * math.tan(hfov / 2) * 1.1
+        v = rnd.uniform(-1, 0.2) * math.tan(vfov / 2)
+        d = (look + right * u + up * v).normalized()
+        hit, loc, nrm, _i, obj, _m = bpy.context.scene.ray_cast(dg, cam, d)
+        if not hit or nrm.z < 0.8 or loc.z > 0.6 or (loc - cam).length > 45:
+            continue
+        if (loc - cam).length < 7:
+            continue  # right under the lens a tuft looks huge
+        if not _is_green(obj):
+            continue
+        roll = rnd.random()
+        if roll < 0.75:
+            if tuft_src is None:
+                bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.12, radius2=0.0, depth=0.45)
+                tuft_src = bpy.context.object.data
+                tuft_src.materials.append(K.mat("#4CB050"))
+                bpy.data.objects.remove(bpy.context.object)
+            for k in range(3):
+                o = bpy.data.objects.new("DRS_grass_tuft", tuft_src)
+                o.location = loc + Vector((rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15), 0.2))
+                o.rotation_euler = (rnd.uniform(-0.4, 0.4), rnd.uniform(-0.4, 0.4), rnd.uniform(0, 3))
+                coll.objects.link(o)
+        elif roll < 0.93:
+            if pebble_src is None:
+                bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.18)
+                pebble_src = bpy.context.object.data
+                pebble_src.materials.append(K.mat("#9AA0A6"))
+                bpy.data.objects.remove(bpy.context.object)
+            o = bpy.data.objects.new("DRS_pebble", pebble_src)
+            o.location = loc + Vector((0, 0, 0.05))
+            o.scale = (1.0, 0.8, 0.5)
+            coll.objects.link(o)
+        else:
+            if not flower_srcs:
+                for col in FLOWER_COLORS:
+                    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.12)
+                    me = bpy.context.object.data
+                    me.materials.append(K.mat(col))
+                    for poly in me.polygons:
+                        poly.use_smooth = True
+                    flower_srcs.append(me)
+                    bpy.data.objects.remove(bpy.context.object)
+            o = bpy.data.objects.new("DRS_flower", rnd.choice(flower_srcs))
+            o.location = loc + Vector((0, 0, 0.3))
+            coll.objects.link(o)
+        count += 1
+    return count
+
+
 SIDEWALK_KIT = (tree, planter, bench, hydrant, trashcan, mailbox, bush, bike, cone, flowerbed)
 OPEN_KIT = (tree, bush, flowerbed, bench, planter, tree, trashcan, bike, bush, mailbox)
 
@@ -261,6 +329,7 @@ def dress(scene, job, budget=45):
         placed += 1
         if os.environ.get("CUBERTON_CAM_DEBUG") and placed <= 6:
             C.log(f"dressing put {kind} at {tuple(round(x, 1) for x in p)}")
+    tufts = scatter_grass(coll, cam, look, right, up, vfov, hfov, dg, rnd)
     K.use_collection(None)
-    C.log(f"dressing: {placed} props on {job.get('set_id')}")
+    C.log(f"dressing: {placed} props, {tufts} grass bits on {job.get('set_id')}")
     return placed

@@ -335,6 +335,23 @@ def surface_material(src, surf):
             nt.links.new(color, mx.inputs[6])
             nt.links.new(fine.outputs["Color"] if surf == "asphalt" else fine.outputs["Distance"], mx.inputs[7])
             color = mx.outputs[2]
+            if surf == "asphalt":  # light speckles (the Drizzle street look)
+                vor = N("ShaderNodeTexVoronoi")
+                vor.inputs["Scale"].default_value = 7.0
+                nt.links.new(uv, vor.inputs["Vector"])
+                dots = N("ShaderNodeValToRGB")
+                dots.color_ramp.interpolation = "CONSTANT"
+                dots.color_ramp.elements[0].color = (1, 1, 1, 1)
+                dots.color_ramp.elements[1].position = 0.07
+                dots.color_ramp.elements[1].color = (0, 0, 0, 1)
+                nt.links.new(vor.outputs["Distance"], dots.inputs["Fac"])
+                sp = N("ShaderNodeMix")
+                sp.data_type = "RGBA"
+                sp.blend_type = "SCREEN"
+                sp.inputs["Factor"].default_value = 0.35
+                nt.links.new(color, sp.inputs[6])
+                nt.links.new(dots.outputs["Color"], sp.inputs[7])
+                color = sp.outputs[2]
             height = fine.outputs["Distance"] if surf != "asphalt" else fine.outputs["Fac"]
         else:
             height = noise.outputs["Fac"]
@@ -451,6 +468,55 @@ def style_characters(scene):
                     bsdf.inputs[name].default_value = val
 
 
+def add_shadow_pools(scene, rigs):
+    """A soft dark pool on the ground under every character (Drizzle look: everyone stands in a contact shadow)."""
+    m = bpy.data.materials.new("FX_pool")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    grad = nt.nodes.new("ShaderNodeTexGradient")
+    grad.gradient_type = "SPHERICAL"
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Location"].default_value = (0.0, 0.0, 0.0)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], grad.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0, 0, 0, 0)
+    ramp.color_ramp.elements[1].position = 0.6
+    ramp.color_ramp.elements[1].color = (0, 0, 0, 0.55)
+    nt.links.new(grad.outputs["Fac"], ramp.inputs["Fac"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    dark = nt.nodes.new("ShaderNodeEmission")
+    dark.inputs["Color"].default_value = (0.02, 0.03, 0.04, 1)
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(ramp.outputs["Alpha"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(dark.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+        try:
+            setattr(m, attr, val)
+        except (AttributeError, TypeError):
+            pass
+    coll = bpy.data.collections.new("FX_pools")
+    scene.collection.children.link(coll)
+    for uid, rig in rigs.items():
+        meshes = [c for c in rig.children_recursive if c.type == "MESH" and not c.hide_render]
+        if not meshes or rig.location.z < -100:
+            continue
+        xs = [ (c.matrix_world @ Vector(v)).x for c in meshes for v in c.bound_box]
+        w = max(1.5, (max(xs) - min(xs)) * 0.9)
+        o = C.make_plane(f"FX_pool_{uid}", w * 1.4, w * 1.1, (rig.location.x, rig.location.y, rig.location.z + 0.04),
+                         m, coll)
+        try:
+            o.visible_shadow = False
+        except AttributeError:
+            pass
+
+
 def add_horizon(scene, seed=11):
     """Layered background so the horizon is never empty (Drizzle-Style-Specs): a ring of low-poly mountains
     with snow caps and a ring of pines in front of them. Far away, cheap, no shadows."""
@@ -512,7 +578,7 @@ def background_spot(job, k):
             base.z = 0
         spots = []
         for _ in range(200):
-            p = base + fwd * rnd.uniform(5.0, 16.0) + side * rnd.uniform(-10.0, 10.0)
+            p = base + fwd * rnd.uniform(9.0, 22.0) + side * rnd.uniform(-12.0, 12.0)
             hit, loc, nrm, _i, _o, _m = bpy.context.scene.ray_cast(dg, p + Vector((0, 0, 30)), Vector((0, 0, -1)))
             if hit and (loc.z > 0.6 or nrm.z < 0.7):
                 continue
@@ -1241,6 +1307,7 @@ def render_job(job: dict) -> dict:
             pass
     if job.get("engine") != "workbench":
         style_characters(scene)
+        add_shadow_pools(scene, rigs)
     os.makedirs(job["out_dir"], exist_ok=True)
     step = job.get("frame_step", 1)
     for f in range(1, frames + 1, step):
