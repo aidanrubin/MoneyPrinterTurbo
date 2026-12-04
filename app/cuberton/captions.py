@@ -213,7 +213,7 @@ LINE_CHARS = 18
 SAFE_FONT_SIZE = 112
 SAFE_OUTLINE, SAFE_SHADOW = 11, 6
 # One-word bubbly captions (reference look): yellow fill, thick dark outline, soft drop shadow.
-WORD_FONT_SIZE, WORD_OUTLINE, WORD_SHADOW = 150, 13, 8
+WORD_FONT_SIZE, WORD_OUTLINE, WORD_SHADOW = 118, 11, 6  # goopie size: about 6-7% of frame width per letter
 WORD_OUTLINE_COLOR = "#1E1B2E"
 SAFE_MARGIN_L, SAFE_MARGIN_R = 108, 200
 ROLE_COLORS = {"INNOCENT": "#48C45C", "SHERIFF": "#347AEB", "MURDERER": "#EB4034"}
@@ -311,7 +311,7 @@ def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
         role = re.sub(r"[^A-Z]", "", tok)
         color = ("{\\c" + _ass_color(ROLE_COLORS[role]).replace("&H00", "&H") + "&}") if role in ROLE_COLORS else ""
         pos = "{\\pos(%d,%d)}" % (cx, ASS_HEIGHT * y / 100.0)
-        pop = "{\\fscx55\\fscy55\\t(0,80,\\fscx118\\fscy118)\\t(80,150,\\fscx100\\fscy100)}"
+        pop = "{\\fscx50\\fscy50\\t(0,60,\\fscx116\\fscy116)\\t(60,110,\\fscx100\\fscy100)}"
         events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{pop}{color}{tok}")
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(header + events) + "\n")

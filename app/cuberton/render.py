@@ -303,6 +303,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "expressions": expressions, "props": props, "hidden": hidden,
         "percentages": bible.raw.get("percentages", {}),
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"),
+        "speed_lines": bool(shot.get("speed_lines", (shot.get("shot") or "") in ("REACTION", "REVEAL HOLD")
+                                       or shot["index"] == 1 or any(a.get("act") == "run" for a in actions))),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
         "engine": settings.preview_engine() if preview else settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
         "look": LOOK, "action_lib": ACTION_LIB_VERSION, "sky_preset": sky_preset_for(episode, shot),
@@ -327,6 +329,19 @@ def encode(job: dict, out_mp4: str) -> str:
     vf = f"scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
+    if job.get("speed_lines"):
+        from app.cuberton import fx
+
+        sl = fx.speed_lines_dir(WIDTH, HEIGHT, os.path.dirname(job["out_dir"]))
+        t0 = float(job.get("pad_seconds", 0))
+        t1 = t0 + float(job.get("speed_lines_seconds", 0.4))
+        graph = (f"[0:v]scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}[bg];"
+                 f"[1:v]fps={FPS},format=rgba[sl];"
+                 f"[bg][sl]overlay=0:0:shortest=0:enable='between(t,{t0:.3f},{t1:.3f})',format=yuv420p[v]")
+        cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern,
+               "-stream_loop", "-1", "-framerate", "12", "-i", os.path.join(sl, "sl_%d.png"),
+               "-filter_complex", graph, "-map", "[v]", "-shortest",
+               "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RenderError(f"encode failed for shot {job['index']}: {proc.stderr[-600:]}")

@@ -22,11 +22,18 @@ MOUTHS = ("smile", "wide_smile", "grin", "flat", "small_smile", "o", "sad")
 EXPRESSIONS = ("neutral", "happy", "angry", "shocked", "sad")
 
 
+EYE_SHINE = True  # goopie-style rulebook: a white highlight dot (about 30% of the eye) at the upper left
+
+
 def _eyes(draw: ImageDraw.ImageDraw, scale: float = 1.0):
     w, h = EYE_W * scale, EYE_H * scale
     for fx, fy in EYE_CENTERS:
         cx, cy = fx * WIDTH, fy * HEIGHT
         draw.ellipse((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), fill=INK)
+        if EYE_SHINE:
+            r = w * 0.17
+            hx, hy = cx - w * 0.16, cy - h * 0.2
+            draw.ellipse((hx - r, hy - r, hx + r, hy + r), fill=(255, 255, 255, 255))
 
 
 def _arc(draw, cx, cy, w, h, start, end):
@@ -158,7 +165,7 @@ def _brows(draw, left, right, lift=0):
     y = 0.42 * HEIGHT - EYE_H / 2 - 18 - lift
     for fx, (o, i), sgn in ((0.36, left, -1), (0.64, right, 1)):
         cx = fx * WIDTH
-        draw.line((cx + 30 * sgn, y + o, cx - 30 * sgn, y + i), fill=INK, width=LINE - 4)
+        draw.line((cx + 36 * sgn, y + o, cx - 36 * sgn, y + i), fill=INK, width=LINE + 2)
 
 
 def _closed_arc(draw, cx, cy, up=True):

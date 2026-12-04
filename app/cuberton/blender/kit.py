@@ -352,19 +352,21 @@ def kit_porch(id_, w=14.0, d=5.0, loc=(0, 0, 0), roof_color="#E0763A", rail=True
     objs = [mbox(f"BLD_{id_}_porch_skirt", (w, d, 0.8), (x, y, 0.4), "#B9B2A6"),
             grid_slabs(f"BLD_{id_}_porch_deck", (w + 0.2, d + 0.2), (x, y, 0.8), 0.9, "#A9744A", gap=0.06, height=0.2,
                        bevel=0.03),
-            mbox(f"BLD_{id_}_porch_steps0", (3.4, 1.0, 0.5), (x, y - d / 2 - 0.5, 0.25), "#C9C3B8"),
-            mbox(f"BLD_{id_}_porch_steps1", (3.4, 0.9, 0.3), (x, y - d / 2 - 0.2, 0.65), "#C9C3B8"),
+            mbox(f"BLD_{id_}_porch_steps0", (6.6, 1.0, 0.5), (x, y - d / 2 - 0.5, 0.25), "#C9C3B8"),
+            mbox(f"BLD_{id_}_porch_steps1", (6.6, 0.9, 0.3), (x, y - d / 2 - 0.2, 0.65), "#C9C3B8"),
             mbox(f"BLD_{id_}_porch_roof", (w + 1.0, d + 1.0, 0.45), (x, y, 8.2), roof_color)]
     for k, px in enumerate((-w / 2 + 0.4, w / 2 - 0.4)):
         objs.append(mbox(f"BLD_{id_}_porch_post{k}", (0.55, 0.55, 7.2), (x + px, y - d / 2 + 0.4, 4.6), PALETTE["white"]))
     if rail:
-        for k, (a, b) in enumerate(((-w / 2 + 0.4, -2.0), (2.0, w / 2 - 0.4))):
+        # Low, chunky rail (top 0.85 above the deck) with a wide opening at the steps, so people standing
+        # on the porch read head to feet from the street (goopie readability beats real porch height).
+        for k, (a, b) in enumerate(((-w / 2 + 0.4, -3.6), (3.6, w / 2 - 0.4))):
             L = b - a
-            objs.append(mbox(f"BLD_{id_}_porch_rail{k}", (L, 0.3, 0.25), (x + (a + b) / 2, y - d / 2 + 0.4, 2.3),
+            objs.append(mbox(f"BLD_{id_}_porch_rail{k}", (L, 0.3, 0.22), (x + (a + b) / 2, y - d / 2 + 0.4, 1.75),
                              PALETTE["white"]))
-            for j in range(int(L / 0.6)):
-                objs.append(box(f"BLD_{id_}_porch_baluster{k}_{j}", (0.16, 0.16, 1.3),
-                                (x + a + (j + 0.5) * L / int(L / 0.6), y - d / 2 + 0.4, 1.6), PALETTE["white"], bevel=0.03))
+            for j in range(int(L / 0.7)):
+                objs.append(box(f"BLD_{id_}_porch_baluster{k}_{j}", (0.18, 0.18, 0.75),
+                                (x + a + (j + 0.5) * L / int(L / 0.7), y - d / 2 + 0.4, 1.3), PALETTE["white"], bevel=0.03))
     return objs
 
 

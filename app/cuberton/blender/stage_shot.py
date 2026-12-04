@@ -61,9 +61,9 @@ def add_sky(scene):
 # sharp sun shadows, a hint of background blur only on close shots. "drizzle" keeps the softer earlier look.
 LOOKS = {
     "goopie": {"haze": 0.12, "bloom": 0.15, "sun_angle": 2.0, "exposure": -0.2, "fstop_close": 4.0,
-               "fstop_medium": 8.0, "saturation": 1.18},
+               "fstop_medium": 8.0, "saturation": 1.18, "clouds": "puffs", "skyline": True},
     "drizzle": {"haze": 0.35, "bloom": 0.35, "sun_angle": 6.0, "exposure": -0.35, "fstop_close": 0.9,
-                "fstop_medium": 1.6, "saturation": 1.0},
+                "fstop_medium": 1.6, "saturation": 1.0, "clouds": "painted", "skyline": False},
 }
 LOOK = LOOKS[os.environ.get("CUBERTON_LOOK", "goopie")]
 
@@ -102,7 +102,7 @@ def sunny_look(scene, preset="day"):
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
     sky_col = ramp.outputs["Color"]
-    if preset != "night":
+    if preset != "night" and LOOK["clouds"] == "painted":
         sky_col = add_sky_clouds(nt, tc, sep, sky_col, preset)
     nt.links.new(sky_col, sky.inputs["Color"])
     nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
@@ -136,6 +136,8 @@ def sunny_look(scene, preset="day"):
             pass
     bpy.data.collections.new("CLOUDS")  # sun disk goes here once the camera is set
     scene.collection.children.link(bpy.data.collections["CLOUDS"])
+    if preset != "night" and LOOK["clouds"] == "puffs":
+        add_cloud_puffs(scene, bpy.data.collections["CLOUDS"])
     add_horizon(scene)
     texture_set_materials(scene)
     add_post(scene, horizon)
@@ -605,6 +607,9 @@ def add_horizon(scene, seed=11):
             poly.material_index = 2 if z > rnd.uniform(48, 62) else (0 if rnd.random() < 0.6 else 1)
         link(bpy.data.objects.new(f"FX_range{ri}", me))
 
+    if LOOK.get("skyline"):
+        add_skyline(coll, rnd)
+
     # Forest wall: 2-3 rows of round low-poly trees, tight enough to read as a solid green band.
     greens = [C.material(h, 0.9) for h in ("#2E8B3E", "#3A9E48", "#4FB356", "#287A37")]
     trunk = C.material("#6B4A2E", 0.9)
@@ -633,6 +638,53 @@ def add_horizon(scene, seed=11):
 
 
 _BG_SPOTS = {}
+
+
+SEAT_WORDS = ("seat", "bench", "chair", "stool", "sofa", "couch")
+
+
+def seat_down(rig, reach=8.0):
+    """Move a sitting rig onto the nearest seat top within reach. The sit action drops the hips 0.9, so the
+    rig goes to seat_top - (hip height - 0.9). False when there is no seat (the caller makes it stand)."""
+    hips = rig.pose.bones.get("Hips")
+    if hips is None:
+        return False
+    best = None
+    for o in bpy.context.scene.objects:
+        if o.type != "MESH" or not any(w in o.name.lower() for w in SEAT_WORDS) or "back" in o.name.lower():
+            continue
+        top = max((o.matrix_world @ Vector(c)).z for c in o.bound_box)
+        cen = sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
+        d = (Vector((cen.x, cen.y)) - Vector((rig.location.x, rig.location.y))).length
+        if d <= reach and (best is None or d < best[0]):
+            best = (d, cen, top)
+    if best is None:
+        return False
+    _d, cen, top = best
+    hip_h = (rig.matrix_world.to_3x3() @ hips.bone.head_local).z
+    rig.location = Vector((cen.x, cen.y, top - (hip_h - 0.9)))
+    return True
+
+
+def floor_z(x, y, hint=0.0, ignore=()):
+    """Feet on the floor: the highest walkable surface (upward-facing, at most 3 units above the hint)
+    under (x, y). Porches, steps and slabs lift people; nobody stands sunk in a deck again."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    skip = set()
+    for r in ignore:
+        skip.add(r.name)
+        skip.update(c.name for c in r.children_recursive)
+    origin = Vector((x, y, hint + 3.0))
+    for _ in range(6):
+        hit, loc, nrm, _i, obj, _m = bpy.context.scene.ray_cast(dg, origin, Vector((0, 0, -1)))
+        if not hit:
+            return hint
+        if obj.name in skip or nrm.z < 0.7 or obj.name.startswith(("FX_", "CHR_")):
+            origin = loc + Vector((0, 0, -0.01))
+            continue
+        return loc.z if loc.z > hint - 1.5 else hint
+    return hint
 
 
 def background_spot(job, k):
@@ -669,6 +721,70 @@ def background_spot(job, k):
 
 
 CLOUD_TINTS = {"day": ("#FFFFFF", "#B9C6DA"), "sunset": ("#FFE2C4", "#A8789A")}
+
+
+def add_cloud_puffs(scene, coll, seed=5):
+    """Goopie-style sky: small chunky low-poly cloud puffs (3-5 flat-shaded white lumps on a flat base),
+    scattered in a dome at mid distance so every outdoor shot has a few in frame."""
+    import bmesh
+
+    rnd = random.Random(seed)
+    top = C.material("#FFFFFF", 0.8, emissive=0.45)
+    base = C.material("#E6EEF8", 0.85, emissive=0.3)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    ico = bpy.data.meshes.new("FX_puff_ico")
+    bm.to_mesh(ico)
+    bm.free()
+    for poly in ico.polygons:
+        poly.use_smooth = False
+    for i in range(46):
+        a = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(110, 230)
+        c = Vector((math.cos(a) * d, math.sin(a) * d, rnd.uniform(38, 85)))
+        w = rnd.uniform(9, 17)
+        side = Vector((-math.sin(a), math.cos(a), 0))  # long axis faces the town center
+        n = rnd.randint(3, 5)
+        for k in range(n):
+            f = (k / (n - 1)) - 0.5
+            r = w * (0.55 - abs(f) * 0.45) * rnd.uniform(0.9, 1.15)
+            me = ico.copy()
+            me.materials.append(top)
+            o = bpy.data.objects.new(f"FX_puff{i}_{k}", me)
+            coll.objects.link(o)
+            o.location = c + side * f * w * 1.6 + Vector((0, 0, r * 0.25))
+            o.scale = (r, r, r * 0.85)
+            o.rotation_euler = (rnd.uniform(0, 3), rnd.uniform(0, 3), rnd.uniform(0, 3))
+            o.visible_shadow = False
+        me = ico.copy()
+        me.materials.append(base)
+        o = bpy.data.objects.new(f"FX_puff{i}_base", me)
+        coll.objects.link(o)
+        o.location = c - Vector((0, 0, w * 0.12))
+        o.rotation_euler.z = a + math.pi / 2
+        o.scale = (w * 0.45, w * 1.05, w * 0.22)
+        o.visible_shadow = False
+
+
+def add_skyline(coll, rnd):
+    """A far city skyline of simple glass towers between the forest wall and the mountains (goopie's
+    towns sit in front of a city). Pale blue-grey so haze keeps it in the background."""
+    glass = [C.material(h, 0.35) for h in ("#BFD6EA", "#A9C4DE", "#CFE0EE", "#9DB8D2")]
+    bands = C.material("#E8EEF4", 0.6)
+    for s in range(3):  # three clusters, never a full ring
+        a0 = rnd.uniform(0, 2 * math.pi)
+        for i in range(rnd.randint(9, 14)):
+            a = a0 + rnd.uniform(-0.25, 0.25)
+            d = rnd.uniform(230, 270)
+            w, h = rnd.uniform(9, 16), rnd.uniform(25, 70)
+            x, y = math.cos(a) * d, math.sin(a) * d
+            o = C.make_block(f"FX_tower{s}_{i}", (w, w * rnd.uniform(0.7, 1.0), h), (x, y, h / 2), rnd.choice(glass), coll, bevel=0.3)
+            o.rotation_euler.z = a
+            o.visible_shadow = False
+            for b in range(int(h // 9)):  # floor bands catch light like window rows
+                bb = C.make_block(f"FX_tower{s}_{i}_b{b}", (w + 0.3, w * 0.75, 0.6), (x, y, 6 + b * 9), bands, coll, bevel=0)
+                bb.rotation_euler.z = a
+                bb.visible_shadow = False
 
 
 def add_sky_clouds(nt, tc, sep, sky_col, preset="day"):
@@ -1110,11 +1226,28 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             for kp in fc.keyframe_points:
                 kp.interpolation = "SINE"
     else:
-        # A slow 4% push-in so nothing is perfectly static.
-        start = cam_obj.location.copy()
+        # The goopie "mini zoom": every shot pushes in (dolly + a little lens zoom) so nothing is static.
+        # Reactions and close-ups snap in fast and settle (ease-out); other shots glide in for the whole shot.
+        snap = shot in ("REACTION", "CLOSE-UP", "INSERT", "REVEAL HOLD")
+        start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
+        end_f = max(2, frames)
         cam_obj.keyframe_insert("location", frame=1)
-        cam_obj.location = start + (Vector(tgt) - start) * 0.04
-        cam_obj.keyframe_insert("location", frame=max(2, frames))
+        cam_obj.data.keyframe_insert("lens", frame=1)
+        push = 0.10 if snap else 0.07
+        if snap:
+            mid = min(end_f - 1, 1 + int(round(0.35 * fps)))
+            cam_obj.location = start + (Vector(tgt) - start) * push * 0.8
+            cam_obj.data.lens = lens0 * 1.08
+            cam_obj.keyframe_insert("location", frame=mid)
+            cam_obj.data.keyframe_insert("lens", frame=mid)
+        cam_obj.location = start + (Vector(tgt) - start) * push
+        cam_obj.data.lens = lens0 * (1.1 if snap else 1.04)
+        cam_obj.keyframe_insert("location", frame=end_f)
+        cam_obj.data.keyframe_insert("lens", frame=end_f)
+        for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "SINE" if not snap else "EXPO"
+                kp.easing = "EASE_OUT"
     return {"loc": [round(x, 2) for x in loc], "target": [round(x, 2) for x in tgt], "lens": lens}
 
 
@@ -1363,7 +1496,8 @@ def render_job(job: dict) -> dict:
             base = marks[0].location if marks else Vector((0, 0, 0))
             rig.location = base + Vector((-3.0 + (behind % 4) * 2.0, 2.0 + 2.0 * (behind // 4), 0))
             behind += 1
-        rig.location.z = (marks[0].location.z if marks else 0.0) + member.get("z", 0.0)
+        hint = marks[0].location.z if marks else 0.0
+        rig.location.z = floor_z(rig.location.x, rig.location.y, hint, list(rigs.values())) + member.get("z", 0.0)
         if member.get("scale"):
             rig.scale = (member["scale"],) * 3
         face_camera(rig, member.get("face_toward") or cam_hint)
@@ -1373,11 +1507,15 @@ def render_job(job: dict) -> dict:
     center = sum((r.location for r in rigs.values()), Vector()) / max(1, len(rigs)) if rigs else Vector(job["plate"]["target"])
     job["_center"] = tuple(center)
 
-    # Actions (toy-like keys) and faces.
+    # Actions (toy-like keys) and faces. A sitter goes to the nearest seat; with no seat nearby she stands
+    # (idle) instead of sitting on air.
     for act in job.get("actions", []):
         rig = rigs.get(act["who"])
         if rig is None:
             continue
+        if act["act"] == "sit" and rig.pose.bones.get("Body") is None:
+            if not seat_down(rig):
+                act = dict(act, act="idle")
         A.apply(rig, act["act"], start=1 + int(round((act.get("start", 0) + pad) * fps)),
                 end=1 + int(round((act.get("end", job["content_seconds"]) + pad) * fps)), fps=fps,
                 seed=job["index"] * 31 + len(act["who"]))
