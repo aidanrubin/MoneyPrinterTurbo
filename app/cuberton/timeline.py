@@ -61,7 +61,8 @@ def render_beats(episode: dict, work_dir: str) -> dict:
         start = t
         info = None
         if line:
-            ep_for_line = episode if first_voiced else dict(episode, slow_open=None)
+            # The slow read is for the first line, plus any later beat marked slow_open (a second "In this town,").
+            ep_for_line = episode if (first_voiced or beat.get("slow_open")) else dict(episode, slow_open=None)
             first_voiced = False
             info = voiceover.render_line(line, os.path.join(seg_dir, f"beat_{beat['id']:02d}.wav"), ep_for_line)
             voiced = info["duration"]
@@ -118,7 +119,7 @@ def shot_times(episode: dict, beat_times: list[dict]) -> list[dict]:
             if not beat.get("held") and s.get("shot") not in ("PULL-BACK REVEAL", "REVEAL HOLD") and not MIN_SHOT <= d <= MAX_SHOT:
                 warn = f"shot {k} (beat {beat['id']}, {s.get('plate')} {s.get('shot')}) is {d:.2f}s, outside {MIN_SHOT}-{MAX_SHOT}s"
             out.append(dict(s, index=k, beat=beat["id"], start=round(t, 3), duration=round(d, 3),
-                            location=beat["location"], hands_only=bool(beat.get("hands_only")),
+                            location=s.get("location") or beat["location"], hands_only=bool(beat.get("hands_only")),
                             cast_hidden=list(beat.get("cast_hidden", [])), held=bool(beat.get("held")),
                             line=beat.get("line", ""), warning=warn))
             t += d
