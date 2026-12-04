@@ -124,40 +124,329 @@ def sunny_look(scene, preset="day"):
     if preset != "night":
         add_clouds(scene)
     texture_set_materials(scene)
+    add_post(scene, horizon)
+
+
+def add_post(scene, haze_hex):
+    """Compositor: distance haze toward the horizon color (mist pass), then a soft bloom on bright parts.
+    Blender 5 compositor API; anything missing on another version is skipped (the frame still renders)."""
+    try:
+        scene.view_layers[0].use_pass_mist = True
+        ms = scene.world.mist_settings
+        ms.start, ms.depth, ms.falloff = 25.0, 220.0, "QUADRATIC"
+        ng = bpy.data.node_groups.new("CubertonPost", "CompositorNodeTree")
+        ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        out = ng.nodes.new("NodeGroupOutput")
+        rl = ng.nodes.new("CompositorNodeRLayers")
+        haze = ng.nodes.new("ShaderNodeMix")
+        haze.data_type = "RGBA"
+        mul = ng.nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = 0.35
+        ng.links.new(rl.outputs["Mist"], mul.inputs[0])
+        ng.links.new(mul.outputs[0], haze.inputs["Factor"])
+        ng.links.new(rl.outputs["Image"], haze.inputs[6])
+        haze.inputs[7].default_value = C.hex_to_linear(haze_hex)
+        glare = ng.nodes.new("CompositorNodeGlare")
+        glare.inputs["Type"].default_value = "Bloom"
+        for k, v in (("Threshold", 0.85), ("Strength", 0.35), ("Size", 0.5)):
+            try:
+                glare.inputs[k].default_value = v
+            except (KeyError, TypeError):
+                pass
+        ng.links.new(haze.outputs[2], glare.inputs["Image"])
+        ng.links.new(glare.outputs[0], out.inputs[0])
+        scene.compositing_node_group = ng
+        scene.render.use_compositing = True
+    except (AttributeError, KeyError, TypeError, RuntimeError) as e:
+        C.log(f"post effects skipped: {e}")
+
+
+SURFACE_RULES = (  # (name words, surface): first match wins; everything else gets a soft grain
+    (("window", "glass", "pond", "water"), "glass"),
+    (("awning",), "awning"),
+    (("road", "asphalt", "street_bw", "parking"), "asphalt"),
+    (("sidewalk", "curb", "path", "plaza", "steps", "platform"), "tile"),
+    (("ground", "grass", "lawn", "hedge", "field", "park"), "grass"),
+    (("leaves", "leave", "foliage", "bush", "lea"), "leaves"),
+    (("roof", "_br"), "shingles"),
+    (("trunk", "door", "porch", "deck", "plank", "bench", "fence", "chair", "floor", "board", "podium", "tru"), "wood"),
+    (("body", "wall", "facade", "storefront", "_bh", "_bd", "house", "shop", "tower", "base"), "wall"),
+)
+
+
+def surface_of(name: str) -> str:
+    n = name.lower()
+    for words, surf in SURFACE_RULES:
+        if any(w in n for w in words):
+            return surf
+    return "grain"
+
+
+def _plane_uv(nt):
+    """World-space (u, v) on any face: walls use (x or y, z), floors use (x, y), so patterns stay square."""
+    N = nt.nodes.new
+    geo = N("ShaderNodeNewGeometry")
+    pos = N("ShaderNodeSeparateXYZ")
+    nrm = N("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], pos.inputs[0])
+    nt.links.new(geo.outputs["Normal"], nrm.inputs[0])
+
+    def absgt(sock):
+        a = N("ShaderNodeMath")
+        a.operation = "ABSOLUTE"
+        nt.links.new(sock, a.inputs[0])
+        g = N("ShaderNodeMath")
+        g.operation = "GREATER_THAN"
+        g.inputs[1].default_value = 0.5
+        nt.links.new(a.outputs[0], g.inputs[0])
+        return g.outputs[0]
+
+    ax, az = absgt(nrm.outputs["X"]), absgt(nrm.outputs["Z"])
+
+    def mix(f, a, b):
+        m = N("ShaderNodeMix")
+        m.data_type = "FLOAT"
+        nt.links.new(f, m.inputs["Factor"])
+        nt.links.new(a, m.inputs["A"])
+        nt.links.new(b, m.inputs["B"])
+        return m.outputs["Result"]
+
+    u = mix(ax, pos.outputs["X"], pos.outputs["Y"])
+    v = mix(az, pos.outputs["Z"], pos.outputs["Y"])
+    comb = N("ShaderNodeCombineXYZ")
+    nt.links.new(u, comb.inputs["X"])
+    nt.links.new(v, comb.inputs["Y"])
+    return comb.outputs[0], pos
+
+
+def _shade(base, k):
+    return tuple(max(0.0, min(1.0, c * k)) for c in base[:3]) + (1.0,)
+
+
+def surface_material(src, surf):
+    """A copy of src with an original procedural texture for its surface kind."""
+    m = src.copy()
+    m.name = f"{src.name}~{surf}"
+    nt = m.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None or bsdf.inputs["Base Color"].is_linked:
+        return m
+    base = tuple(bsdf.inputs["Base Color"].default_value)
+    N = nt.nodes.new
+    uv, pos = _plane_uv(nt)
+    color, height, rough = None, None, None
+    if surf == "glass":
+        bsdf.inputs["Roughness"].default_value = 0.06
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 1.0
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 0.6
+        sep = N("ShaderNodeSeparateXYZ")
+        nt.links.new(uv, sep.inputs[0])
+        ramp = N("ShaderNodeValToRGB")  # a fake sky reflection streak
+        ramp.color_ramp.elements[0].color = _shade(base, 0.8)
+        ramp.color_ramp.elements[1].color = (0.75, 0.88, 1.0, 1.0)
+        wave = N("ShaderNodeTexWave")
+        wave.bands_direction = "DIAGONAL"
+        wave.inputs["Scale"].default_value = 0.6
+        nt.links.new(uv, wave.inputs["Vector"])
+        nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+        return m
+    if surf in ("wall", "shingles", "tile", "wood"):
+        brick = N("ShaderNodeTexBrick")
+        nt.links.new(uv, brick.inputs["Vector"])
+        brick.inputs["Scale"].default_value = 1.0
+        if surf == "wall":
+            # alternate brick and lap siding by color so neighbours differ
+            if (int(sum(base[:3]) * 100) % 2) == 0:
+                dims = (0.9, 0.32, 0.035, 1.25)
+            else:
+                dims = (40.0, 0.42, 0.03, 0.82)  # long boards = siding
+        elif surf == "shingles":
+            dims = (0.7, 0.3, 0.03, 0.7)
+        elif surf == "tile":
+            dims = (1.6, 1.6, 0.05, 1.25)
+        else:
+            dims = (5.0, 0.32, 0.02, 0.6)
+        bw, rh, mortar, mortar_k = dims
+        brick.inputs["Brick Width"].default_value = bw
+        brick.inputs["Row Height"].default_value = rh
+        brick.inputs["Mortar Size"].default_value = mortar
+        brick.inputs["Color1"].default_value = _shade(base, 1.0)
+        brick.inputs["Color2"].default_value = _shade(base, 0.84)
+        brick.inputs["Mortar"].default_value = _shade(base, mortar_k)
+        brick.offset = 0.5
+        color, height = brick.outputs["Color"], brick.outputs["Fac"]
+        if surf == "wood":
+            grain = N("ShaderNodeTexWave")
+            grain.bands_direction = "X"
+            grain.inputs["Scale"].default_value = 2.0
+            grain.inputs["Distortion"].default_value = 6.0
+            nt.links.new(uv, grain.inputs["Vector"])
+            mx = N("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = 0.25
+            nt.links.new(color, mx.inputs[6])
+            nt.links.new(grain.outputs["Color"], mx.inputs[7])
+            color = mx.outputs[2]
+        rough = 0.8 if surf != "tile" else 0.6
+    elif surf == "awning":
+        sep = N("ShaderNodeSeparateXYZ")
+        nt.links.new(uv, sep.inputs[0])
+        mul = N("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = 1.4
+        nt.links.new(sep.outputs["X"], mul.inputs[0])
+        fr = N("ShaderNodeMath")
+        fr.operation = "FRACT"
+        nt.links.new(mul.outputs[0], fr.inputs[0])
+        ramp = N("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = "CONSTANT"
+        ramp.color_ramp.elements[0].color = base
+        ramp.color_ramp.elements[1].position = 0.5
+        ramp.color_ramp.elements[1].color = (0.95, 0.95, 0.93, 1.0)
+        nt.links.new(fr.outputs[0], ramp.inputs["Fac"])
+        color = ramp.outputs["Color"]
+    elif surf in ("asphalt", "grass", "leaves", "grain"):
+        noise = N("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = {"asphalt": 9.0, "grass": 0.35, "leaves": 1.6, "grain": 1.2}[surf]
+        noise.inputs["Detail"].default_value = 8.0
+        nt.links.new(uv, noise.inputs["Vector"])
+        ramp = N("ShaderNodeValToRGB")
+        lo_k, hi_k = {"asphalt": (0.78, 1.15), "grass": (0.78, 1.12), "leaves": (0.7, 1.15), "grain": (0.88, 1.03)}[surf]
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.35, 0.65
+        ramp.color_ramp.elements[0].color = _shade(base, lo_k)
+        ramp.color_ramp.elements[1].color = _shade(base, hi_k)
+        nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        color = ramp.outputs["Color"]
+        if surf in ("grass", "leaves", "asphalt"):  # fine detail on top of the big patches
+            fine = N("ShaderNodeTexVoronoi" if surf != "asphalt" else "ShaderNodeTexNoise")
+            fine.inputs["Scale"].default_value = {"grass": 6.0, "leaves": 5.0, "asphalt": 60.0}[surf]
+            nt.links.new(uv, fine.inputs["Vector"])
+            mx = N("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = {"grass": 0.25, "leaves": 0.35, "asphalt": 0.35}[surf]
+            nt.links.new(color, mx.inputs[6])
+            nt.links.new(fine.outputs["Color"] if surf == "asphalt" else fine.outputs["Distance"], mx.inputs[7])
+            color = mx.outputs[2]
+            height = fine.outputs["Distance"] if surf != "asphalt" else fine.outputs["Fac"]
+        else:
+            height = noise.outputs["Fac"]
+        rough = {"asphalt": 0.9, "grass": 0.85, "leaves": 0.7, "grain": None}[surf]
+    if color is not None:
+        ao = N("ShaderNodeAmbientOcclusion")
+        ao.inputs["Distance"].default_value = 1.0
+        nt.links.new(color, ao.inputs["Color"])
+        nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
+    if height is not None:
+        bump = N("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = {"wall": 0.35, "shingles": 0.5, "tile": 0.3, "wood": 0.35,
+                                                 "leaves": 0.5, "grass": 0.3}.get(surf, 0.15)
+        nt.links.new(height, bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if rough is not None:
+        bsdf.inputs["Roughness"].default_value = rough
+    return m
 
 
 def texture_set_materials(scene):
-    """Every set surface gets a soft noise grain and bump, so walls, roads and grass read as textured
-    instead of flat plastic. Characters, faces, effects and the sky are left alone."""
-    done = set()
+    """Every set surface gets an original procedural texture for what it is (Town-Look-Specs.md): brick or lap
+    siding walls, shingle roofs, asphalt, tiled sidewalks, patchy grass, leafy trees, wood grain, glossy
+    windows, striped awnings. Characters, faces, effects and the sky are left alone."""
+    made = {}
     for o in scene.objects:
         if o.type != "MESH" or o.name.startswith(("FX_", "PRP_word", "PRP_bubble")) or "_face" in o.name:
             continue
         if _is_character(o):
             continue
+        surf = surface_of(o.name)
         for slot in o.material_slots:
             m = slot.material
-            if m is None or m.name in done or not m.use_nodes:
+            if m is None or not m.use_nodes or "emit" in m.name or "~" in m.name:
                 continue
-            done.add(m.name)
+            key = (m.name, surf)
+            if key not in made:
+                made[key] = surface_material(m, surf)
+            slot.material = made[key]
+
+
+SKIN_HINTS = ("_head", "_hand", "head")
+
+
+def style_characters(scene):
+    """Softer, shaded, textured characters (Aidan: "more animated, it's very blocky; add shades and more
+    textures"). Render-time only: the master .blend files are untouched.
+    - rounder edges: a wider, smoother bevel on every body part
+    - shades: each part darkens toward its bottom (a painted-on ambient shade) plus real ambient occlusion
+    - textures: a fine fabric weave on clothes, a soft grain on skin, a little sheen"""
+    done = set()
+    for o in scene.objects:
+        if o.type != "MESH" or not _is_character(o) or "_face" in o.name or "blink" in o.name.lower():
+            continue
+        dims = [d for d in o.dimensions if d > 1e-4]
+        if dims:
+            bev = next((m for m in o.modifiers if m.type == "BEVEL"), None) or o.modifiers.new("soft", "BEVEL")
+            bev.width = min(0.22, max(bev.width, 0.16 * min(dims)))
+            bev.segments = max(bev.segments, 4)
+            bev.limit_method = "ANGLE"
+            try:
+                bev.harden_normals = False
+            except AttributeError:
+                pass
+        skin = any(h in o.name.lower() for h in SKIN_HINTS)
+        for slot in o.material_slots:
+            m = slot.material
+            if m is None or not m.use_nodes:
+                continue
+            key = (m.name, skin)
+            if key in done:
+                continue
+            done.add(key)
             nt = m.node_tree
             bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
             if bsdf is None or bsdf.inputs["Base Color"].is_linked:
                 continue
             base = tuple(bsdf.inputs["Base Color"].default_value)
-            noise = nt.nodes.new("ShaderNodeTexNoise")
-            noise.inputs["Scale"].default_value = 6.0
-            noise.inputs["Detail"].default_value = 6.0
-            ramp = nt.nodes.new("ShaderNodeValToRGB")
-            ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.3, 0.7
-            ramp.color_ramp.elements[0].color = tuple(c * 0.86 for c in base[:3]) + (1.0,)
-            ramp.color_ramp.elements[1].color = base
-            nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
-            nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-            bump = nt.nodes.new("ShaderNodeBump")
-            bump.inputs["Strength"].default_value = 0.12
-            nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+            N = nt.nodes.new
+            # shade: object-space height, bottom of each part 30% darker
+            tc = N("ShaderNodeTexCoord")
+            sep = N("ShaderNodeSeparateXYZ")
+            nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+            grad = N("ShaderNodeValToRGB")
+            grad.color_ramp.elements[0].position, grad.color_ramp.elements[1].position = 0.0, 0.75
+            grad.color_ramp.elements[0].color = tuple(c * 0.68 for c in base[:3]) + (1.0,)
+            grad.color_ramp.elements[1].color = tuple(min(1.0, c * 1.06) for c in base[:3]) + (1.0,)
+            nt.links.new(sep.outputs["Z"], grad.inputs["Fac"])
+            # texture: fabric weave on clothes, soft grain on skin
+            tex = N("ShaderNodeTexWave") if not skin else N("ShaderNodeTexNoise")
+            if skin:
+                tex.inputs["Scale"].default_value = 30.0
+            else:
+                tex.inputs["Scale"].default_value = 60.0
+                tex.inputs["Distortion"].default_value = 2.0
+            mix = N("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Factor"].default_value = 0.10 if skin else 0.22
+            nt.links.new(grad.outputs["Color"], mix.inputs[6])
+            nt.links.new(tex.outputs["Color"], mix.inputs[7])
+            # real ambient occlusion in the creases (armpits, under the head)
+            ao = N("ShaderNodeAmbientOcclusion")
+            ao.inputs["Distance"].default_value = 0.6
+            nt.links.new(mix.outputs[2], ao.inputs["Color"])
+            nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
+            bump = N("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = 0.05 if skin else 0.15
+            nt.links.new(tex.outputs["Fac"], bump.inputs["Height"])
             nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+            bsdf.inputs["Roughness"].default_value = 0.45 if skin else 0.6
+            for name, val in (("Sheen Weight", 0.25), ("Specular IOR Level", 0.45)):
+                if name in bsdf.inputs:
+                    bsdf.inputs[name].default_value = val
 
 
 def add_clouds(scene, seed=7):
@@ -866,6 +1155,8 @@ def render_job(job: dict) -> dict:
             scene.eevee.taa_render_samples = job.get("samples", 16)
         except AttributeError:
             pass
+    if job.get("engine") != "workbench":
+        style_characters(scene)
     os.makedirs(job["out_dir"], exist_ok=True)
     step = job.get("frame_step", 1)
     for f in range(1, frames + 1, step):

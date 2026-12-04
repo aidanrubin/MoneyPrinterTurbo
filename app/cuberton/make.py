@@ -87,7 +87,9 @@ def parse_prompt(text: str) -> dict:
     for raw in text.splitlines():
         line = raw.rstrip()
         m = re.match(r"^([A-Za-z /-]+?)\s*:\s*(.*)$", line)
-        if m and m.group(1).strip().lower() in FIELD_NAMES:
+        in_request = key == "_request" and line.strip() and not re.match(
+            r"^(Reuse|New characters|New places|New props|Lore added|Cover text|Post caption)\b", line.strip(), re.I)
+        if m and m.group(1).strip().lower() in FIELD_NAMES and not in_request:  # "Idea:" inside a request stays there
             key = m.group(1).strip().lower()
             fields[key] = m.group(2).strip()
             continue

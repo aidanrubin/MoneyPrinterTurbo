@@ -1,0 +1,34 @@
+# Cuberton builder status (Dec 4, 2026, paused for storage)
+
+## Done (on branch claude/cuberton-followup, PR 2)
+- Roblox-style look in Blender (EEVEE): sky gradient + 3D clouds, warm sun, soft shadows, DOF, sunset sky from
+  the twist beat, haze (mist pass) + bloom compositor, lightness/saturation QC warnings.
+- Town textures at render time (`stage_shot.texture_set_materials`): brick or lap-siding walls, shingle roofs,
+  asphalt, tiled sidewalks, patchy grass, leafy trees, wood grain, glossy windows, striped awnings.
+- Characters at render time (`stage_shot.style_characters`): rounder bevels, bottom shading, fabric/skin texture.
+- Camera: framing by mesh bounds, distinct REACTION angle, LOOP framed like shot 1.
+- Captions: Fredoka Bold with pop-in. Motion: more verbs, livelier idle.
+- Episode 9 "One Best Friend" prompt: `app/cuberton/prompts/ep009.md` (from ideas tab C6). Its 3 props are built
+  from the prompt's Kit spec (v3, unapproved): friendship_bracelet, request_pile, petra_poster.
+- Importer fix: "Idea:" inside a TOWN REQUEST no longer ends the block; "Kit spec:" lines are read (YAML flow).
+- **R15 kit prototype** `app/cuberton/blender/r15.py`: R15 blocky body (elbows/knees), 2D prints, 3D hoodie /
+  jacket / sweater / sweats / sneakers, 7 lock-hair styles. Aidan approved the Willa prototype ("awesome!").
+
+Previews (durable): /mnt/project-files/cuberton-characters/ (R15_WILLA_PROTOTYPE.png, HAIR_STYLES_NEW.png,
+ALL_CHARACTERS_NEW_LOOK.png, town_textures_test.png, ep9_props_v3.png). Prop builds + registry backup:
+/mnt/project-files/cuberton-kit-backup/.
+
+## Next (in order)
+1. Rebuild the whole cast + 15 new characters on r15.py (needs bones: one per part, R15 names, and the action
+   library mapped onto them: Arm.L -> LeftUpperArm etc.). Vary heights a little per character (Jett shortest).
+   Give each main cast member one signature 3D piece + a hair style; send Aidan the lineup.
+2. Model lots of Episode 9 props + set dressing (bracelets on pairs, envelopes, posters on walls, Jett's bike,
+   Rue's rule book, mailbox, benches, lamps, planters, cars) so every wide shot has 6+ props.
+3. Approve the Ep 9 props (`--approve <id> 3`) once Aidan has seen them, then render Ep 9:
+   start the voice server first (`.venv/bin/python scripts/cuberton_kokoro_onnx_server.py --model-dir /opt/kokoro
+   --port 8880`), then `python -m app.cuberton --make app/cuberton/prompts/ep009.md`.
+   Local config.toml is set to render_scale 0.5 / render_fps 15 for test renders; set back to 1.0 / 30 for final.
+
+## How to test a few frames fast
+Write render jobs with render.build_job for chosen shot indexes, set frames=1, and run
+`blender -b --python app/cuberton/blender/stage_shot.py -- --jobs jobs.json` (engine BLENDER_EEVEE, samples 16).

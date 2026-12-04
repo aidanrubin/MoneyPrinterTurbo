@@ -27,7 +27,7 @@ from app.cuberton import assets, kit_specs, registry, settings, style_rules
 from app.cuberton.blender_build import LOOK, _run_blender
 
 REQUEST_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "requests")
-FIELDS = ("type", "name", "idea", "where", "must have", "must not", "used in episode", "spec", "change")
+FIELDS = ("type", "name", "idea", "where", "must have", "must not", "used in episode", "spec", "change", "kit spec")
 NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "a": 1, "an": 1}
 
 # The town_wide grid (build_sets_town.build_town_wide): 6x6 blocks of 24 studs, roads 6.
@@ -100,6 +100,15 @@ def parse(text: str) -> dict:
     req["type"] = req["type"].lower().strip()
     for k in ("must have", "must not"):
         req[k] = [x.strip() for x in re.split(r",|;|\n", req.get(k, "")) if x.strip()]
+    if req.get("kit spec"):  # the episode prompts' flow-style spec: {id: x, parts: [{shape: box, ...}]}
+        try:
+            import yaml
+
+            ks = yaml.safe_load(req["kit spec"])
+            req["kit spec"] = ks if isinstance(ks, dict) else None
+        except Exception as e:  # noqa: BLE001 - a bad Kit spec falls back to the words, never a crash
+            logger.warning(f"{req['name']}: Kit spec not readable ({e}); using the words")
+            req["kit spec"] = None
     if req.get("spec"):
         try:
             req["spec"] = json.loads(req["spec"])
@@ -239,9 +248,73 @@ def apply_change(spec: dict, text: str) -> tuple[dict, list[str]]:
     return s, notes
 
 
+ENVELOPE = {"shape": "box", "size": [0.8, 0.5, 0.03], "color": "#FFFFFF"}
+
+
+def _part_from_kit(part: dict, i: int) -> list[dict]:
+    """One Kit spec part -> builder parts (colors resolved, counts expanded)."""
+    import math
+    import random
+
+    col = kit_specs.color(part.get("color"), "#FFFFFF")
+    size = [float(x) for x in (part.get("size") or [0.5, 0.5, 0.5])]
+    off = [float(x) for x in (part.get("offset") or [0, 0, 0])]
+    base = {"name": part.get("name", f"p{i}"), "shape": part.get("shape", "box"), "size": size, "color": col,
+            "offset": off}
+    if part.get("ref") == "envelope":  # a heap of envelopes: a cone of flat boxes, never 400 objects
+        rnd = random.Random(7)
+        n = min(int(part.get("count", 40)), 60)
+        h = float(part.get("height", 2.0))
+        out = []
+        for k in range(n):
+            lvl = k / n
+            r = (1 - lvl) * h * 0.6
+            a = rnd.uniform(0, 2 * math.pi)
+            out.append(dict(ENVELOPE, name=f"env{k}", offset=[r * math.cos(a), r * math.sin(a), lvl * h],
+                            rotation=[rnd.uniform(-25, 25), rnd.uniform(-25, 25), rnd.uniform(0, 180)]))
+        return out
+    if part.get("decal"):  # a simple blocky face picture made of boxes (no text, no image file)
+        w = float((part.get("size") or [1.2, 1.2])[0])
+        return [{"name": "face", "shape": "box", "size": [w * 0.7, 0.04, w * 0.7], "color": "#F2C9A0",
+                 "offset": [0, -0.05, 0]},
+                {"name": "hair", "shape": "box", "size": [w * 0.75, 0.05, w * 0.2], "color": "#5C3A21",
+                 "offset": [0, -0.06, w * 0.33]},
+                {"name": "eye_l", "shape": "box", "size": [0.1, 0.05, 0.16], "color": "#26282E",
+                 "offset": [-w * 0.15, -0.08, w * 0.07]},
+                {"name": "eye_r", "shape": "box", "size": [0.1, 0.05, 0.16], "color": "#26282E",
+                 "offset": [w * 0.15, -0.08, w * 0.07]},
+                {"name": "smile", "shape": "box", "size": [w * 0.3, 0.05, 0.06], "color": "#26282E",
+                 "offset": [0, -0.08, -w * 0.15]}]
+    if base["shape"] == "cylinder" and len(size) == 3 and abs(size[0] - size[2]) < 1e-6:
+        base["size"] = [size[0], size[0], size[1]]  # prompts write [width, height, width]
+    if base["shape"] == "box" and len(size) == 3 and size[1] > size[2] * 10 and part.get("held") is None:
+        base["size"] = [size[0], size[2], size[1]]  # a flat board written [w, h, thin] stands up
+    n = int(part.get("count", 1))
+    if n > 1 and part.get("around"):
+        out = []
+        for k in range(n):
+            a = 2 * math.pi * k / n
+            out.append(dict(base, name=f"{base['name']}_{k}", offset=[0.3 * math.cos(a), 0.3 * math.sin(a), 0]))
+        return out
+    return [base]
+
+
+def kit_spec_prop(req: dict) -> dict:
+    ks = req["kit spec"]
+    parts = []
+    for i, p in enumerate(ks.get("parts") or []):
+        if isinstance(p, dict):
+            parts.extend(_part_from_kit(p, i))
+    if not parts:
+        raise RequestError(f"{req['name']}: Kit spec has no parts")
+    return {"id": req["name"], "parts": parts, "held": bool(ks.get("held", True)), "grip_offset": [0, 0, 0]}
+
+
 def prop_spec(req: dict) -> dict:
     if isinstance(req.get("spec"), dict):
         return dict(req["spec"], id=req["name"])
+    if isinstance(req.get("kit spec"), dict):
+        return kit_spec_prop(req)
     idea = (req.get("idea", "") + " " + " ".join(req["must have"])).lower()
     for obj, parts in ROOFTOP_OBJECTS.items():
         if obj.replace("_", " ") in idea:
