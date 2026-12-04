@@ -1424,7 +1424,8 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
         n = max(2, int(round(PUNCH_F30 * fps / 30)))
         pf1 = min(end_f, punch_f + n)
         cam_obj.location = held
-        cam_obj.data.lens = lens0 * (1.0 + PUNCH_PCT)
+        # the zoom itself is a 2D scale in the 30 fps comp (render.punch_vf); here the camera just stops dead
+        cam_obj.data.lens = lens0 * (1.0 + (0.0 if job.get("punch_comp", True) else PUNCH_PCT))
         _key_cam(cam_obj, pf1)
         _key_cam(cam_obj, end_f)  # dead hold to the cut: no drift after a punch
     elif mode == "locked":

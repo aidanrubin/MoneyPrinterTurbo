@@ -415,10 +415,26 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     return job
 
 
+PUNCH_PCT, PUNCH_FRAMES = 0.18, 5  # v2 2c: +18% sine bell over 5 f at 30 fps, then held to the cut
+
+
+def punch_vf(job: dict) -> str:
+    """The punch zoom as a 2D scale in the 30 fps comp (goopie's are flat frame zooms), so it keeps its full
+    5-frame curve even when Blender renders at 15 fps. Empty when the shot has no punch."""
+    if job.get("punch_at") is None:
+        return ""
+    t0 = float(job.get("pad_seconds", 0)) + float(job["punch_at"])
+    span = PUNCH_FRAMES / FPS
+    z = (f"if(lt(t,{t0:.4f}),1,if(lt(t,{t0 + span:.4f}),1+{PUNCH_PCT}*(1-cos(PI*(t-{t0:.4f})/{span:.4f}))/2,"
+         f"{1 + PUNCH_PCT}))")
+    return (f",scale=w='trunc({WIDTH}*({z})/2)*2':h='trunc({HEIGHT}*({z})/2)*2':eval=frame:flags=bicubic,"
+            f"crop={WIDTH}:{HEIGHT}")
+
+
 def encode(job: dict, out_mp4: str) -> str:
     """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
     pattern = os.path.join(job["out_dir"], "f%04d.png")
-    vf = f"scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS},format=yuv420p"
+    vf = f"scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     if job.get("speed_lines") or job.get("bursts"):
@@ -426,7 +442,7 @@ def encode(job: dict, out_mp4: str) -> str:
 
         cache = os.path.dirname(job["out_dir"])
         pad = float(job.get("pad_seconds", 0))
-        inputs, chain, last = [], [f"[0:v]scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}[v0]"], "v0"
+        inputs, chain, last = [], [f"[0:v]scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)}[v0]"], "v0"
         if job.get("speed_lines"):
             sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
             t0 = pad + float(job.get("speed_lines_from", 0.0))
