@@ -57,6 +57,126 @@ def add_sky(scene):
     nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
 
 
+SKY_TOP, SKY_HORIZON = "#3E8BFF", "#A8D8FF"  # viral targets: deep blue overhead, pale at the horizon
+SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
+    "day": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.96, 0.88), 5.0),
+    "sunset": ("#6B3FA0", "#FF8A3D", 0.8, (1.0, 0.62, 0.35), 3.5),
+    "night": ("#0B1535", "#24376B", 0.35, (0.55, 0.65, 1.0), 0.8),
+}
+
+
+def sunny_look(scene, preset="day"):
+    """The bright, saturated look of the format: gradient sky, warm sun with soft shadows, puffy clouds.
+    Replaces the set's grey Paste 4 world (sets were built for neutral turnaround lighting)."""
+    top, horizon, strength, sun_rgb, sun_energy = SKY_PRESETS.get(preset, SKY_PRESETS["day"])
+    world = bpy.data.worlds.new("CubertonSky")
+    world.use_nodes = True
+    nt = world.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = C.hex_to_linear(horizon)
+    ramp.color_ramp.elements[1].position = 0.45
+    ramp.color_ramp.elements[1].color = C.hex_to_linear(top)
+    sky = nt.nodes.new("ShaderNodeBackground")
+    sky.inputs["Strength"].default_value = strength
+    amb = nt.nodes.new("ShaderNodeBackground")  # what the scene is lit by: a soft sky-tinted fill
+    amb.inputs["Color"].default_value = C.hex_to_linear(horizon)
+    amb.inputs["Strength"].default_value = 0.6 * strength
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], sky.inputs["Color"])
+    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
+    nt.links.new(amb.outputs["Background"], mix.inputs[1])
+    nt.links.new(sky.outputs["Background"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    scene.world = world
+    for o in [o for o in scene.objects if o.type == "LIGHT" and o.data.type == "SUN"]:
+        if o.name.startswith("Fill"):
+            o.data.energy = 0.8
+        else:
+            o.data.energy = sun_energy
+            o.data.color = sun_rgb
+            try:
+                o.data.angle = math.radians(6)  # soft shadow edges
+            except AttributeError:
+                pass
+    if not any(o.type == "LIGHT" and o.data.type == "SUN" for o in scene.objects):
+        sun = bpy.data.lights.new("Sun", type="SUN")
+        sun.energy, sun.color = sun_energy, sun_rgb
+        so = bpy.data.objects.new("Sun", sun)
+        so.rotation_euler = (math.radians(50), 0.0, math.radians(-25))
+        scene.collection.objects.link(so)
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.exposure = -0.35
+    for attr, val in (("use_gtao", True), ("gtao_distance", 1.5), ("use_shadows", True), ("use_soft_shadows", True),
+                      ("shadow_ray_count", 2), ("use_raytracing", False), ("fast_gi_method", "GLOBAL_ILLUMINATION")):
+        try:
+            setattr(scene.eevee, attr, val)
+        except (AttributeError, TypeError, ValueError):
+            pass
+    if preset != "night":
+        add_clouds(scene)
+    texture_set_materials(scene)
+
+
+def texture_set_materials(scene):
+    """Every set surface gets a soft noise grain and bump, so walls, roads and grass read as textured
+    instead of flat plastic. Characters, faces, effects and the sky are left alone."""
+    done = set()
+    for o in scene.objects:
+        if o.type != "MESH" or o.name.startswith(("FX_", "PRP_word", "PRP_bubble")) or "_face" in o.name:
+            continue
+        if _is_character(o):
+            continue
+        for slot in o.material_slots:
+            m = slot.material
+            if m is None or m.name in done or not m.use_nodes:
+                continue
+            done.add(m.name)
+            nt = m.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is None or bsdf.inputs["Base Color"].is_linked:
+                continue
+            base = tuple(bsdf.inputs["Base Color"].default_value)
+            noise = nt.nodes.new("ShaderNodeTexNoise")
+            noise.inputs["Scale"].default_value = 6.0
+            noise.inputs["Detail"].default_value = 6.0
+            ramp = nt.nodes.new("ShaderNodeValToRGB")
+            ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.3, 0.7
+            ramp.color_ramp.elements[0].color = tuple(c * 0.86 for c in base[:3]) + (1.0,)
+            ramp.color_ramp.elements[1].color = base
+            nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+            nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+            bump = nt.nodes.new("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = 0.12
+            nt.links.new(noise.outputs["Fac"], bump.inputs["Height"])
+            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+
+
+def add_clouds(scene, seed=7):
+    """Puffy white cloud clusters in a ring far around the set, high enough to sit in the sky behind roofs."""
+    rnd = random.Random(seed)
+    mat = C.material("#FFFFFF", 0.9, emissive=0.35)
+    coll = bpy.data.collections.new("CLOUDS")
+    scene.collection.children.link(coll)
+    for i in range(14):
+        a = i / 14 * 2 * math.pi + rnd.uniform(-0.15, 0.15)
+        r = rnd.uniform(140, 190)
+        c = Vector((math.cos(a) * r, math.sin(a) * r, rnd.uniform(45, 75)))
+        for k in range(rnd.randint(4, 6)):
+            sz = rnd.uniform(12, 22)
+            off = Vector((rnd.uniform(-16, 16), rnd.uniform(-5, 5), rnd.uniform(-2, 5)))
+            o = C.make_sphere(f"FX_cloud{i}_{k}", (sz * 1.3, sz, sz * 0.8), c + off, mat, coll)
+            o.visible_shadow = False
+
+
 def add_backdrop(job):
     coll = bpy.data.collections.new("TOWN_BACKDROP")
     bpy.context.scene.collection.children.link(coll)
@@ -127,7 +247,7 @@ def add_blinks(face_obj, blink_png, frames, fps, seed, sleeping=False):
     if sleeping or not blink_png or not os.path.isfile(blink_png):
         return 0
     blink = face_obj.copy()
-    blink.data = face_obj.data
+    blink.data = face_obj.data.copy()  # own mesh: the material slot lives on the mesh, so sharing it closed every eye
     blink.name = face_obj.name + "_blink"
     for c in face_obj.users_collection:
         c.objects.link(blink)
@@ -161,6 +281,22 @@ def head_point(rig, top=False):
     return rig.matrix_world @ (pb.tail if top else (pb.head + pb.tail) / 2)
 
 
+def rig_bounds(rig) -> tuple[float, float]:
+    """Lowest and highest world z of the meshes the rig carries (body, hair, hat), as posed now."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    zs = []
+    for o in rig.children_recursive:
+        if o.type != "MESH" or o.name.startswith("FX_") or o.hide_render:
+            continue
+        ev = o.evaluated_get(dg)
+        zs += [(ev.matrix_world @ Vector(c)).z for c in ev.bound_box]
+    if not zs:
+        h = head_point(rig, top=True).z
+        return rig.matrix_world.translation.z, h
+    return min(zs), max(zs)
+
+
 def hand_point(rig, side="R"):
     pb = rig.pose.bones.get(f"Arm.{side}")
     if pb is None:
@@ -175,6 +311,8 @@ def face_camera(rig, cam_loc):
 
 def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig):
     """Start from the plate's position and look-at point, then apply the shot type."""
+    if shot == "LOOP" and job.get("loop_shot") not in (None, "LOOP"):
+        shot = job["loop_shot"]
     P, T = Vector(job["plate"]["loc"]), Vector(job["plate"]["target"])
     lens = job["plate"].get("lens", 24)
     flat = Vector((P.x - T.x, P.y - T.y, 0))
@@ -193,15 +331,50 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     else:
         face = T
         chest = T
+    if focus_rig is not None:
+        base_z, top_z = rig_bounds(focus_rig)
+        body_s = max(0.2, (top_z - base_z) / 5.6)  # 1.0 for a full-size R6 with hair (feet to hair top about 5.6)
+        top_z += 0.1 * body_s
+        if os.environ.get("CUBERTON_CAM_DEBUG"):
+            C.log(f"frame {focus_rig.name}: base {base_z:.2f} top {top_z:.2f} scale {body_s:.2f} face {face.z:.2f}")
+
+    def span_frame(flat, lo_z, hi_z, lens, look_down=-0.05, min_span=0.5):
+        """Fit the vertical span lo_z..hi_z into the portrait frame (the sensor's 36 mm maps to the height),
+        so heads are never cut off at the top. min_span keeps small characters (kids, pets) in their world."""
+        fov = 2 * math.atan(18.0 / lens)
+        if hi_z - lo_z < min_span:
+            lo_z = max(base_z - 0.2, hi_z - min_span)
+            hi_z = lo_z + min_span
+        span = max(0.5, hi_z - lo_z) * 1.08
+        d = (span / 2) / math.tan(fov / 2)
+        mid = (lo_z + hi_z) / 2
+        tgt = Vector((face.x, face.y, mid))
+        return tgt + flat * d + Vector((0, 0, d * look_down)), tgt
+
     def frame_for(flat):
         lens = job["plate"].get("lens", 24)
         moves = []
         if shot in ("WIDE", "LOOP"):
             loc, tgt = P, T
+        elif shot == "MEDIUM" and focus_rig is not None:
+            lens = 28
+            loc, tgt = span_frame(flat, base_z - 0.1 * body_s, top_z + 0.5 * body_s, lens, min_span=5.5)
         elif shot == "MEDIUM":
             loc, tgt, lens = chest + flat * 8.0 + Vector((0, 0, 0.8)), chest + Vector((0, 0, 0.4)), 35
+        elif shot == "REACTION" and focus_rig is not None:
+            # A REACTION must not look like the CLOSE-UP beside it: swing about 35 degrees to the other
+            # side, tighter on the face, from a touch lower (head height, tilted up).
+            lens = 45
+            ang = math.radians(28 if (job.get("index", 0) % 2) else -28)
+            rot = Vector((flat.x * math.cos(ang) - flat.y * math.sin(ang),
+                          flat.x * math.sin(ang) + flat.y * math.cos(ang), 0)).normalized()
+            loc, tgt = span_frame(rot, base_z + 2.5 * body_s, top_z + 0.4 * body_s, lens, look_down=-0.1,
+                                  min_span=3.0)
+        elif shot == "CLOSE-UP" and focus_rig is not None:
+            # Head and shoulders, with headroom: chest line to just above the hat.
+            lens = 40
+            loc, tgt = span_frame(flat, base_z + 2.1 * body_s, top_z + 0.45 * body_s, lens, min_span=3.4)
         elif shot in ("CLOSE-UP", "REACTION"):
-            # Head and shoulders: the head about 45% of the frame width, eyes near a third down.
             loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
         elif shot == "INSERT":
             prop = job.get("_insert_point")
@@ -267,14 +440,40 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
                     break
             if found:
                 break
+    if shot in ("WIDE", "LOOP", "TOP-DOWN"):
+        # A plate camera can sit inside a character standing on a mark: hide that one (else the frame is the
+        # inside of a head). Measured at the first frame.
+        for rig in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
+            for ch in rig.children_recursive:
+                if ch.type != "MESH" or ch.hide_render:
+                    continue
+                pts = [ch.matrix_world @ Vector(c) for c in ch.bound_box]
+                lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+                hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+                if all(lo[i] - 1.0 <= loc[i] <= hi[i] + 1.0 for i in range(3)):
+                    C.log(f"plate camera is inside {rig.name}; hiding it for this shot")
+                    for m in rig.children_recursive:
+                        m.hide_render = True
+                    break
     want = (Vector(loc) - Vector(tgt)).length
     loc = clear_camera(Vector(loc), Vector(tgt))
     got = (Vector(loc) - Vector(tgt)).length
     if want > 1e-3 and got < want * 0.9:  # pushed in by a wall: widen the lens to keep the framing
         lens = max(16.0, lens * got / want)
     cam_obj.location = loc
+    if os.environ.get("CUBERTON_CAM_DEBUG"):
+        dg = bpy.context.evaluated_depsgraph_get()
+        for dz in (0.0, 5.0, 15.0):
+            d = (Vector(tgt) + Vector((0, 0, dz)) - Vector(loc)).normalized()
+            hit = bpy.context.scene.ray_cast(dg, Vector(loc), d)
+            C.log(f"cam ray dz {dz}: hit {hit[0]} {hit[4].name if hit[0] else ''} at {tuple(round(x, 1) for x in hit[1])}")
     C.look_at(cam_obj, tgt)
     cam_obj.data.lens = lens
+    if focus_rig is not None and shot not in ("WIDE", "LOOP", "TOP-DOWN", "HIGH ANGLE"):
+        # Light background blur, focused on the subject's face (the format's look; not on wides).
+        cam_obj.data.dof.use_dof = True
+        cam_obj.data.dof.focus_distance = max(0.5, (Vector(loc) - face).length)
+        cam_obj.data.dof.aperture_fstop = 2.8 if shot in ("CLOSE-UP", "REACTION", "INSERT") else 4.0
     if moves:
         for f, ml, t, ln in moves:
             cam_obj.location = clear_camera(Vector(ml), Vector(t))
@@ -495,8 +694,11 @@ def render_job(job: dict) -> dict:
     pad = job.get("pad_seconds", 0.0)
     scene.render.fps = fps
     scene.frame_start, scene.frame_end = 1, frames
-    if job.get("sky", True):
-        add_sky(scene)
+    if job.get("engine") == "workbench":
+        if job.get("sky", True):
+            add_sky(scene)
+    else:
+        sunny_look(scene, job.get("sky_preset", "day"))
     if job.get("backdrop"):
         add_backdrop(job)
     coll = bpy.data.collections.new("SHOT")

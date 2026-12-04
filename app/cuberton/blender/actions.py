@@ -76,7 +76,17 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     rnd = random.Random(seed)
     a = act
     if a in ("idle",):
-        _bob(rig, start, end, fps, 0.035, rnd.uniform(0.9, 1.3), "Body" if dog else "Hips")
+        # Alive, not frozen: a bob, a glance one way then the other, and a small arm sway.
+        _bob(rig, start, end, fps, 0.05, rnd.uniform(0.8, 1.1), "Body" if dog else "Hips")
+        side = rnd.choice((1, -1))
+        span = end - start
+        _key_rot(rig, "Head", start)
+        _key_rot(rig, "Head", start + int(span * 0.3), y=18 * side, x=-4)
+        _key_rot(rig, "Head", start + int(span * 0.7), y=-12 * side, x=3)
+        _key_rot(rig, "Head", end, y=-12 * side, x=3)
+        if not dog:
+            _loop(rig, "Arm.R", start, end, rnd.uniform(1.4, 1.8), [{"x": -8}, {"x": 6}], fps)
+            _loop(rig, "Arm.L", start, end, rnd.uniform(1.4, 1.8), [{"x": 6}, {"x": -8}], fps)
     elif a in ("idle_still", "stare"):
         for b in ("Head",):
             _hold(rig, b, start, end)

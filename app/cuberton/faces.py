@@ -12,10 +12,11 @@ except ImportError as e:  # Pillow is a project dependency; never fall back sile
 
 WIDTH, HEIGHT = 512, 288
 INK = (17, 17, 17, 255)  # #111111
-LINE = 14
-EYE_W, EYE_H = 30, 44
-EYE_CENTERS = ((0.38, 0.42), (0.62, 0.42))
-MOUTH_CENTER = (0.50, 0.68)
+LINE = 22  # bold, so the face reads at phone size like the format's classic block faces
+EYE_W, EYE_H = 50, 76
+EYE_CENTERS = ((0.36, 0.38), (0.64, 0.38))
+MOUTH_CENTER = (0.50, 0.72)
+M = 1.6  # mouth size multiplier
 
 MOUTHS = ("smile", "wide_smile", "grin", "flat", "small_smile", "o", "sad")
 EXPRESSIONS = ("neutral", "happy", "angry", "shocked", "sad")
@@ -35,21 +36,21 @@ def _arc(draw, cx, cy, w, h, start, end):
 def _mouth(draw: ImageDraw.ImageDraw, mouth: str):
     cx, cy = MOUTH_CENTER[0] * WIDTH, MOUTH_CENTER[1] * HEIGHT
     if mouth == "smile":
-        _arc(draw, cx, cy - 20, 100, 56, 20, 160)
+        _arc(draw, cx, cy - 20 * M, 100 * M, 56 * M, 20, 160)
     elif mouth == "wide_smile":
-        _arc(draw, cx, cy - 30, 160, 90, 15, 165)
+        _arc(draw, cx, cy - 30 * M, 160 * M, 90 * M, 15, 165)
     elif mouth == "grin":
-        _arc(draw, cx, cy - 22, 130, 70, 0, 180)
-        draw.line((cx - 65, cy - 22, cx + 65, cy - 22), fill=INK, width=LINE)
+        _arc(draw, cx, cy - 22 * M, 130 * M, 70 * M, 0, 180)
+        draw.line((cx - 65 * M, cy - 22 * M, cx + 65 * M, cy - 22 * M), fill=INK, width=LINE)
     elif mouth == "flat":
-        draw.line((cx - 50, cy, cx + 50, cy), fill=INK, width=LINE)
+        draw.line((cx - 50 * M, cy, cx + 50 * M, cy), fill=INK, width=LINE)
     elif mouth == "small_smile":
-        _arc(draw, cx, cy - 10, 60, 30, 25, 155)
+        _arc(draw, cx, cy - 10 * M, 60 * M, 30 * M, 25, 155)
     elif mouth == "o":
-        r = 22
+        r = 22 * M
         draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=INK, width=LINE)
     elif mouth == "sad":
-        _arc(draw, cx, cy + 22, 100, 56, 200, 340)
+        _arc(draw, cx, cy + 22 * M, 100 * M, 56 * M, 200, 340)
     else:
         raise ValueError(f"unknown mouth {mouth!r}, expected one of {MOUTHS}")
 

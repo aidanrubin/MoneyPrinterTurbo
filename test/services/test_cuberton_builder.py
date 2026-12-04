@@ -140,5 +140,41 @@ class CharacterCreatorTest(unittest.TestCase):
             characters.parse("Name: Bob")
 
 
+class LookAndMotionTest(unittest.TestCase):
+    def test_new_verbs_are_not_idle(self):
+        from app.cuberton import render
+
+        for text, act in (("Opal whistles", "talk_gesture"), ("a bubble rises", "talk_gesture"),
+                          ("he clears his throat", "talk_gesture"), ("swapping cards", "hold_item"),
+                          ("the bubble droops", "talk_gesture"), ("Rue gasps", "hands_up")):
+            warnings = []
+            out = render.derive_actions(text, ["petra"], 1.0, warnings)
+            self.assertEqual(out[0]["act"], act, text)
+            self.assertEqual(warnings, [])
+
+    def test_sky_changes_once_at_the_twist(self):
+        from app.cuberton import render
+
+        ep = {"beats": [{"id": 1}, {"id": 2, "twist": True}, {"id": 3}]}
+        got = [render.sky_preset_for(ep, s) for s in (
+            {"beat": 1, "shot": "WIDE"}, {"beat": 2, "shot": "CLOSE-UP"}, {"beat": 3, "shot": "MEDIUM"},
+            {"beat": 3, "shot": "LOOP"}, {"beat": 1, "shot": "WIDE", "sky_preset": "night"})]
+        self.assertEqual(got, ["day", "sunset", "sunset", "day", "night"])
+
+    def test_look_warnings(self):
+        import subprocess
+        import tempfile
+
+        from app.cuberton import qc, setup_check
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dark = os.path.join(tmp, "dark.mp4")
+            subprocess.run([setup_check.ffmpeg_path(), "-v", "error", "-f", "lavfi", "-i",
+                            "color=c=0x101010:s=64x64:d=2", "-pix_fmt", "yuv420p", dark], check=True)
+            warns = qc.look_warnings(dark, 2.0)
+            self.assertTrue(any("lightness" in w for w in warns))
+            self.assertTrue(any("saturation" in w for w in warns))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -94,6 +94,39 @@ def frame_is_black(path: str, t: float) -> bool:
             return max(ImageStat.Stat(im.convert("L")).mean) < 8
 
 
+DAY_LIGHTNESS = (105, 135)  # research target for day scenes (mean luma, 0-255)
+DAY_SATURATION = (45, 65)  # percent, mean HSV saturation
+
+
+def frame_look(path: str, t: float) -> tuple[float, float]:
+    """Mean lightness (0-255) and mean saturation (percent) of one frame."""
+    from PIL import Image, ImageStat
+
+    with tempfile.TemporaryDirectory(prefix="cuberton_qc_") as tmp:
+        f = os.path.join(tmp, "f.png")
+        _frame(path, t, f)
+        with Image.open(f) as im:
+            light = ImageStat.Stat(im.convert("L")).mean[0]
+            sat = ImageStat.Stat(im.convert("HSV")).mean[1] / 255 * 100
+    return light, sat
+
+
+def look_warnings(path: str, duration: float) -> list[str]:
+    """Day-scene look check (before the twist, which may change the sky): a warning, never a fail."""
+    out = []
+    try:
+        samples = [frame_look(path, duration * f) for f in (0.1, 0.25, 0.4, 0.55)]
+    except (OSError, subprocess.CalledProcessError):
+        return out
+    light = sum(x[0] for x in samples) / len(samples)
+    sat = sum(x[1] for x in samples) / len(samples)
+    if not DAY_LIGHTNESS[0] <= light <= DAY_LIGHTNESS[1]:
+        out.append(f"day-scene lightness {light:.0f} is outside the {DAY_LIGHTNESS[0]}-{DAY_LIGHTNESS[1]} target")
+    if not DAY_SATURATION[0] <= sat <= DAY_SATURATION[1]:
+        out.append(f"day-scene saturation {sat:.0f}% is outside the {DAY_SATURATION[0]}-{DAY_SATURATION[1]}% target")
+    return out
+
+
 def _scan_for_upload_post(package_dir: str) -> list[str]:
     hits = []
     for root, _dirs, files in os.walk(package_dir):
@@ -136,6 +169,7 @@ def run_all(ctx: dict, final: str | None = None, raise_on_fail: bool = True) -> 
     record("duration_window", DURATION_MIN <= duration <= DURATION_MAX, round(duration, 2))
     if not TARGET_MIN <= duration <= TARGET_MAX:
         report["warnings"].append(f"duration {duration:.1f}s is outside the {TARGET_MIN:.0f}-{TARGET_MAX:.0f}s research target")
+    report["warnings"].extend(look_warnings(final, duration))
 
     loud = measure_loudness(final)
     record("loudness", abs(loud["integrated"] - LOUDNESS_TARGET) <= LOUDNESS_TOL and loud["true_peak"] <= TRUE_PEAK_MAX + 0.3,

@@ -63,6 +63,14 @@ VERB_TABLE = [
     (r"leans?", "lean_in"),
     (r"claps?|cheers?", "cheer"),
     (r"sits?|rocking|rocks", "sit"),
+    # Paste 11 extras: verbs Ep 8 used that fell back to a frozen idle.
+    (r"whistles?|hums?|sings?|clears? (his|her|their)? ?throat|ahem|coughs?|announces?|reads?|bubble|yells?|"
+     r"shouts?|asks?|answers?|whispers?|calls?", "talk_gesture"),
+    (r"swaps?|swapping|trades?|hands? (over|out)|gives?|passes?|offers?|shows?", "hold_item"),
+    (r"gasps?|shocked|stunned|freezes?|blinks?", "hands_up"),
+    (r"laughs?|celebrates?|dances?|bounces?", "cheer"),
+    (r"waits?|watches?|listens?|stands?|smiles?|thinks?", "idle"),
+    (r"sighs?|droops?|slumps?|deflates?|poofs?|pops?", "look_down"),
 ]
 
 
@@ -187,6 +195,20 @@ def plate_for(shot: dict) -> str:
     return shot_types.LOCATION_PLATE.get(shot["location"], "corner_wide")
 
 
+def sky_preset_for(episode: dict, shot: dict) -> str:
+    """One sky change per episode: sunset from the twist beat on. The LOOP shot goes back to day so the
+    last frame still matches the first. A shot's own sky_preset wins."""
+    if shot.get("sky_preset"):
+        return shot["sky_preset"]
+    if (shot.get("shot") or "").upper() == "LOOP":
+        return "day"
+    twist = next((b for b in episode.get("beats", []) if b.get("twist")), None)
+    if twist is not None and twist.get("id") is not None and shot.get("beat") is not None \
+            and int(shot["beat"]) >= int(twist["id"]):
+        return "sunset"
+    return "day"
+
+
 def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overrides: dict, registry_chars: dict) -> dict:
     from app.cuberton.blender.plates import PLATE_CAMERAS
 
@@ -204,7 +226,9 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     warnings = []
     cast = [c for c in shot.get("cast", [])]
     crowd = int(shot.get("crowd", 6))
-    members = cast_members(cast, shot["index"], crowd, registry_chars)
+    # The LOOP shot reuses shot 1's extras so the last frame matches the first.
+    seed_index = 1 if (shot.get("shot") or "").upper() == "LOOP" else shot["index"]
+    members = cast_members(cast, seed_index, crowd, registry_chars)
     actions = shot.get("actions") or derive_actions(shot.get("action", ""), [m["uid"] for m in members], dur, warnings)
     for m in members:
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
@@ -258,8 +282,11 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
         "engine": settings.preview_engine() if preview else settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
-        "look": LOOK, "action_lib": ACTION_LIB_VERSION,
+        "look": LOOK, "action_lib": ACTION_LIB_VERSION, "sky_preset": sky_preset_for(episode, shot),
     }
+    if job["shot"] == "LOOP":  # the last frame should match the first: frame it like the opening shot
+        first = next((sh for b in episode.get("beats", []) for sh in b.get("shots", [])), {})
+        job["loop_shot"] = first.get("shot") or "WIDE"
     ov = overrides.get(str(shot["index"]), {})
     for k in ("camera_offset", "lens_override", "actions", "focus", "shake_at"):
         if k in ov:

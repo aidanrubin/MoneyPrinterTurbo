@@ -132,7 +132,8 @@ def align_to_script(heard: list[dict], script_text: str, audio_duration: float) 
 
 BUNDLED_FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                 "resource", "fonts", "cuberton")
-BUNDLED_FONT = ("Lilita One", "LilitaOne-Regular.ttf", "SIL Open Font License 1.1 (resource/fonts/cuberton/OFL.txt)")
+# Rounded, heavy and bubbly like the viral videos' captions (Aidan, Dec 4). Fredoka Bold: SIL OFL 1.1.
+BUNDLED_FONT = ("Fredoka", "Fredoka-Bold.ttf", "SIL Open Font License 1.1 (resource/fonts/cuberton/FONTS.md)")
 
 
 def find_font() -> tuple[str, str | None]:
@@ -207,9 +208,10 @@ def render_ass(words: list[dict], ass_path: str, style: str, hook_keywords: list
 
 # ---------------------------------------------------------------- Paste 12: Reels-safe chunks
 
-CHUNK_MIN, CHUNK_MAX = 2, 4
+CHUNK_MIN, CHUNK_MAX = 1, 2  # the format shows one word at a time, sometimes two
 LINE_CHARS = 18
-SAFE_FONT_SIZE = 86
+SAFE_FONT_SIZE = 112
+SAFE_OUTLINE, SAFE_SHADOW = 11, 6
 SAFE_MARGIN_L, SAFE_MARGIN_R = 108, 200
 ROLE_COLORS = {"INNOCENT": "#48C45C", "SHERIFF": "#347AEB", "MURDERER": "#EB4034"}
 ROLE_TITLE_Y_PCT = 65
@@ -295,8 +297,8 @@ def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | 
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Cuberton,{font},{SAFE_FONT_SIZE},{_ass_color(WHITE)},{_ass_color(WHITE)},&H00000000,&H00000000,"
-        f"0,0,0,0,100,100,0,0,1,{OUTLINE},0,5,{SAFE_MARGIN_L},{SAFE_MARGIN_R},0,1",
+        f"Style: Cuberton,{font},{SAFE_FONT_SIZE},{_ass_color(WHITE)},{_ass_color(WHITE)},&H00000000,&H64000000,"
+        f"-1,0,0,0,100,100,1,0,1,{SAFE_OUTLINE},{SAFE_SHADOW},5,{SAFE_MARGIN_L},{SAFE_MARGIN_R},0,1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     hl = "{\\c" + _ass_color(highlight).replace("&H00", "&H") + "&}"
@@ -336,7 +338,9 @@ def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | 
                     joined += glue + piece
                 parts.append(joined)
             text = "\\N".join(parts)
-            pop = "{\\fscx100\\fscy100\\t(0,60,\\fscx108\\fscy108)\\t(60,120,\\fscx100\\fscy100)}" if j == 0 else ""
+            # Bubbly pop-in on every new chunk: small, overshoot, settle.
+            pop = ("{\\fscx60\\fscy60\\t(0,90,\\fscx114\\fscy114)\\t(90,160,\\fscx100\\fscy100)}"
+                   if j == 0 else "")
             events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{pop}{text}")
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(header + events) + "\n")
