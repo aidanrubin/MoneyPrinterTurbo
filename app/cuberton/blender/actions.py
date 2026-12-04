@@ -223,7 +223,52 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _hold(rig, "Arm.L", start, end, z=-165)
     else:
         raise KeyError(a)
+    if not dog and rig.pose.bones.get("Forearm.R") is not None:
+        _joints(rig, a, start, end, fps, rnd)
     _stepped(rig)
+
+
+def _joints(rig, a, start, end, fps, rnd):
+    """R15 elbows and knees: bend the forearms and shins with each action so limbs never move as stiff
+    sticks. Forearm x < 0 bends the hand forward and up; Shin x > 0 bends the foot back."""
+    if a in ("walk_cycle", "run"):
+        period = 0.6 if a == "walk_cycle" else 0.36
+        bend = 40 if a == "walk_cycle" else 70
+        half = max(1, int(round(period * fps / 4)))  # the knee folds as that leg swings back
+        _loop(rig, "Shin.L", start + half, end, period, [{"x": bend}, {"x": 5}], fps)
+        _loop(rig, "Shin.R", start, end, period, [{"x": bend}, {"x": 5}], fps)
+        _loop(rig, "Forearm.L", start, end, period, [{"x": -25}, {"x": -50 if a == "run" else -35}], fps)
+        _loop(rig, "Forearm.R", start, end, period, [{"x": -35 if a == "walk_cycle" else -50}, {"x": -25}], fps)
+    elif a == "idle":
+        _loop(rig, "Forearm.R", start, end, rnd.uniform(1.4, 1.8), [{"x": -8}, {"x": -18}], fps)
+        _loop(rig, "Forearm.L", start, end, rnd.uniform(1.4, 1.8), [{"x": -16}, {"x": -6}], fps)
+        _hold(rig, "Shin.L", start, end, x=3)
+    elif a in ("talk_gesture",):
+        _loop(rig, "Forearm.R", start, end, 0.8, [{"x": -35}, {"x": -55, "z": -10}], fps)
+        _hold(rig, "Forearm.L", start, end, x=-12)
+    elif a == "wave":
+        _hold(rig, "Forearm.R", start, end, x=-45)
+    elif a in ("hold_item", "write_ticket", "flip_book", "knit", "snip", "pet"):
+        _hold(rig, "Forearm.R", start, end, x=-30)
+        _hold(rig, "Forearm.L", start, end, x=-30)
+    elif a in ("shrug", "hands_up", "clap"):
+        _hold(rig, "Forearm.R", start, end, x=-40)
+        _hold(rig, "Forearm.L", start, end, x=-40)
+    elif a in ("jump", "cheer"):
+        crouch = int(0.12 * fps)
+        for s in ("Shin.L", "Shin.R"):
+            _key_rot(rig, s, start, x=0)
+            _key_rot(rig, s, start + crouch, x=35)
+            _key_rot(rig, s, start + 2 * crouch, x=0)
+            _key_rot(rig, s, end, x=0)
+        if a == "cheer":
+            _loop(rig, "Forearm.R", start, end, 0.5, [{"x": -10}, {"x": -40}], fps)
+            _loop(rig, "Forearm.L", start, end, 0.5, [{"x": -40}, {"x": -10}], fps)
+    elif a == "sit":
+        _hold(rig, "Shin.L", start, end, x=90)
+        _hold(rig, "Shin.R", start, end, x=90)
+        _hold(rig, "Forearm.R", start, end, x=-25)
+        _hold(rig, "Forearm.L", start, end, x=-25)
 
 
 def _stepped(rig):

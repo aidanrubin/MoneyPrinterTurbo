@@ -91,7 +91,10 @@ def sunny_look(scene, preset="day"):
     mix = nt.nodes.new("ShaderNodeMixShader")
     nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
     nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
-    nt.links.new(ramp.outputs["Color"], sky.inputs["Color"])
+    sky_col = ramp.outputs["Color"]
+    if preset != "night":
+        sky_col = add_sky_clouds(nt, tc, sep, sky_col, preset)
+    nt.links.new(sky_col, sky.inputs["Color"])
     nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
     nt.links.new(amb.outputs["Background"], mix.inputs[1])
     nt.links.new(sky.outputs["Background"], mix.inputs[2])
@@ -121,8 +124,8 @@ def sunny_look(scene, preset="day"):
             setattr(scene.eevee, attr, val)
         except (AttributeError, TypeError, ValueError):
             pass
-    if preset != "night":
-        add_clouds(scene)
+    bpy.data.collections.new("CLOUDS")  # sun disk goes here once the camera is set
+    scene.collection.children.link(bpy.data.collections["CLOUDS"])
     add_horizon(scene)
     texture_set_materials(scene)
     add_post(scene, horizon)
@@ -593,21 +596,137 @@ def background_spot(job, k):
     return Vector((0, 0, -500))  # no room: parked out of sight
 
 
+CLOUD_TINTS = {"day": ("#FFFFFF", "#B9C6DA"), "sunset": ("#FFE2C4", "#A8789A")}
+
+
+def add_sky_clouds(nt, tc, sep, sky_col, preset="day"):
+    """Painted cumulus in the sky dome, like the reference shorts' skies: big soft clouds with white tops
+    and blue-grey bellies, thick toward the horizon, thinning overhead. The view direction is projected
+    onto a cloud plane (x/z, y/z) so clouds shrink and bunch up near the horizon like real ones."""
+    light, dark = CLOUD_TINTS.get(preset, CLOUD_TINTS["day"])
+    N = nt.nodes
+
+    def math_node(op, a, b=None, clamp=False):
+        n = N.new("ShaderNodeMath")
+        n.operation = op
+        n.use_clamp = clamp
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    z = math_node("ADD", math_node("MAXIMUM", sep.outputs["Z"], 0.0), 0.28)  # soft dome: big clouds near the horizon too
+    u = math_node("DIVIDE", sep.outputs["X"], z)
+    v = math_node("DIVIDE", sep.outputs["Y"], z)
+    comb = N.new("ShaderNodeCombineXYZ")
+    nt.links.new(u, comb.inputs["X"])
+    nt.links.new(v, comb.inputs["Y"])
+    comb.inputs["Z"].default_value = 0.37
+    noise = N.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.1
+    noise.inputs["Detail"].default_value = 7.0
+    noise.inputs["Roughness"].default_value = 0.5
+    nt.links.new(comb.outputs["Vector"], noise.inputs["Vector"])
+    big = N.new("ShaderNodeTexNoise")  # low-frequency clumping: clear blue gaps between cloud banks
+    big.inputs["Scale"].default_value = 0.45
+    big.inputs["Detail"].default_value = 1.0
+    nt.links.new(comb.outputs["Vector"], big.inputs["Vector"])
+    dens = math_node("ADD", noise.outputs["Fac"], math_node("MULTIPLY", math_node("SUBTRACT", big.outputs["Fac"], 0.5), 0.55))
+    mask_r = N.new("ShaderNodeMapRange")
+    mask_r.inputs["From Min"].default_value = 0.5
+    mask_r.inputs["From Max"].default_value = 0.54
+    nt.links.new(dens, mask_r.inputs["Value"])
+    # Fade out right at the horizon (the hills and haze sit there) and thin out overhead.
+    hfade = N.new("ShaderNodeMapRange")
+    hfade.inputs["From Min"].default_value = 0.0
+    hfade.inputs["From Max"].default_value = 0.08
+    nt.links.new(sep.outputs["Z"], hfade.inputs["Value"])
+    top = N.new("ShaderNodeMapRange")
+    top.inputs["From Min"].default_value = 0.95
+    top.inputs["From Max"].default_value = 0.6
+    nt.links.new(sep.outputs["Z"], top.inputs["Value"])
+    mask = math_node("MULTIPLY", math_node("MULTIPLY", mask_r.outputs["Result"], hfade.outputs["Result"]),
+                     math_node("ADD", math_node("MULTIPLY", top.outputs["Result"], 0.5), 0.5), clamp=True)
+    shade_r = N.new("ShaderNodeMapRange")  # dense centers lit white, thin edges and bellies blue-grey
+    shade_r.inputs["From Min"].default_value = 0.5
+    shade_r.inputs["From Max"].default_value = 0.6
+    nt.links.new(dens, shade_r.inputs["Value"])
+    ccol = N.new("ShaderNodeMix")
+    ccol.data_type = "RGBA"
+    nt.links.new(shade_r.outputs["Result"], ccol.inputs["Factor"])
+    ccol.inputs[6].default_value = C.hex_to_linear(dark)
+    ccol.inputs[7].default_value = C.hex_to_linear(light)
+    out = N.new("ShaderNodeMix")
+    out.data_type = "RGBA"
+    nt.links.new(mask, out.inputs["Factor"])
+    nt.links.new(sky_col, out.inputs[6])
+    nt.links.new(ccol.outputs[2], out.inputs[7])
+    return out.outputs[2]
+
+
 def add_clouds(scene, seed=7):
-    """Puffy white cloud clusters in a ring far around the set, high enough to sit in the sky behind roofs."""
+    """Puffy cartoon clouds (flat-bottomed lobe clusters) in two rings, so every outdoor angle sees sky
+    with clouds in it, plus a visible sun disk with a soft halo placed in the camera's upper sky."""
     rnd = random.Random(seed)
     mat = C.material("#FFFFFF", 0.9, emissive=0.35)
+    shade = C.material("#E4ECF7", 0.95, emissive=0.25)  # soft blue-grey cloud bellies
     coll = bpy.data.collections.new("CLOUDS")
     scene.collection.children.link(coll)
-    for i in range(14):
-        a = i / 14 * 2 * math.pi + rnd.uniform(-0.15, 0.15)
-        r = rnd.uniform(140, 190)
-        c = Vector((math.cos(a) * r, math.sin(a) * r, rnd.uniform(45, 75)))
-        for k in range(rnd.randint(4, 6)):
-            sz = rnd.uniform(12, 22)
-            off = Vector((rnd.uniform(-16, 16), rnd.uniform(-5, 5), rnd.uniform(-2, 5)))
-            o = C.make_sphere(f"FX_cloud{i}_{k}", (sz * 1.3, sz, sz * 0.8), c + off, mat, coll)
+    rings = ((18, 150, 200, 48, 80, 1.0), (12, 95, 140, 32, 52, 0.6))
+    i = 0
+    for n, r0, r1, z0, z1, s in rings:
+        for _ in range(n):
+            a = i / 30 * 2 * math.pi + rnd.uniform(-0.12, 0.12)
+            r = rnd.uniform(r0, r1)
+            c = Vector((math.cos(a) * r, math.sin(a) * r, rnd.uniform(z0, z1)))
+            w = rnd.uniform(26, 42) * s
+            for k in range(rnd.randint(5, 8)):  # top lobes, biggest in the middle
+                t_ = rnd.uniform(-0.5, 0.5)
+                sz = (1.0 - abs(t_)) * w * rnd.uniform(0.45, 0.6)
+                off = Vector((t_ * w * 1.1, rnd.uniform(-3, 3) * s, sz * 0.35))
+                o = C.make_sphere(f"FX_cloud{i}_{k}", (sz * 1.2, sz, sz), c + off, mat, coll)
+                o.visible_shadow = False
+            o = C.make_sphere(f"FX_cloud{i}_belly", (w * 1.05, w * 0.4, w * 0.18), c, shade, coll)
             o.visible_shadow = False
+            i += 1
+
+
+def add_sun_disk(scene, coll):
+    """A visible cartoon sun: a bright disk with a soft halo, up and to one side of where the camera
+    looks, far behind everything, so wide and low shots show a sun in the sky."""
+    cam = scene.camera
+    if cam is None:
+        return
+    fwd = cam.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+    flat = Vector((fwd.x, fwd.y, 0))
+    if flat.length < 1e-3 or fwd.z < -0.6:  # looking straight down: no sky in frame
+        return
+    flat.normalize()
+    right = Vector((flat.y, -flat.x, 0))
+    pitch = math.asin(max(-1.0, min(1.0, fwd.z)))
+    vfov = getattr(cam.data, "angle_y", 0.9) or 0.9
+    elev = pitch + vfov * 0.36
+    d = 320.0
+    hz = math.cos(elev) * d
+    pos = cam.location + flat * hz + right * hz * 0.18 + Vector((0, 0, math.sin(elev) * d))
+    disk = C.material("#FFF3B0", 0.5, emissive=6.0)
+    halo = C.material("#FFE9A0", 0.5, emissive=1.2)
+    o = C.make_sphere("FX_sun_disk", (14, 14, 14), pos, disk, coll)
+    o.visible_shadow = False
+    h = C.make_sphere("FX_sun_halo", (24, 24, 24), pos + (cam.location - pos).normalized() * 30, halo, coll)
+    h.visible_shadow = False
+    try:
+        h.active_material.blend_method = "BLEND"
+        h.active_material.surface_render_method = "BLENDED"
+    except AttributeError:
+        pass
+    for n in h.active_material.node_tree.nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            n.inputs["Alpha"].default_value = 0.35
 
 
 def add_backdrop(job):
@@ -1253,6 +1372,10 @@ def render_job(job: dict) -> dict:
         cam.location = base
         cam.keyframe_insert("location", frame=f + 1)
     scene.camera = cam
+    clouds = bpy.data.collections.get("CLOUDS")
+    if clouds is not None and job.get("sky_preset", "day") != "night":
+        scene.frame_set(1)
+        add_sun_disk(scene, clouds)
 
     # Projected heads: faces 20-60% from the top, hidden heads outside the frame.
     scene.frame_set(1 + int(frames / 2))
