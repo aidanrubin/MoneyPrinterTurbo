@@ -1,0 +1,55 @@
+{
+  "entries": [
+    {
+      "episode": 6,
+      "fact": "The narrator is never named. Dice is his dog and lives at his house.",
+      "source": "seed"
+    },
+    {
+      "episode": 6,
+      "fact": "Every morning at nine a chance button picks INNOCENT, SHERIFF or MURDERER; whoever gets an item has to use it.",
+      "source": "seed"
+    },
+    {
+      "episode": 6,
+      "fact": "Nobody knows what the percentages are of.",
+      "source": "seed"
+    },
+    {
+      "episode": 6,
+      "fact": "Grandma Opal has been at 2% for sixty years.",
+      "source": "seed"
+    },
+    {
+      "episode": 6,
+      "fact": "Dice is at 100%.",
+      "source": "seed"
+    },
+    {
+      "episode": 6,
+      "fact": "On Percentage Day Jett got sheriff and the tiny gun, and the knife was used on the narrator, who was fine.",
+      "source": "seed"
+    },
+    {
+      "episode": 8,
+      "fact": "In Cuberton, every person gets each word once. Say it again and nothing comes out. Dogs are exempt."
+    },
+    {
+      "episode": 8,
+      "fact": "Grandma Opal can hear the narrator. She saved her last three words for sixty years to ask who is talking."
+    },
+    {
+      "episode": 8,
+      "fact": "The narrator spent his last word answering her. Do not explain this in the next episode."
+    }
+  ],
+  "locked": [
+    {
+      "fact": "The knife is a wizard's wand turned into a knife.",
+      "locked_until_episode": 7
+    }
+  ],
+  "continuity": [
+    "A part 2 reuses its part 1's poof, tick, bing and knife files at the same versions."
+  ]
+}
