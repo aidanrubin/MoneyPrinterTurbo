@@ -1777,6 +1777,712 @@
         "Grandma Opal picked in 1941 and won't say who."
       ],
       "source_prompt": true
+    },
+    {
+      "episode_no": 10,
+      "schema": 2,
+      "title": "Everyone Does Bag",
+      "hook": "In this town, everyone does bag. Except me.",
+      "pace": "town",
+      "slow_open": "In this town,",
+      "chant": false,
+      "beats": [
+        {
+          "id": 1,
+          "t_start": 0.0,
+          "t_end": 3.0,
+          "line": "In this town, everyone does bag. Except me. My name is Joe.",
+          "location": "town_wide",
+          "held": false,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "WIDE",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the town at morning",
+              "focus": "crowd",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 8
+            },
+            {
+              "plate": "overhead",
+              "shot": "INSERT",
+              "cast": [
+                "crowd"
+              ],
+              "action": "INSERT a tiny clear baggy of white specks on a bench",
+              "focus": "crowd",
+              "props": [],
+              "crowd": 4
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "t_start": 3.0,
+          "t_end": 7.0,
+          "line": "The frat guys do it behind the mailbox. Every hour. On the hour.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [],
+              "action": "frat guys in backwards caps duck behind the mailbox and pop back up wide-eyed",
+              "focus": null,
+              "props": []
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "REACTION",
+              "cast": [],
+              "action": "frat guys in backwards caps duck behind the mailbox and pop back up wide-eyed",
+              "focus": null,
+              "props": [],
+              "punch": true
+            }
+          ],
+          "huss": 3
+        },
+        {
+          "id": 3,
+          "t_start": 7.0,
+          "t_end": 11.0,
+          "line": "I go to the gym. With Dozer. We are locked in.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "MEDIUM",
+              "cast": [
+                "narrator_extra",
+                "brick"
+              ],
+              "action": "me and Dozer at the bench press, both very serious",
+              "focus": "narrator_extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra",
+                "brick"
+              ],
+              "action": "me and Dozer at the bench press, both very serious",
+              "focus": "narrator_extra",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "t_start": 11.0,
+          "t_end": 15.0,
+          "line": "Enzo sells powdered donuts. Business has never been better. He doesn't ask.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "MEDIUM",
+              "cast": [
+                "bruno"
+              ],
+              "action": "Enzo dusting powdered donuts",
+              "focus": "bruno",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "ding.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "INSERT",
+              "cast": [
+                "crowd"
+              ],
+              "action": "a long line out the door, everyone twitchy",
+              "focus": "crowd",
+              "props": [],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "t_start": 15.0,
+          "t_end": 19.0,
+          "line": "Vern did a bump at nine. He cut forty heads by ten.",
+          "location": "barbershop",
+          "held": false,
+          "shots": [
+            {
+              "plate": "barber_chair",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "sal"
+              ],
+              "action": "Vern ducks under the counter, pops up, then a haircut blur",
+              "focus": "sal",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "snip.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "barber_chair",
+              "shot": "REACTION",
+              "cast": [
+                "sal"
+              ],
+              "action": "a pile of hair",
+              "focus": "sal",
+              "props": [],
+              "punch": true
+            }
+          ],
+          "huss": 3
+        },
+        {
+          "id": 6,
+          "t_start": 19.0,
+          "t_end": 23.0,
+          "line": "Mayor Petra gave a two-hour speech in four minutes. She was re-elected.",
+          "location": "townhall",
+          "held": false,
+          "shots": [
+            {
+              "plate": "steps_lineup",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra at the podium talking in fast-forward",
+              "focus": "marla",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "REACTION",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the crowd's hair blown back",
+              "focus": "crowd",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "t_start": 23.0,
+          "t_end": 27.0,
+          "line": "Dozer doesn't do bag. He does reps. He got bigger.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer finishing a rep",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "his shirt a little tight",
+              "focus": "brick",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "t_start": 27.0,
+          "t_end": 31.0,
+          "line": "Grandma Opal does one bump a year. She knit the town a scarf.",
+          "location": "opal_porch",
+          "held": false,
+          "shots": [
+            {
+              "plate": "opal_porch",
+              "shot": "MEDIUM",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal ducks behind her rocker, pops up, and knits a whole scarf in fast-forward",
+              "focus": "pearl",
+              "props": [
+                {
+                  "id": "sweater",
+                  "on": "pearl"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "creak.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "opal_porch",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal ducks behind her rocker, pops up, and knits a whole scarf in fast-forward",
+              "focus": "pearl",
+              "props": [
+                {
+                  "id": "sweater",
+                  "on": "pearl"
+                }
+              ],
+              "punch": true
+            }
+          ],
+          "huss": 3
+        },
+        {
+          "id": 9,
+          "t_start": 31.0,
+          "t_end": 35.0,
+          "line": "Dozer got bigger. The bench got smaller.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer bigger",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "creak.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "the bench bending under him",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "t_start": 35.0,
+          "t_end": 39.0,
+          "line": "Willa did bag and told me my own secrets.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "MEDIUM",
+              "cast": [
+                "fern",
+                "narrator_extra"
+              ],
+              "action": "Willa whispering at high speed into my ear",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "me blank",
+              "focus": "narrator_extra",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "t_start": 39.0,
+          "t_end": 43.0,
+          "line": "The frat guys saw Dozer. They put down their bags. They looked at their arms.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "WIDE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer walking down main street",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "thud.wav",
+                  "at": 0.25
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "the frat guys freeze and slowly look at their own skinny arms",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "thud.wav",
+                  "at": 0.25
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "t_start": 43.0,
+          "t_end": 46.0,
+          "line": "Dice got into Enzo's flour. He sneezed until Tuesday.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "INSERT",
+              "cast": [
+                "dog",
+                "bruno"
+              ],
+              "action": "Dice nose-first in Enzo's flour sack",
+              "focus": "dog",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "sniff.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog",
+                "bruno"
+              ],
+              "action": "a white cloud",
+              "focus": "dog",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "t_start": 46.0,
+          "t_end": 50.0,
+          "line": "Dozer started doing red light. Now he glows. He's very calm.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "HIGH ANGLE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer in red sauna light, steam, huge and calm",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "hum.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "card x4",
+              "focus": "brick",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "t_start": 50.0,
+          "t_end": 54.0,
+          "line": "Officer Rue said nobody gets that big without bag. She searched his gym bag.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "MEDIUM",
+              "cast": [
+                "wren",
+                "crowd"
+              ],
+              "action": "Rue bursts in with her whistle, the town behind her",
+              "focus": "wren",
+              "props": [
+                {
+                  "id": "whistle",
+                  "hand": "R",
+                  "on": "wren"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "slam.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "she unzips Dozer's gym bag",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "whistle.wav",
+                  "at": "start"
+                },
+                {
+                  "file": "zipper.wav",
+                  "at": "start"
+                }
+              ],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "t_start": 54.0,
+          "t_end": 62.0,
+          "line": "She found the biggest bag in town. It was creatine. Dozer does one scoop. Every morning.",
+          "location": "gym",
+          "held": true,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "REVEAL HOLD",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue slowly lifts out the biggest bag in town, a huge zip bag of white powder",
+              "focus": "wren",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "gasp.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "INSERT",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer calmly takes it and drops one scoop into his shaker",
+              "focus": "brick",
+              "props": []
+            }
+          ],
+          "huss": 3,
+          "twist": true
+        },
+        {
+          "id": 16,
+          "t_start": 62.0,
+          "t_end": 67.0,
+          "line": "Now the whole town does creatine. Except me. I just carry Dozer's bag.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "WIDE",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the whole town now at the gym doing push-ups",
+              "focus": "crowd",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 8
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd",
+                "narrator_extra",
+                "brick"
+              ],
+              "action": "the frat guys shaking shakers",
+              "focus": "narrator_extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "REACTION",
+              "cast": [
+                "narrator_extra",
+                "brick"
+              ],
+              "action": "me holding Dozer's bag",
+              "focus": "narrator_extra",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "t_start": 67.0,
+          "t_end": 70.0,
+          "line": "",
+          "location": "town_wide",
+          "held": true,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "LOOP",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the town at morning",
+              "focus": "crowd",
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ending": "loop",
+      "cover_text": "Everyone does bag except me",
+      "post_caption": "He just carries the bag. (Caption and hashtags never say the drug's name.)",
+      "lore_added": [
+        "Joe is the only person in Cuberton who doesn't do bag. He goes to the gym with Dozer.",
+        "Dozer's size is all reps and one scoop of creatine a day.",
+        "Cuberton has a gym now. Since this episode, the whole town goes."
+      ],
+      "source_prompt": true
     }
   ]
 }

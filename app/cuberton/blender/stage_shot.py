@@ -967,13 +967,16 @@ def append_character(member: dict):
 
 
 def build_generated(member: dict):
-    """Extras, the hidden murderer and new characters: R6 from the kit spec (same bones as the cast)."""
+    """Extras, the hidden murderer and new characters: the R15 body (same bones as the cast). Nobody in a
+    render is on the old R6 body any more (goopie review: one body style everywhere)."""
     import build_cast as BC
 
     coll = bpy.data.collections.new(f"CHAR_{member['uid']}")
     bpy.context.scene.collection.children.link(coll)
     spec = dict(member["spec"], id=member["uid"])
-    ch = BC.build_r6(spec, member["r6"], coll, member["face_png"])
+    cols = spec.get("colors", {})
+    spec.setdefault("signature_color", cols.get("torso", "#FFFFFF"))
+    ch = BC.build_r15(spec, member["r6"], coll, member["face_png"])
     rig = ch.rig(f"RIG_{member['uid']}")
     for o in coll.objects:
         if o.name == f"{member['uid']}_face":

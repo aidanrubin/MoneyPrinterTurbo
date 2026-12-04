@@ -13,7 +13,7 @@ except ImportError as e:  # Pillow is a project dependency; never fall back sile
 WIDTH, HEIGHT = 512, 288
 INK = (17, 17, 17, 255)  # #111111
 LINE = 22  # bold, so the face reads at phone size like the format's classic block faces
-EYE_W, EYE_H = 56, 85  # goopie review: eyes 10-15% bigger
+EYE_W, EYE_H = 63, 95  # goopie review: eyes about 13% of head width
 EYE_CENTERS = ((0.36, 0.38), (0.64, 0.38))
 MOUTH_CENTER = (0.50, 0.72)
 M = 1.6  # mouth size multiplier
@@ -112,7 +112,7 @@ def render_face_set(char_dir: str, mouth: str) -> list[str]:
 # ---------------------------------------------------------------- Paste 11 swap set
 # Extra decals for the automatic renderer, drawn from the same parts and written
 # next to the Paste 4 faces (new files only; nothing existing is touched).
-FACE_STYLE = 2  # 2 = goopie rulebook: eye shine, brows on every face, bigger eyes
+FACE_STYLE = 3  # 2 = goopie rulebook: eye shine, brows on every face, bigger eyes
 SWAP_EXPRESSIONS = ("neutral", "blink", "happy", "surprised", "worried", "sleeping", "deadpan", "talk")
 
 

@@ -311,7 +311,7 @@ def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
         role = re.sub(r"[^A-Z]", "", tok)
         color = ("{\\c" + _ass_color(ROLE_COLORS[role]).replace("&H00", "&H") + "&}") if role in ROLE_COLORS else ""
         pos = "{\\pos(%d,%d)}" % (cx, ASS_HEIGHT * y / 100.0)
-        pop = "{\\fscx50\\fscy50\\t(0,60,\\fscx116\\fscy116)\\t(60,110,\\fscx100\\fscy100)}"
+        pop = "{\\fscx70\\fscy70\\t(0,55,\\fscx112\\fscy112)\\t(55,90,\\fscx100\\fscy100)}"
         events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{pop}{color}{tok}")
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(header + events) + "\n")
