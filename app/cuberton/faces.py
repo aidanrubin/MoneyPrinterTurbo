@@ -13,7 +13,7 @@ except ImportError as e:  # Pillow is a project dependency; never fall back sile
 WIDTH, HEIGHT = 512, 288
 INK = (17, 17, 17, 255)  # #111111
 LINE = 22  # bold, so the face reads at phone size like the format's classic block faces
-EYE_W, EYE_H = 50, 76
+EYE_W, EYE_H = 56, 85  # goopie review: eyes 10-15% bigger
 EYE_CENTERS = ((0.36, 0.38), (0.64, 0.38))
 MOUTH_CENTER = (0.50, 0.72)
 M = 1.6  # mouth size multiplier
@@ -112,6 +112,7 @@ def render_face_set(char_dir: str, mouth: str) -> list[str]:
 # ---------------------------------------------------------------- Paste 11 swap set
 # Extra decals for the automatic renderer, drawn from the same parts and written
 # next to the Paste 4 faces (new files only; nothing existing is touched).
+FACE_STYLE = 2  # 2 = goopie rulebook: eye shine, brows on every face, bigger eyes
 SWAP_EXPRESSIONS = ("neutral", "blink", "happy", "surprised", "worried", "sleeping", "deadpan", "talk")
 
 
@@ -131,6 +132,11 @@ def draw_swap_face(mouth: str, expression: str):
     face_mouth = {"neutral": mouth, "blink": mouth, "happy": "wide_smile", "surprised": "o", "worried": "sad",
                   "sleeping": "flat", "deadpan": "flat", "talk": "o"}[expression]
     _mouth(draw, face_mouth)
+    if FACE_STYLE >= 2 and expression in ("neutral", "blink", "happy", "talk", "deadpan"):
+        lift = {"happy": 6, "talk": 4}.get(expression, 0)
+        _brows(draw, (2, 2), (2, 2), lift=lift) if expression != "deadpan" else _brows(draw, (6, 6), (6, 6), lift=-6)
+    if FACE_STYLE >= 2 and expression == "surprised":
+        _brows(draw, (4, -4), (4, -4), lift=20)
     if expression == "worried":
         y = 0.42 * HEIGHT - EYE_H / 2 - 16
         for fx, inward in ((0.38, -1), (0.62, 1)):
@@ -284,3 +290,22 @@ def draw_extra_face(expression: str, mouth: str = "smile") -> Image.Image:
             d.ellipse((cx - 38, ly + 40, cx + 38, ly + 70), fill=CHEEK)
         _mouth(d, "small_smile")
     return img
+
+
+def restyle_dir(char_dir: str, mouth: str) -> int:
+    """Rewrite one character's swap faces (and the extra pack) in the current FACE_STYLE. A marker file keeps
+    it to once per style; the old faces are replaced because the style itself changed."""
+    out = os.path.join(char_dir, "faces")
+    os.makedirs(out, exist_ok=True)
+    marker = os.path.join(out, f".style_v{FACE_STYLE}")
+    if os.path.exists(marker):
+        return 0
+    n = 0
+    for e in SWAP_EXPRESSIONS:
+        draw_swap_face(mouth, e).save(os.path.join(out, f"swap_{e}.png"))
+        n += 1
+    for e in EXTRA_EXPRESSIONS:
+        draw_extra_face(e, mouth).save(os.path.join(out, f"swap_{e}.png"))
+        n += 1
+    open(marker, "w").close()
+    return n

@@ -151,8 +151,13 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     elif a == "sit":
         _hold(rig, "Leg.L", start, end, x=-90)
         _hold(rig, "Leg.R", start, end, x=-90)
-        _key_loc(rig, "Hips", start, 0, -0.9, 0)
-        _key_loc(rig, "Hips", end, 0, -0.9, 0)
+        if rig.pose.bones.get("Shin.L") is None:  # R6: drop the hips; R15 is placed on the seat by the stager
+            _key_loc(rig, "Hips", start, 0, -0.9, 0)
+            _key_loc(rig, "Hips", end, 0, -0.9, 0)
+        else:  # lean back a little, upper arms forward so the hands rest on the lap
+            _hold(rig, "Torso", start, end, x=5)
+            _hold(rig, "Arm.R", start, end, x=-12, z=4)
+            _hold(rig, "Arm.L", start, end, x=-12, z=-4)
     elif a in ("jump", "cheer", "dice_ears_up"):
         if a == "cheer":
             _hold(rig, "Arm.R", start, end, z=160)
@@ -267,8 +272,8 @@ def _joints(rig, a, start, end, fps, rnd):
     elif a == "sit":
         _hold(rig, "Shin.L", start, end, x=90)
         _hold(rig, "Shin.R", start, end, x=90)
-        _hold(rig, "Forearm.R", start, end, x=-25)
-        _hold(rig, "Forearm.L", start, end, x=-25)
+        _hold(rig, "Forearm.R", start, end, x=-55)
+        _hold(rig, "Forearm.L", start, end, x=-55)
 
 
 def _stepped(rig):

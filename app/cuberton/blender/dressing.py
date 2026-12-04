@@ -218,6 +218,8 @@ def _clear_of(p, keep_out, cam_seg, r=2.2):
         if (Vector((q.x, q.y)) - Vector((p.x, p.y))).length < r + 0.8:
             return False
     a, b = cam_seg
+    if (Vector((p.x, p.y)) - a).length < 7.0:  # never a big prop filling the bottom of the frame
+        return False
     ab = b - a
     if ab.length > 1e-3:
         t = max(0.0, min(1.0, (Vector((p.x, p.y)) - a).dot(ab) / ab.length_squared))

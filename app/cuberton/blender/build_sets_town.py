@@ -245,6 +245,31 @@ def build_barbershop():
     return {"wide": ((0, -20, 7), (0, 5, 4), 24), "medium": ((0, -9.5, 3.0), (0, 2, 2.6), 30)}
 
 
+def _rocker(origin, cushion="#E85D9A", wood=None):
+    """Rocking chair mold: two curved runners, four legs, a seat with an accent cushion, a spindle back
+    with a top rail, and armrests. Chunky (goopie rulebook: min detail 0.15)."""
+    wood = wood or P["wood"]
+    x, y, z = origin
+    for k, sx in enumerate((-0.85, 0.85)):
+        for j in range(7):  # the runner: short slats along an arc, ends curling up
+            t_ = (j - 3) / 3.0
+            ang = t_ * 0.5
+            K.mbox(f"PRP_rocker_runner{k}_{j}", (0.22, 0.5, 0.2),
+                   (x + sx, y + math.sin(ang) * 1.5, z + 0.12 + (1 - math.cos(ang)) * 1.5),
+                   P["wood"] if wood is None else wood, rot=(ang, 0, 0))
+        for fy in (-0.6, 0.6):
+            K.mbox(f"PRP_rocker_leg{k}_{int(fy * 10)}", (0.2, 0.2, 0.6), (x + sx, y + fy, z + 0.45), wood)
+        K.mbox(f"PRP_rocker_arm{k}", (0.24, 1.7, 0.18), (x + sx, y - 0.05, z + 1.6), wood)
+        K.mbox(f"PRP_rocker_armpost{k}", (0.18, 0.18, 0.7), (x + sx, y - 0.75, z + 1.2), wood)
+    K.mbox("PRP_rocker_seat", (1.9, 1.7, 0.2), (x, y, z + 0.78), wood)
+    K.mbox("PRP_rocker_cushion", (1.6, 1.4, 0.12), (x, y - 0.05, z + 0.94), cushion)
+    for j, sx in enumerate((-0.6, -0.2, 0.2, 0.6)):
+        K.mbox(f"PRP_rocker_backspindle{j}", (0.16, 0.16, 1.9), (x + sx, y + 0.82, z + 1.85), wood)
+    K.mbox("PRP_rocker_backpost_l", (0.22, 0.22, 2.4), (x - 0.88, y + 0.82, z + 1.9), wood)
+    K.mbox("PRP_rocker_backpost_r", (0.22, 0.22, 2.4), (x + 0.88, y + 0.82, z + 1.9), wood)
+    K.mbox("PRP_rocker_backtop", (2.1, 0.3, 0.3), (x, y + 0.82, z + 3.05), wood)
+
+
 def build_opal_porch():
     K.box("SET_opal_ground", (80, 40, 0.1), (0, 0, -0.06), P["grass"], bevel=0)
     K.kit_sidewalk("opal", (80, 4), (0, -9, 0))
@@ -252,15 +277,11 @@ def build_opal_porch():
     K.box("STR_opal_path", (3, 8, 0.1), (0, -3, 0.05), P["sidewalk"], bevel=0)
     K.kit_building({"id": "opal_house", "footprint": (16, 10), "storeys": 1, "wall": P["opal_house"],
                     "roof": "gable", "roof_color": "#3B7F94", "door": "plain", "door_color": "#8B5A3C",
-                    "window_xs": [-5, 5], "shutters": "#7E5BC4", "flower_boxes": True, "chimney": True},
+                    "window_xs": [-5, 5.6], "shutters": "#7E5BC4", "flower_boxes": True, "chimney": True},
                    origin=(0, 8, 0))
     K.kit_porch("opal", 15, 5, (0, 0.6, 0), roof_color="#3B7F94")
-    # The rocking chair (screen right of the door).
-    K.mbox("PRP_rocker_seat", (2.0, 2.0, 0.3), (4.0, 0.6, 2.2), P["wood"])
-    K.mbox("PRP_rocker_back", (2.0, 0.3, 2.4), (4.0, 1.5, 3.4), P["wood"])
-    for k, x in enumerate((3.1, 4.9)):
-        K.mbox(f"PRP_rocker_runner{k}", (0.25, 2.6, 0.25), (x, 0.6, 0.95), P["wood"], rot=(math.radians(8), 0, 0))
-        K.mbox(f"PRP_rocker_leg{k}", (0.25, 0.25, 1.2), (x, 0.6, 1.5), P["wood"])
+    # The rocking chair: between the right window and the porch corner, against plain siding.
+    _rocker((2.9, 0.9, 0.9), cushion="#E85D9A")
     K.kit_fence("opal_l", 13, (-8.5, -7, 0))
     K.kit_fence("opal_r", 13, (8.5, -7, 0))
     K.kit_flower_bed("opal", (-4.5, -1.5, 0))

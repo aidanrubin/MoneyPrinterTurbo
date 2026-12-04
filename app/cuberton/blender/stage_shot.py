@@ -640,10 +640,10 @@ def add_horizon(scene, seed=11):
 _BG_SPOTS = {}
 
 
-SEAT_WORDS = ("seat", "bench", "chair", "stool", "sofa", "couch")
+SEAT_WORDS = ("seat", "cushion", "bench", "chair", "stool", "sofa", "couch")
 
 
-def seat_down(rig, reach=8.0):
+def seat_down(rig, reach=10.0):
     """Move a sitting rig onto the nearest seat top within reach. The sit action drops the hips 0.9, so the
     rig goes to seat_top - (hip height - 0.9). False when there is no seat (the caller makes it stand)."""
     hips = rig.pose.bones.get("Hips")
@@ -653,17 +653,36 @@ def seat_down(rig, reach=8.0):
     for o in bpy.context.scene.objects:
         if o.type != "MESH" or not any(w in o.name.lower() for w in SEAT_WORDS) or "back" in o.name.lower():
             continue
+        if o.name.startswith(("DRS_", "FX_", "CHR_")):
+            continue
         top = max((o.matrix_world @ Vector(c)).z for c in o.bound_box)
+        if not 0.6 <= top - rig.location.z <= 2.6:  # a seat on the floor she stands on, not a far bench or a roof
+            continue
         cen = sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
         d = (Vector((cen.x, cen.y)) - Vector((rig.location.x, rig.location.y))).length
-        if d <= reach and (best is None or d < best[0]):
-            best = (d, cen, top)
+        if d <= reach and (best is None or d < best[0] - 0.6 or (abs(d - best[0]) <= 0.6 and top > best[2])):
+            best = (d, cen, top)  # the nearest seat; on a stack (seat + cushion) the top surface
     if best is None:
         return False
     _d, cen, top = best
-    hip_h = (rig.matrix_world.to_3x3() @ hips.bone.head_local).z
-    rig.location = Vector((cen.x, cen.y, top - (hip_h - 0.9)))
+    rig.location = Vector((cen.x, cen.y, rig.location.z))
+    rig["_seat_top"] = top
     return True
+
+
+def fit_on_seat(rig, seat_top, frame):
+    """In the sitting pose, lower or raise the whole rig so the underside of the thighs rests on the seat."""
+    scene = bpy.context.scene
+    keep = scene.frame_current
+    scene.frame_set(frame)
+    thighs = [o for o in rig.children_recursive if o.type == "MESH" and (o.parent_bone or "").startswith("Leg.")]
+    if not thighs:
+        scene.frame_set(keep)
+        return
+    low = min((o.matrix_world @ Vector(c)).z for o in thighs for c in o.bound_box)
+    rig.location.z += seat_top + 0.02 - low
+    C.log(f"fit_on_seat {rig.name}: thighs {low:.2f} -> seat {seat_top:.2f}")
+    scene.frame_set(keep)
 
 
 def floor_z(x, y, hint=0.0, ignore=()):
@@ -1516,9 +1535,12 @@ def render_job(job: dict) -> dict:
         if act["act"] == "sit" and rig.pose.bones.get("Body") is None:
             if not seat_down(rig):
                 act = dict(act, act="idle")
-        A.apply(rig, act["act"], start=1 + int(round((act.get("start", 0) + pad) * fps)),
+        f_start = 1 + int(round((act.get("start", 0) + pad) * fps))
+        A.apply(rig, act["act"], start=f_start,
                 end=1 + int(round((act.get("end", job["content_seconds"]) + pad) * fps)), fps=fps,
                 seed=job["index"] * 31 + len(act["who"]))
+        if act["act"] == "sit" and "_seat_top" in rig:
+            fit_on_seat(rig, rig["_seat_top"], f_start + 1)
     for member in job["cast"]:
         uid = member.get("uid", member["id"])
         expr = job.get("expressions", {}).get(uid, member.get("expression", "neutral"))

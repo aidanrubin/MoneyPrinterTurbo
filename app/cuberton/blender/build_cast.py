@@ -389,6 +389,27 @@ def r15_style(spec: dict) -> dict:
     return st
 
 
+def build_apron(ch, cid, hexc, collection, r15):
+    col = C.material(hexc, 0.6)
+    trim = C.material("#E8433F", 0.5)
+    front = -r15.TORSO_D / 2 - 0.06
+    belly_out = 0.3 if any(o.name == f"{cid}_belly" for o, _b in ch.parts) else 0.0
+    parts = [
+        ("apron_bib", (1.1, 0.1, 1.3), (0, front - belly_out, r15.SHOULDER_Z - 0.8), col, 0.04),
+        ("apron_skirt", (1.75, 0.12, 1.35), (0, front - belly_out, r15.HIP_Z + 0.2), col, 0.05),
+        ("apron_pocket", (0.9, 0.06, 0.4), (0, front - belly_out - 0.08, r15.HIP_Z + 0.05), trim, 0.03),
+        ("apron_strap", (1.2, 0.08, 0.16), (0, front + 0.02, r15.SHOULDER_Z - 0.1), col, 0.03),
+        ("apron_tie", (2.05, 0.1, 0.18), (0, 0, r15.HIP_Z + 0.75), col, 0.03),
+    ]
+    for name, size, loc, m, bev in parts:
+        o = C.make_block(f"{cid}_{name}", size, loc, m, collection, bevel=bev)
+        if name == "apron_tie":  # a band around the waist: a thin shell just outside the torso
+            o.scale = (1.0, (r15.TORSO_D + 0.16 + belly_out) / 0.1, 1.0)
+            o.location.y -= belly_out / 2
+            o.display_type = "TEXTURED"
+        ch.add(o, "Torso", None)
+
+
 def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
     """The R15 blocky body with textured clothes, a 3D layer and lock hair (r15.py), on the same seven-bone rig
     the action library knows (plus Forearm and Shin bones so elbows and knees can bend later)."""
@@ -436,28 +457,40 @@ def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
     for part in spec.get("parts", []):
         if part["name"].startswith(HAIR_PART_NAMES):
             continue
+        if part["name"] == "belly":  # R6 belly ball: on R15 a soft rounded front instead (goopie: no floating balls)
+            col = C.material(part.get("color") or shirt, 0.5)
+            b = C.make_block(f"{cid}_belly", (r15.TORSO_W * 0.86, 0.32, 1.5),
+                             (0, -r15.TORSO_D / 2 - 0.12, r15.HIP_Z + 0.85), col, collection, bevel=0.14)
+            ch.add(b, "Torso", None)
+            continue
+        if part["name"] == "apron":  # a real 3D apron: bib, skirt, pocket and neck strap, hugging the body
+            build_apron(ch, cid, part.get("color") or "#FFFFFF", collection, r15)
+            continue
         build_part(ch, part, L15, r6)
     if spec.get("prop"):
         make_prop(ch, spec["prop"], L, r6)
+    # The skeleton follows the R15 body (joints at its real hip, shoulder, elbow and knee heights), so
+    # limbs bend at the joints and sitting folds at the hips. The R6 layout was used here before.
     elbow_z, knee_z = r15.SHOULDER_Z - r15.UPPER_ARM_H, r15.FOOT_H + r15.LOWER_LEG_H
+    hip, sh, ax, lx = r15.HIP_Z, r15.SHOULDER_Z - 0.25, 1.5, 0.5
+    hand_z = r15.SHOULDER_Z - r15.UPPER_ARM_H - r15.LOWER_ARM_H - r15.HAND_H
     ch.bones = {
-        "Hips": [Vector((0, 0, L["lh"])), Vector((0, 0, L["lh"] + 0.5)), None],
-        "Torso": [Vector((0, 0, L["lh"])), Vector((0, 0, L["torso_top"])), "Hips"],
-        "Head": [Vector((0, 0, L["torso_top"])), Vector((0, 0, L["head_top"])), "Torso"],
-        "Arm.R": [Vector((-L["arm_x"], 0, L["torso_top"])), Vector((-L["arm_x"], 0, elbow_z)), "Torso"],
-        "Arm.L": [Vector((L["arm_x"], 0, L["torso_top"])), Vector((L["arm_x"], 0, elbow_z)), "Torso"],
-        "Forearm.R": [Vector((-L["arm_x"], 0, elbow_z)), Vector((-L["arm_x"], 0, L["hand_z"])), "Arm.R"],
-        "Forearm.L": [Vector((L["arm_x"], 0, elbow_z)), Vector((L["arm_x"], 0, L["hand_z"])), "Arm.L"],
-        "Leg.R": [Vector((-L["leg_x"], 0, L["lh"])), Vector((-L["leg_x"], 0, knee_z)), "Hips"],
-        "Leg.L": [Vector((L["leg_x"], 0, L["lh"])), Vector((L["leg_x"], 0, knee_z)), "Hips"],
-        "Shin.R": [Vector((-L["leg_x"], 0, knee_z)), Vector((-L["leg_x"], 0, 0)), "Leg.R"],
-        "Shin.L": [Vector((L["leg_x"], 0, knee_z)), Vector((L["leg_x"], 0, 0)), "Leg.L"],
+        "Hips": [Vector((0, 0, hip)), Vector((0, 0, hip + 0.5)), None],
+        "Torso": [Vector((0, 0, hip)), Vector((0, 0, r15.SHOULDER_Z)), "Hips"],
+        "Head": [Vector((0, 0, r15.NECK_Z)), Vector((0, 0, L15["head_top"])), "Torso"],
+        "Arm.R": [Vector((-ax, 0, sh)), Vector((-ax, 0, elbow_z)), "Torso"],
+        "Arm.L": [Vector((ax, 0, sh)), Vector((ax, 0, elbow_z)), "Torso"],
+        "Forearm.R": [Vector((-ax, 0, elbow_z)), Vector((-ax, 0, hand_z)), "Arm.R"],
+        "Forearm.L": [Vector((ax, 0, elbow_z)), Vector((ax, 0, hand_z)), "Arm.L"],
+        "Leg.R": [Vector((-lx, 0, hip)), Vector((-lx, 0, knee_z)), "Hips"],
+        "Leg.L": [Vector((lx, 0, hip)), Vector((lx, 0, knee_z)), "Hips"],
+        "Shin.R": [Vector((-lx, 0, knee_z)), Vector((-lx, 0, 0)), "Leg.R"],
+        "Shin.L": [Vector((lx, 0, knee_z)), Vector((lx, 0, 0)), "Leg.L"],
     }
     # props held in the hand ride the forearm
     ch.parts = [(o, ("Forearm." + b[-1]) if b in ("Arm.R", "Arm.L") and o.name.startswith(f"{cid}_prop") else b)
                 for o, b in ch.parts]
-    pivots = {"Torso": Vector((0, 0, L["lh"])), "Arm.R": Vector((-L["arm_x"], 0, L["torso_top"] - 0.4)),
-              "Arm.L": Vector((L["arm_x"], 0, L["torso_top"] - 0.4))}
+    pivots = {"Torso": Vector((0, 0, hip)), "Arm.R": Vector((-ax, 0, sh)), "Arm.L": Vector((ax, 0, sh))}
     parent = dict(BONE_PARENT, **{"Forearm.R": "Arm.R", "Forearm.L": "Arm.L", "Shin.R": "Leg.R", "Shin.L": "Leg.L"})
     for bone, degrees in spec.get("pose", {}).items():
         ch.transform(C.rotation_about(pivots[bone], "X", degrees), descendants(bone, parent))
