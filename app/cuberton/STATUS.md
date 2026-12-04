@@ -59,3 +59,14 @@ Write render jobs with render.build_job for chosen shot indexes, set frames=1, a
 - Known gaps for Ep 10: DOZER SIZE stat card not parsed, Dozer size variants and frat-guy extras not built.
 - Not run yet: `--save-molds` (save sets as kits), `--remodel-characters` (animals + 15 newer characters).
 - Request files: a "Character spec" line after "Kit spec:" breaks the YAML (shaker fell back to a box); remove it.
+
+## Dec 4 16:30 UTC (RESUME HERE)
+- Props approved by Aidan (tiny_baggy 4, creatine_bag 2, gym_bag 2, shaker 3). Ep 10 render restarted 16:24 from
+  `visuals` with a no-chant copy of the prompt (scratchpad nochant/ep010.md; huss_chant_v4.mp3 missing). config:
+  render_samples 8, shot_padding 0.15 (was 16 / 1.0: ~25 s per frame, 18 h). Log /tmp/ft/ep10_make2.log.
+  When done: copy storage/cuberton/output/ep010*/ep010_final.mp4 to /mnt/project-files/cuberton-ep10-preview/.
+- New: painted shader clouds + sun disk (stage_shot.add_sky_clouds, add_sun_disk), elbow/knee joints
+  (actions._joints), face pack draft (faces.EXTRA_EXPRESSIONS, not installed on the cast yet).
+- Aidan's workflow: send approval sheets to /mnt/project-files/cuberton-town/molds-progress/ BEFORE building.
+  Sent: 03 faces, 04 sky, 05 prop library plan. Waiting on his notes. Still to sheet: buildings at Opal's level,
+  goopie-depth pets.
