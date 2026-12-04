@@ -1352,8 +1352,10 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
         if punch_f >= end_f - 1:
             punch_f = None
 
-    def creep_loc(f):  # distance d -> d / (1 + 5%/s * t), linear in time from frame 1
-        return tgt + off / (1.0 + CREEP_PER_S * (f - 1) / fps)
+    total_s = (end_f - 1) / fps
+
+    def creep_loc(f):  # linear 5%/s push that ENDS on the planned framing (starts a touch wider: heads never crop)
+        return tgt + off * (1.0 + CREEP_PER_S * total_s) / (1.0 + CREEP_PER_S * (f - 1) / fps)
 
     if mode == "fly" and job.get("fly"):
         cam_obj.data.dof.use_dof = False  # focus would smear the whole town on the way down
@@ -1390,10 +1392,9 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
         scene.frame_set(1)
         _interp(cam_obj)
         return
-    if mode == "pull":
-        cam_obj.data.lens = lens0 * (1.0 + PULL_PER_S * (end_f - 1) / fps)
+    if mode == "pull":  # opens on the planned framing (no cropped heads) and widens linearly from there
         _key_cam(cam_obj, 1)
-        cam_obj.data.lens = lens0
+        cam_obj.data.lens = lens0 / (1.0 + PULL_PER_S * (end_f - 1) / fps)
         _key_cam(cam_obj, end_f)
         _interp(cam_obj)
         return
@@ -1412,7 +1413,7 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
         return
     # locked / creep, with an optional punch
     stop = punch_f if punch_f else end_f
-    cam_obj.location = start
+    cam_obj.location = creep_loc(1) if mode == "creep" else start
     _key_cam(cam_obj, 1)
     if mode == "creep":
         cam_obj.location = creep_loc(stop)
