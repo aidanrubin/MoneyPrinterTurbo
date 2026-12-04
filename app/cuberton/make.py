@@ -43,7 +43,7 @@ SFX_SYNONYMS = {"door slam": "slam", "slam": "slam", "door": "door", "lock clunk
                 "cheer": "murmur", "crickets": "chime", "rumble": "thud", "heave": "thud", "birds": "chime",
                 "pen": "scratch", "swish": "whoosh", "chair": "creak", "beep": "bing", "siren": "whistle"}
 SPECIAL_WORDS = [(r"\b(townsperson|customer|customers|kids|kid|stranger)\b", "extra"),
-                 (r"\b(whole town|everyone|everybody|the town|crowd|the line)\b", "crowd"),
+                 (r"\b(whole town|everyone|everybody|the town|crowd|the line|frat guys?|townsfolk|people)\b", "crowd"),
                  (r"\b(murderer|knife hands|the hands|whose hands|hands only)\b", "murderer")]
 NARRATOR_WORDS = r"\b(i|me|my|mine|i'm|myself)\b"
 
@@ -455,7 +455,9 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
                 if sp["plate"] in DIVE_PLATES and sp["shot"] == "WIDE" and sp.get("_loc") is None:
                     # an added establishing cut: the town, nobody posed in it
                     shot["cast"], shot["focus"], shot["props"] = [], None, []
-                    shot.pop("location", None)  # the plate's own set
+                    from app.cuberton.blender.plates import PLATE_CAMERAS
+
+                    shot["location"] = PLATE_CAMERAS[sp["plate"]]["set"]  # the plate's own set, not the beat's
             shots.append(shot)
         # sfx: word cues go where the word is said (the timeline finds it); "each" goes on every shot.
         huss_here = bool(re.search(r"\bHUSS\b", rb["sfx"], re.I))

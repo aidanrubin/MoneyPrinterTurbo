@@ -158,7 +158,30 @@ CROWD_LOOKS = (
 )
 
 
-def extra_spec(seed: int) -> dict:
+CROWD_LOOK_WORDS = {"frat": r"\bfrat\b"}
+
+
+def crowd_look(shot: dict) -> str | None:
+    """A themed crowd from what we see: "frat guys" wear pastel polos and backwards caps (Ep 10 extras spec)."""
+    text = (shot.get("action") or "") + " " + (shot.get("crowd_look") or "")
+    return next((k for k, rx in CROWD_LOOK_WORDS.items() if re.search(rx, text, re.I)), None)
+
+
+FRAT_POLOS = ("#F7B6C8", "#9FD3F2", "#A8E6CF", "#FFF1C1")
+
+
+def extra_spec(seed: int, look: str | None = None) -> dict:
+    if look == "frat":
+        rnd = random.Random(seed)
+        polo = FRAT_POLOS[seed % len(FRAT_POLOS)]
+        return {"mouth": rnd.choice(("smile", "small_smile")), "height_scale": rnd.uniform(0.98, 1.08),
+                "colors": {"head": rnd.choice(EXTRA_SKIN), "torso": polo, "arms": polo, "legs": "#D9C9A3"},
+                "r15": {"hair": "buzz", "hair_color": rnd.choice(("#23272E", "#5C3A21", "#E8C27A")), "layer": "none",
+                        "pants_kind": "fabric", "sneakers": "#FFFFFF"},
+                "parts": [{"name": "cap", "shape": "box", "size": [1.3, 1.3, 0.4], "color": "#3B5B8C",
+                           "anchor": "head_top", "bone": "Head"},
+                          {"name": "cap_brim", "shape": "box", "size": [1.1, 0.55, 0.08], "color": "#3B5B8C",
+                           "anchor": "head_top", "offset": [0, 0.85, -0.12], "bone": "Head"}]}
     rnd = random.Random(seed)
     skin = rnd.choice(EXTRA_SKIN)
     shirt = rnd.choice(EXTRA_SHIRT)
@@ -178,7 +201,7 @@ MURDERER_SPEC = {"mouth": "flat", "colors": {"head": "#5A5F66", "torso": "#2A2D3
                             "anchor": "head_top", "offset": [0, 0.1, -0.9], "bone": "Head"}]}
 
 
-def cast_members(cast: list[str], shot_index: int, crowd_size: int, registry_chars: dict) -> list[dict]:
+def cast_members(cast: list[str], shot_index: int, crowd_size: int, registry_chars: dict, look: str | None = None) -> list[dict]:
     members = []
     ids = list(cast)
     if "fern" in ids and "dog" in ids:
@@ -187,7 +210,7 @@ def cast_members(cast: list[str], shot_index: int, crowd_size: int, registry_cha
         if c in ("extra", "crowd", "murderer"):
             n = crowd_size if c == "crowd" else 1
             for j in range(n):
-                spec = MURDERER_SPEC if c == "murderer" else extra_spec(shot_index * 101 + j)
+                spec = MURDERER_SPEC if c == "murderer" else extra_spec(shot_index * 101 + j, look if c == "crowd" else None)
                 decal, faces_dir = generated_faces(spec["mouth"])
                 uid = c if c == "murderer" else f"{c}{j}"
                 members.append({"id": c, "uid": uid, "generated": True, "spec": spec, "r6": R6,
@@ -276,7 +299,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     crowd = int(shot.get("crowd", 6))
     # The LOOP shot reuses shot 1's extras so the last frame matches the first.
     seed_index = 1 if (shot.get("shot") or "").upper() == "LOOP" else shot["index"]
-    members = cast_members(cast, seed_index, crowd, registry_chars)
+    members = cast_members(cast, seed_index, crowd, registry_chars, crowd_look(shot))
     actions = shot.get("actions") or derive_actions(shot.get("action", ""), [m["uid"] for m in members], dur, warnings)
     for m in members:
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
