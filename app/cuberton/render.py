@@ -195,6 +195,20 @@ def plate_for(shot: dict) -> str:
     return shot_types.LOCATION_PLATE.get(shot["location"], "corner_wide")
 
 
+BG_CROWD = {"WIDE": 8, "LOOP": 6, "MEDIUM": 5, "LOW ANGLE": 6, "HIGH ANGLE": 6, "REACTION": 3, "CLOSE-UP": 3,
+            "OVER-SHOULDER": 4, "PULL-BACK REVEAL": 8}
+
+
+def background_crowd_size(shot: dict, cast: list) -> int:
+    """How many background townspeople a shot gets; none for inserts, top-downs, the dog's-eye shot, crowd shots,
+    hidden-cast shots, the town-wide aerial, or when the prompt says crowd: 0."""
+    if shot.get("bg_crowd") is not None:
+        return int(shot["bg_crowd"])
+    if "crowd" in cast or shot.get("hands_only") or shot.get("location") in ("town_wide",):
+        return 0
+    return BG_CROWD.get((shot.get("shot") or "").upper(), 0)
+
+
 def sky_preset_for(episode: dict, shot: dict) -> str:
     """One sky change per episode: sunset from the twist beat on. The LOOP shot goes back to day so the
     last frame still matches the first. A shot's own sky_preset wins."""
@@ -233,6 +247,15 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     for m in members:
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
+    # Background townspeople (Drizzle-Style-Specs: 5-15 per wide or medium shot), standing behind the action.
+    n_bg = background_crowd_size(shot, cast)
+    if n_bg:
+        bg = cast_members(["crowd"], shot["index"] * 7 + 3, n_bg, registry_chars)
+        for j, m in enumerate(bg):
+            m["uid"], m["background"] = f"bg{j}", True
+            acts = ("idle", "talk_gesture", "wave", "idle", "nod", "cheer", "idle", "point")
+            actions.append({"who": m["uid"], "act": acts[(shot["index"] + j) % len(acts)], "start": 0.0, "end": dur})
+        members = members + bg
     expressions = dict(shot.get("expressions", {}))
     for a in actions:
         if a["act"] == "sleep":

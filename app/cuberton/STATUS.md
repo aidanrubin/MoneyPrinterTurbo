@@ -18,6 +18,15 @@ Previews (durable): /mnt/project-files/cuberton-characters/ (R15_WILLA_PROTOTYPE
 ALL_CHARACTERS_NEW_LOOK.png, town_textures_test.png, ep9_props_v3.png). Prop builds + registry backup:
 /mnt/project-files/cuberton-kit-backup/.
 
+## Dec 4 11:45 UTC: town renovation toward TheDrizzleShow style (Drizzle-Style-Specs.md)
+- `blender/dressing.py`: original street props placed where the plate camera looks (trees, bushes, planters,
+  flower beds, benches, hydrants, trash cans, mailboxes, cones, bikes, parked cars), never covering the subject.
+- `stage_shot.add_horizon`: mountain ring with snow caps + pine line. Stronger DOF (f/0.9 close, f/1.6 medium).
+- Background townspeople (render.BG_CROWD) behind the action on wide/medium shots.
+- Before/after: /mnt/project-files/cuberton-characters/town_before_after.png
+- Still to do for the Drizzle look: grass scatter, speckled asphalt, soft shadow pools under characters, cobble
+  paving, string lights at night, crowd farther back for small subjects, R15 cast rebuild.
+
 ## Next (in order)
 1. Rebuild the whole cast + 15 new characters on r15.py (needs bones: one per part, R15 names, and the action
    library mapped onto them: Arm.L -> LeftUpperArm etc.). Vary heights a little per character (Jett shortest).

@@ -123,6 +123,7 @@ def sunny_look(scene, preset="day"):
             pass
     if preset != "night":
         add_clouds(scene)
+    add_horizon(scene)
     texture_set_materials(scene)
     add_post(scene, horizon)
 
@@ -170,7 +171,8 @@ SURFACE_RULES = (  # (name words, surface): first match wins; everything else ge
     (("ground", "grass", "lawn", "hedge", "field", "park"), "grass"),
     (("leaves", "leave", "foliage", "bush", "lea"), "leaves"),
     (("roof", "_br"), "shingles"),
-    (("trunk", "door", "porch", "deck", "plank", "bench", "fence", "chair", "floor", "board", "podium", "tru"), "wood"),
+    (("trunk", "door", "porch", "deck", "plank", "bench", "fence", "chair", "floor", "board", "podium", "tru",
+      "planter"), "wood"),
     (("body", "wall", "facade", "storefront", "_bh", "_bd", "house", "shop", "tower", "base"), "wall"),
 )
 
@@ -447,6 +449,82 @@ def style_characters(scene):
             for name, val in (("Sheen Weight", 0.25), ("Specular IOR Level", 0.45)):
                 if name in bsdf.inputs:
                     bsdf.inputs[name].default_value = val
+
+
+def add_horizon(scene, seed=11):
+    """Layered background so the horizon is never empty (Drizzle-Style-Specs): a ring of low-poly mountains
+    with snow caps and a ring of pines in front of them. Far away, cheap, no shadows."""
+    rnd = random.Random(seed)
+    coll = bpy.data.collections.new("FX_horizon")
+    scene.collection.children.link(coll)
+
+    def cone(name, r, h, loc, hexc, verts=7):
+        bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=0, depth=h, location=loc)
+        o = bpy.context.object
+        o.name = name
+        for c in o.users_collection:
+            c.objects.unlink(o)
+        coll.objects.link(o)
+        o.data.materials.append(C.material(hexc, 0.9))
+        o.rotation_euler.z = rnd.uniform(0, 3.14)
+        try:
+            o.visible_shadow = False
+        except AttributeError:
+            pass
+        return o
+
+    for i in range(26):  # mountains
+        a = 2 * math.pi * i / 26 + rnd.uniform(-0.08, 0.08)
+        d = rnd.uniform(240, 300)
+        r = rnd.uniform(45, 75)
+        h = rnd.uniform(55, 95)
+        loc = (d * math.cos(a), d * math.sin(a), h / 2 - 4)
+        cone(f"FX_mtn{i}", r, h, loc, rnd.choice(("#6F9A8A", "#7FA7B5", "#6C8FA6", "#86A894")))
+        cone(f"FX_mtn{i}_snow", r * 0.32, h * 0.32, (loc[0], loc[1], loc[2] + h * 0.34), "#F4F7FA")
+    for i in range(70):  # pine line
+        a = 2 * math.pi * i / 70 + rnd.uniform(-0.03, 0.03)
+        d = rnd.uniform(150, 175)
+        h = rnd.uniform(14, 24)
+        col = rnd.choice(("#2F7A45", "#3A8A4E", "#2B6B3F"))
+        x, y = d * math.cos(a), d * math.sin(a)
+        cone(f"FX_pine{i}", h * 0.32, h, (x, y, h / 2 + 2), col, verts=6)
+        cone(f"FX_pine{i}_top", h * 0.24, h * 0.6, (x, y, h * 0.95 + 2), col, verts=6)
+
+
+_BG_SPOTS = {}
+
+
+def background_spot(job, k):
+    """The k-th free ground spot behind the subject, as seen from the plate camera (8-18 units beyond the
+    target, spread sideways). Checked with downward rays so nobody stands inside a wall."""
+    key = job["index"]
+    if key not in _BG_SPOTS:
+        rnd = random.Random(job["index"] * 13 + 5)
+        cam, tgt = Vector(job["plate"]["loc"]), Vector(job["plate"]["target"])
+        fwd = Vector((tgt.x - cam.x, tgt.y - cam.y, 0))
+        fwd = fwd.normalized() if fwd.length > 1e-3 else Vector((0, 1, 0))
+        side = Vector((-fwd.y, fwd.x, 0))
+        dg = bpy.context.evaluated_depsgraph_get()
+        marks = [o.matrix_world.translation for o in bpy.data.objects if o.name.startswith("MARK_")]
+        base = Vector((tgt.x, tgt.y, 0))
+        if marks:
+            base = sum(marks, Vector()) / len(marks)
+            base.z = 0
+        spots = []
+        for _ in range(200):
+            p = base + fwd * rnd.uniform(5.0, 16.0) + side * rnd.uniform(-10.0, 10.0)
+            hit, loc, nrm, _i, _o, _m = bpy.context.scene.ray_cast(dg, p + Vector((0, 0, 30)), Vector((0, 0, -1)))
+            if hit and (loc.z > 0.6 or nrm.z < 0.7):
+                continue
+            if any((p - q).length < 2.6 for q in spots) or any((p - Vector((m.x, m.y, 0))).length < 3.5 for m in marks):
+                continue
+            spots.append(p)
+        spots.sort(key=lambda q: (q - base).length)
+        _BG_SPOTS[key] = spots
+    spots = _BG_SPOTS[key]
+    if k < len(spots):
+        return spots[k].copy()
+    return Vector((0, 0, -500))  # no room: parked out of sight
 
 
 def add_clouds(scene, seed=7):
@@ -762,7 +840,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         # Light background blur, focused on the subject's face (the format's look; not on wides).
         cam_obj.data.dof.use_dof = True
         cam_obj.data.dof.focus_distance = max(0.5, (Vector(loc) - face).length)
-        cam_obj.data.dof.aperture_fstop = 2.8 if shot in ("CLOSE-UP", "REACTION", "INSERT") else 4.0
+        cam_obj.data.dof.aperture_fstop = 0.9 if shot in ("CLOSE-UP", "REACTION", "INSERT") else 1.6  # strong bg blur
     if moves:
         for f, ml, t, ln in moves:
             cam_obj.location = clear_camera(Vector(ml), Vector(t))
@@ -987,6 +1065,10 @@ def render_job(job: dict) -> dict:
         if job.get("sky", True):
             add_sky(scene)
     else:
+        if job.get("dress", True):
+            import dressing
+
+            dressing.dress(scene, job)
         sunny_look(scene, job.get("sky_preset", "day"))
     if job.get("backdrop"):
         add_backdrop(job)
@@ -1013,7 +1095,9 @@ def render_job(job: dict) -> dict:
                 if member.get("rig") else None
             if pup is not None:
                 rigs["dog"] = pup
-        if member.get("pos"):
+        if member.get("background"):
+            rig.location = background_spot(job, len([u for u in rigs if u.startswith("bg")]) - 1)
+        elif member.get("pos"):
             rig.location = Vector(member["pos"])
         elif placed < len(marks):
             rig.location = marks[placed].location.copy()
