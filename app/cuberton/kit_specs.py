@@ -218,7 +218,7 @@ HELD_ITEMS = {  # simple held items built as parts on the right hand (Arm.R): th
                      "anchor": "hand_r", "bone": "Arm.R", "offset": [0, -1.35, 1.4]}],
     "building_block": [{"name": "block", "shape": "box", "size": [0.7, 0.7, 0.7], "color": "#2BB3A3",
                         "anchor": "hand_r", "bone": "Arm.R", "offset": [0, -0.2, 0.1]},
-                       {"name": "block_stud", "shape": "cylinder", "size": [0.3, 0.3, 0.15], "color": "#2BB3A3",
+                       {"name": "block_stud", "shape": "cylinder", "radius": 0.15, "height": 0.15, "color": "#2BB3A3",
                         "anchor": "hand_r", "bone": "Arm.R", "offset": [0, -0.2, 0.52]}],
     "stop_sign": [{"name": "sign_pole", "shape": "box", "size": [0.1, 0.1, 1.8], "color": "#C9CDD2", "anchor": "hand_r",
                    "bone": "Arm.R", "offset": [0, 0, 0.5]},
