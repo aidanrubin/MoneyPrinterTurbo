@@ -111,6 +111,38 @@ def build_main_street():
     return {"wide": ((0, -16, 7.5), (0, 40, 3.5), 24), "medium": ((9.0, -7.0, 2.6), (0, 2.0, 2.4), 30)}
 
 
+TW_WALLS = ("#A8E6CF", "#FFD3E0", "#B5D8FF", "#FFF1C1", "#C9B6F2", "#FFB38A", "#F6C9A0", "#BDE3A8")
+TW_ROOFS = ("#C4473A", "#3B5B8C", "#E0763A", "#5A8F3E", "#7A4A9C")
+
+
+def _tw_block(key, cx, cy, block, rnd):
+    """One town_wide house block from the mold kit (molded houses face the nearer street)."""
+    K.box(f"STR_tw_walk{key}", (block + 2.4, block + 2.4, 0.12), (cx, cy, 0.04), P["sidewalk"], bevel=0)
+    K.box(f"SET_tw_lawn{key}", (block - 1.2, block - 1.2, 0.14), (cx, cy, 0.08), P["grass"], bevel=0)
+    for q in range(4):
+        sx, sy = (-1 if q % 2 == 0 else 1), (-1 if q < 2 else 1)
+        qx, qy = cx + sx * 5.9, cy + sy * 5.4
+        if rnd.random() < 0.12:  # a pocket park instead of a house
+            K.kit_tree(f"tw_pk{key}{q}", rnd.uniform(1.0, 1.3), (qx, qy, 0))
+            K.kit_bush(f"tw_pkb{key}{q}", (qx + 2.5, qy - 2.5, 0), 1.0, flowers=rnd.choice(("#E8433F", "#FFD84D", None)))
+            continue
+        storeys = rnd.choice((1, 1, 2))
+        spec = {"id": f"tw_h{key}{q}", "footprint": (9.6, 7.4), "storeys": storeys,
+                "wall": rnd.choice(TW_WALLS), "trim": "#FFFFFF", "roof": rnd.choice(("gable", "gable", "hip")),
+                "roof_color": rnd.choice(TW_ROOFS), "door": "plain", "door_x": -2.2, "window_xs": [2.4],
+                "window_size": (2.2, 2.2), "shutters": rnd.choice((None, "#3B5B8C", "#FFFFFF", "#7A4A21")),
+                "flower_boxes": rnd.random() < 0.5, "chimney": rnd.random() < 0.35}
+        # face the street on this house's side: front is -Y, so turn by the side's angle
+        rot = 0.0 if sy < 0 else 180.0  # kit rotations are in degrees
+        K.kit_building(spec, origin=(qx, qy, 0.1), rot_z=rot)
+        K.kit_bush(f"tw_hb{key}{q}", (qx + sx * 3.4, qy + sy * 4.0, 0.1), 0.8,
+                   flowers=rnd.choice(("#E8433F", "#FFD84D", "#FFD3E0", None)))
+    K.kit_tree(f"tw_mid{key}", rnd.uniform(1.1, 1.4), (cx + rnd.uniform(-1, 1), cy + rnd.uniform(-1, 1), 0.1))
+    for k, (dx, dy) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+        if rnd.random() < 0.55:
+            K.kit_lamp_post(f"tw_lp{key}{k}", (cx + dx * (block / 2 + 0.6), cy + dy * (block / 2 + 0.6), 0.1))
+
+
 def build_town_wide():
     """The high aerial: about 30 blocks around The Corner, named places in their spots."""
     block, road = 24.0, 6.0
@@ -143,13 +175,15 @@ def build_town_wide():
                 continue
             if (bx, by) == (-1, -1):
                 # Front-left block: Opal (lilac), the narrator (grey, black roof), Willa (yellow); Jett behind.
-                for j, (wall, roofc) in enumerate(((P["willa_house"], "#C4473A"), (P["narrator_house"], P["narrator_roof"]),
-                                                   (P["opal_house"], "#3B5B8C"))):
-                    hx = cx - 7.5 + j * 7.5
-                    K.box(f"BLD_tw_home{j}", (6, 7, 6), (hx, cy - 5, 3), wall)
-                    K.wedge(f"BLD_tw_home{j}_roof", 6.8, 7.8, 3, (hx, cy - 5, 6), roofc)
-                K.box("BLD_tw_jett", (6, 7, 6), (cx, cy + 6, 3), P["jett_house"])
-                K.wedge("BLD_tw_jett_roof", 6.8, 7.8, 3, (cx, cy + 6, 6), "#C4473A")
+                K.box(f"STR_tw_walk{bx}{by}", (block + 2.4, block + 2.4, 0.12), (cx, cy, 0.04), P["sidewalk"], bevel=0)
+                K.box(f"SET_tw_lawn{bx}{by}", (block - 1.2, block - 1.2, 0.14), (cx, cy, 0.08), P["grass"], bevel=0)
+                homes = ((P["willa_house"], "#C4473A", cx - 7.6, cy - 5, 0.0), (P["narrator_house"], P["narrator_roof"], cx, cy - 5, 0.0),
+                         (P["opal_house"], "#3B5B8C", cx + 7.6, cy - 5, 0.0), (P["jett_house"], "#C4473A", cx, cy + 6, 180.0))
+                for j, (wall, roofc, hx, hy, rz) in enumerate(homes):
+                    K.kit_building({"id": f"tw_home{j}", "footprint": (6.8, 7.0), "storeys": 1, "wall": wall,
+                                    "trim": "#FFFFFF", "roof": "gable", "roof_color": roofc, "door": "plain",
+                                    "door_x": -1.4, "window_xs": [1.7], "window_size": (1.8, 2.0),
+                                    "flower_boxes": True}, origin=(hx, hy, 0.1), rot_z=rz)
                 continue
             if (bx, by) == (0, 0):
                 K.kit_building({"id": "tw_crumb", "footprint": (14, 12), "storeys": 2, "wall": "#F6C9A0",
@@ -178,16 +212,19 @@ def build_town_wide():
                 K.box("SET_tw_park", (block, block, 0.12), (cx, cy, 0.05), "#5DBB52", bevel=0)
                 K.cyl("SET_tw_park_pond", 6.0, 0.12, (cx, cy, 0.1), P["water"])
                 continue
-            # Generic blocks: houses with gable roofs, a few shops, trees.
-            for q in range(4):
-                qx = cx + (-5.5 if q % 2 == 0 else 5.5)
-                qy = cy + (-5.5 if q < 2 else 5.5)
-                if rnd.random() < 0.2:
-                    K.kit_tree(f"tw_t{bx}{by}{q}", 1.2, (qx, qy, 0))
-                    continue
-                h = rnd.choice((6, 7, 8, 10))
-                K.box(f"BLD_tw_h{bx}{by}{q}", (8, 8, h), (qx, qy, h / 2), rnd.choice(K.HOUSE_COLORS))
-                K.wedge(f"BLD_tw_h{bx}{by}{q}_roof", 8.8, 8.8, 3.2, (qx, qy, h), rnd.choice(K.ROOF_COLORS))
+            # Generic blocks (goopie review, Opal-cottage mold everywhere): a sidewalk ring, then four molded
+            # houses facing their street (windows, shutters, door, tiled gable roof), with trees, bushes and
+            # flower beds in the gaps so no lawn is empty from the air.
+            _tw_block(f"{bx}{by}", cx, cy, block, rnd)
+    # Traffic: parked and driving cars along the roads (the aerial reads as a living town).
+    for i in range(span + 1):
+        off = -half + i * (block + road)
+        for k in range(5):
+            t = -half + 10 + k * (2 * half - 20) / 4 + rnd.uniform(-4, 4)
+            if rnd.random() < 0.6:
+                K.kit_car(f"tw_cx{i}_{k}", (t, off + rnd.choice((-1.4, 1.4)), 0.05), rnd.choice(K.HOUSE_COLORS + ("#E8433F", "#26282E")), 90.0)
+            if rnd.random() < 0.5:
+                K.kit_car(f"tw_cy{i}_{k}", (off + rnd.choice((-1.4, 1.4)), t, 0.05), rnd.choice(K.HOUSE_COLORS + ("#3B6FD8", "#FFFFFF")), 0.0)
     # The lake strip with a short pier at the front edge, and the ring of trees.
     K.box("SET_tw_lake", (half * 2 + 120, 30, 0.12), (0, -half - 22, 0.05), P["water"], bevel=0)
     K.box("SET_tw_pier", (4, 14, 0.6), (10, -half - 12, 0.5), P["wood"])

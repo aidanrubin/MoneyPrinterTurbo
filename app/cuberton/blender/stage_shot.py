@@ -1210,7 +1210,8 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
                     cand[3] = [(f, Vector(cl) + Vector((0, 0, lift)), t, ln) for f, cl, t, ln in cand[3]]
                 prop_only = shot == "INSERT" and bool(job.get("_insert_point"))
                 free = line_is_free(Vector(cand[0]), Vector(cand[1]), focus_rig, prop_only,
-                                    job.get("_prop_names", ()))
+                                    job.get("_prop_names", ())) and \
+                    nobody_in_front(Vector(cand[0]), Vector(cand[1]), cand[2], focus_rig)
                 if os.environ.get("CUBERTON_CAM_DEBUG"):
                     C.log(f"cam try {ang} lift {lift}: {tuple(round(x, 1) for x in cand[0])} free={free}")
                 if free:
@@ -1378,6 +1379,29 @@ def _ray_free(dg, scene, loc: Vector, target: Vector, focus_rig, ignore=()) -> b
         if os.environ.get("CUBERTON_CAM_DEBUG"):
             C.log(f"  blocked by {obj.name}")
         return False
+    return True
+
+
+def nobody_in_front(loc: Vector, target: Vector, lens: float, focus_rig) -> bool:
+    """False when another character stands between the camera and the subject inside the frame (they would
+    fill a third of the shot as a blurry wall, review 2 shot 20)."""
+    look = target - loc
+    dist = look.length
+    if dist < 1e-3:
+        return True
+    look.normalize()
+    hfov = 2 * math.atan(math.tan(math.atan(18.0 / lens)) * 9 / 16)
+    for rig in [o for o in bpy.data.objects if o.type == "ARMATURE" and o is not focus_rig]:
+        if rig.parent is focus_rig or focus_rig.parent is rig or rig.hide_render:
+            continue
+        p = rig.matrix_world.translation + Vector((0, 0, 2.0))
+        v = p - loc
+        depth = v.dot(look)
+        if depth <= 0 or depth > dist - 0.8:
+            continue
+        side = (v - look * depth).length - 1.2  # about half a body's width
+        if side / depth < math.tan(hfov / 2):
+            return False
     return True
 
 
