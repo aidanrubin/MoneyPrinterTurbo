@@ -45,3 +45,17 @@ assets/cuberton/masters; back up the R6 masters first). Open: Rue's sign is held
 ## How to test a few frames fast
 Write render jobs with render.build_job for chosen shot indexes, set frames=1, and run
 `blender -b --python app/cuberton/blender/stage_shot.py -- --jobs jobs.json` (engine BLENDER_EEVEE, samples 16).
+
+## Dec 4 15:30 UTC: town molds + Ep 10 "Everyone Does Bag" (RESUME HERE)
+- All sets rebuilt as Drizzle-style molds (build_sets_town.py), lawns filled by `kit.fill_open_grass`, backdrop
+  green belt, dressing budget 70. New sets: `playground`, `gym` (installed in assets/cuberton/sets/).
+- Opal stands on the deck (MARK_Z opal_porch 1.0); proof: /mnt/project-files/cuberton-town/molds-progress/02_*.png
+- Ep 10 prompt: app/cuberton/prompts/ep010.md. Prop Kit specs rewritten z-up (size [x, depth, height], offset =
+  center). New props built and PASS style: tiny_baggy v4, creatine_bag v2, gym_bag v2, shaker v3.
+- BLOCKED ON AIDAN: approving the four props (decision card posted). Then:
+  `python -m app.cuberton --approve tiny_baggy 4` (creatine_bag 2, gym_bag 2, shaker 3), check the Kokoro server
+  on :8880, run `python -m app.cuberton --make app/cuberton/prompts/ep010.md`, copy the mp4 to
+  /mnt/project-files/cuberton-ep10-preview/ and post the path. Guardrails: no use on screen, no drug name, no Jett.
+- Known gaps for Ep 10: DOZER SIZE stat card not parsed, Dozer size variants and frat-guy extras not built.
+- Not run yet: `--save-molds` (save sets as kits), `--remodel-characters` (animals + 15 newer characters).
+- Request files: a "Character spec" line after "Kit spec:" breaks the YAML (shaker fell back to a box); remove it.

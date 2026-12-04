@@ -226,7 +226,7 @@ def _clear_of(p, keep_out, cam_seg, r=2.2):
     return True
 
 
-def dress(scene, job, budget=45):
+def dress(scene, job, budget=70):
     """Add original street props around the shot. Returns the number placed."""
     coll = bpy.data.collections.new("DRESSING")
     scene.collection.children.link(coll)

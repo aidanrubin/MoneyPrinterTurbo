@@ -220,6 +220,16 @@
       "id": "townhall_clock",
       "name": "Town Hall clock",
       "plate_prompt": "a close-up of a clock tower face on a cream town hall: white disc, black hour hand at 9 and minute hand at 12, no numerals or text, blue roof, bright even daylight"
+    },
+    {
+      "id": "playground",
+      "name": "Cuberton Playground",
+      "plate_prompt": "a small town park playground: a slide tower with a red roof, a swing set, a seesaw, a merry-go-round, a sandbox, a soft orange play mat, benches, round trees, bright even daylight, empty of people"
+    },
+    {
+      "id": "gym",
+      "name": "Cuberton Gym",
+      "plate_prompt": "a small blocky town gym, open front: dark rubber floor tiles, a red brick back wall with a big mirror, a bench press with round plates, a dumbbell rack, a punching bag, a treadmill, a red-light sauna corner glowing red, no logos or words, bright daylight, empty of people"
     }
   ],
   "lore_hooks": [

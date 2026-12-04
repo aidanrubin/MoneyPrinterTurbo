@@ -20,6 +20,8 @@ PLATE_CAMERAS = {
     "clock_nine": {"set": "townhall_clock", "loc": (0.0, -9.0, 14.0), "target": (0.0, 0.0, 14.0), "lens": 35},
     "townhall_long": {"set": "main_street", "loc": (0.0, -12.0, 2.2), "target": (0.0, 140.0, 8.0), "lens": 35},
     "green_pond": {"set": "green", "loc": (8.0, -4.0, 1.2), "target": (-3.5, 3.6, 1.8), "lens": 24},
+    "gym_bench": {"set": "gym", "loc": (-5.0, -14.0, 5.0), "target": (1.0, 6.0, 2.8), "lens": 24},
+    "playground_slide": {"set": "playground", "loc": (6.0, -15.0, 4.5), "target": (-1.0, 10.0, 3.0), "lens": 24},
 }
 
 # Floor markers per set (x, y); the Paste 4 sets saved theirs in the .blend.

@@ -669,7 +669,7 @@ the barber, Jett, Willa, Dice the cube dog); a twist that keeps the premise; loo
 170-200 narrated words; the narrator is Joe: beat 1 ends "My name is Joe." right after the rule, nobody else ever
 says his name, and he is the only voice; slow flat deadpan, never explain the joke.
 Use only these places: corner, bakery, green, townhall, main_street, town_wide, barbershop, opal_porch,
-narrator_house, townhall_clock; and these shot types: WIDE, MEDIUM, CLOSE-UP, REACTION, INSERT, HIGH ANGLE,
+narrator_house, townhall_clock, playground, gym; and these shot types: WIDE, MEDIUM, CLOSE-UP, REACTION, INSERT, HIGH ANGLE,
 LOW ANGLE, DICE LOW, TOP-DOWN, OVER-SHOULDER, PULL-BACK REVEAL, REVEAL HOLD, LOOP."""
 
 

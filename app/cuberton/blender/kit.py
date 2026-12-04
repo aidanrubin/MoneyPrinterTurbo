@@ -567,6 +567,23 @@ def bm_scale_top(obj, f):
             v.co.y *= f
 
 
+def kit_bush(id_, loc, size=1.0, flowers=None):
+    """A round bush of 3-4 smooth blobs, sometimes dotted with flowers."""
+    rnd = _rnd(id_)
+    x, y, z = loc
+    col = rnd.choice(LEAF_TONES)
+    objs = []
+    for k in range(rnd.randint(3, 4)):
+        objs.append(blob(f"STR_{id_}_bush_leaves{k}", rnd.uniform(0.7, 1.0) * size,
+                         (x + rnd.uniform(-0.8, 0.8) * size, y + rnd.uniform(-0.5, 0.5) * size, z + 0.7 * size), col))
+    if flowers or (flowers is None and rnd.random() < 0.4):
+        fc = rnd.choice(FLOWER_TONES)
+        for k in range(5):
+            objs.append(blob(f"STR_{id_}_bush_flower{k}", 0.14 * size,
+                             (x + rnd.uniform(-0.9, 0.9) * size, y - 0.8 * size, z + rnd.uniform(0.6, 1.3) * size), fc))
+    return objs
+
+
 def kit_flower_bed(id_, loc, w=3.0):
     """Wooden bed with soil, leafy clumps and round flowers in 3+ colors."""
     rnd = _rnd(id_)
@@ -672,9 +689,30 @@ def town_backdrop(id_, y_from=18.0, y_to=150.0, x_half=70.0, seed=7, clear=None,
                                      kind="pine" if rnd.random() < 0.25 else "round")
                 else:
                     objs += _backdrop_house(f"{id_}_b{row}_{int(x)}", w, cx, cy, rnd)
-            x += w + rnd.uniform(1.0, 3.0)
+                    if rnd.random() < 0.75:  # front-yard bushes
+                        objs += kit_bush(f"{id_}_byb{row}_{int(x)}", (cx + rnd.uniform(-w / 3, w / 3), cy - 5.6, 0),
+                                         rnd.uniform(0.8, 1.2))
+            gap = rnd.uniform(2.0, 4.0)
+            gx = x + w + gap / 2
+            if rnd.random() < 0.55 and not any(a <= gx <= b and c <= cy <= d for a, b, c, d in clear) and \
+                    (street_x is None or abs(gx - street_x) > 7):
+                objs += kit_tree(f"{id_}_bg{row}_{int(x)}", rnd.uniform(0.6, 0.9), (gx, cy + rnd.uniform(-3, 3), 0),
+                                 kind="pine" if rnd.random() < 0.3 else "round")
+            x += w + gap
         y += 16
         row += 1
+    # A green belt between the set and the town behind it (Aidan: fill open areas with trees and such).
+    x = -x_half - 10
+    while x < x_half + 10:
+        gy = y_from - 4 + rnd.uniform(-2, 2)
+        if not any(a <= x <= b and c <= gy <= d for a, b, c, d in clear) and \
+                (street_x is None or abs(x - street_x) > 8):
+            if rnd.random() < 0.45:
+                objs += kit_tree(f"{id_}_belt{int(x)}", rnd.uniform(0.8, 1.3), (x, gy, 0),
+                                 kind="pine" if rnd.random() < 0.25 else "round")
+            else:
+                objs += kit_bush(f"{id_}_beltb{int(x)}", (x, gy, 0), rnd.uniform(0.9, 1.4))
+        x += rnd.uniform(4.5, 7.5)
     # A wall of round and pine trees on the horizon.
     for i in range(26):
         x = -x_half - 10 + i * (2 * x_half + 20) / 25
@@ -816,3 +854,42 @@ def kit_fountain(id_, loc, r=3.0):
             soft(cyl(f"STR_{id_}_fountain_column", 0.5, 2.6, (x, y, z + 1.6), "#D9D4CC", segments=16)),
             soft(cyl(f"STR_{id_}_fountain_bowl", 1.3, 0.4, (x, y, z + 2.9), "#D9D4CC", segments=24)),
             blob(f"STR_{id_}_fountain_spray", 0.6, (x, y, z + 3.4), "#BFE6FA", squash=1.4)]
+
+
+def fill_open_grass(id_, area=(-60, 60, -24, 40), step=5.0, keep_clear=None, seed=5, tree_share=0.4):
+    """Fill empty lawn inside a set with trees, bushes and flower clumps (Aidan, Dec 4: replicate trees and such
+    in open areas so every shot is as dense as Opal's cottage). A spot is used only when a ring of downward rays
+    all land on a grass ground object (so nothing is built there) and it is outside keep_clear boxes
+    [(xmin, xmax, ymin, ymax)] such as the marks and the camera corridor."""
+    scene = bpy.context.scene
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    rnd = random.Random(seed)
+    keep_clear = keep_clear or []
+    objs = []
+
+    def lawn(px, py):
+        hit, _loc, _n, _i, obj, _m = scene.ray_cast(dg, Vector((px, py, 60)), Vector((0, 0, -1)))
+        return hit and obj is not None and ("ground" in obj.name.lower() or "lawn" in obj.name.lower())
+
+    x0, x1, y0, y1 = area
+    y = y0
+    while y <= y1:
+        x = x0
+        while x <= x1:
+            px, py = x + rnd.uniform(-1.5, 1.5), y + rnd.uniform(-1.5, 1.5)
+            if not any(a <= px <= b and c <= py <= d for a, b, c, d in keep_clear):
+                r = 2.6
+                if all(lawn(px + dx, py + dy) for dx, dy in ((0, 0), (r, 0), (-r, 0), (0, r), (0, -r))):
+                    roll = rnd.random()
+                    n = f"{id_}_fill{int(px)}_{int(py)}"
+                    if roll < tree_share:
+                        objs += kit_tree(n, rnd.uniform(0.8, 1.3), (px, py, 0),
+                                         kind="pine" if rnd.random() < 0.2 else "round")
+                    elif roll < 0.85:
+                        objs += kit_bush(n, (px, py, 0), rnd.uniform(0.8, 1.2))
+                    else:
+                        objs += kit_flower_bed(n, (px, py, 0), w=2.6)
+            x += step
+        y += step
+    return objs

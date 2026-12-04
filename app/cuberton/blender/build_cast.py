@@ -361,7 +361,7 @@ R15_STYLE = {
     "bruno": {"hair": "buzz", "hair_color": "#3B2A1E", "layer": "none", "pants_kind": "fabric", "shoes": "#5C3A21"},
     "brick": {"hair": "buzz", "hair_color": "#17181C", "layer": "hoodie", "pants_kind": "sweats", "sneakers": "#FFFFFF",
               "height_scale": 1.15},
-    "pearl": {"hair": "fluffy", "hair_color": "#C9CDD2", "layer": "sweater", "pants_kind": "fabric", "pants": "#6B6F78",
+    "pearl": {"hair": "ponytail", "hair_color": "#C9CDD2", "layer": "sweater", "pants_kind": "fabric", "pants": "#6B6F78",
               "height_scale": 0.94, "shoes": "#7A4A21"},
     "wren": {"hair": "messy_fringe", "hair_color": "#1E1410", "layer": "jacket", "shirt": "#2B6FB0", "shoes": "#26282E"},
     "sal": {"hair": "wolf_cut", "hair_color": "#20242A", "layer": "jacket", "shirt": "#FFFFFF", "shoes": "#26282E",

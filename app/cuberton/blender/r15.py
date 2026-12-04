@@ -228,7 +228,7 @@ def _lock(name, root, direction, length, width, mat, coll, curl=0.25, flat=0.5, 
     return o
 
 
-HAIR_STYLES = ("messy_fringe", "wolf_cut", "fluffy", "spiky", "long_wavy", "layered_bob", "buzz")
+HAIR_STYLES = ("messy_fringe", "wolf_cut", "fluffy", "spiky", "long_wavy", "layered_bob", "buzz", "ponytail")
 
 
 def build_hair(style, color, head_c, coll, seed=3, under_hat=False):
@@ -246,7 +246,7 @@ def build_hair(style, color, head_c, coll, seed=3, under_hat=False):
         return objs
     # volume mass: rounded shells behind and beside the head so no scalp shows between locks
     drop = {"messy_fringe": 0.75, "wolf_cut": 1.0, "fluffy": 0.6, "spiky": 0.55, "long_wavy": 1.9,
-            "layered_bob": 1.05}[style]
+            "layered_bob": 1.05, "ponytail": 0.55}[style]
     objs.append(_box("hair_back", (HEAD + 0.22, 0.42, drop), head_c + Vector((0, h - 0.08, h - drop / 2 + 0.02)), mat,
                      coll, bevel=0.18, segs=4))
     if style in ("layered_bob", "long_wavy", "wolf_cut"):
@@ -255,9 +255,9 @@ def build_hair(style, color, head_c, coll, seed=3, under_hat=False):
                              head_c + Vector((sx * (h + 0.08), 0.12, h - drop * 0.85 / 2)), mat, coll, bevel=0.12,
                              segs=4))
     L = {"messy_fringe": 0.75, "wolf_cut": 0.95, "fluffy": 0.6, "spiky": 0.85, "long_wavy": 2.2,
-         "layered_bob": 1.15}[style]
+         "layered_bob": 1.15, "ponytail": 0.55}[style]
     crown = {"messy_fringe": 0.8, "wolf_cut": 0.85, "fluffy": 0.55, "spiky": 0.75, "long_wavy": 0.9,
-             "layered_bob": 0.85}[style]
+             "layered_bob": 0.85, "ponytail": 0.7}[style]
     n_top = {"spiky": 22, "fluffy": 26}.get(style, 20)
     top_z = head_c.z + h + 0.05
     for i in range(n_top):  # crown: locks that hug the head and fall outward and down
@@ -269,6 +269,8 @@ def build_hair(style, color, head_c, coll, seed=3, under_hat=False):
             dirv = out * 0.9 + Vector((0, 0, 0.6))
         elif style == "fluffy":
             dirv = out + Vector((0, 0, -0.2))
+        elif style == "ponytail":  # pulled back toward the tie
+            dirv = out * 0.35 + Vector((0, 1.0, -0.15))
         else:
             dirv = out * 0.9 + Vector((0, 0, -0.55))
         objs.append(_lock(f"hair_top{i}", root, dirv, crown * rnd.uniform(0.8, 1.1), rnd.uniform(0.2, 0.28), mat, coll,
@@ -287,10 +289,24 @@ def build_hair(style, color, head_c, coll, seed=3, under_hat=False):
                            head_c.z + h - 0.1 - row * 0.25))
             out = Vector((math.cos(a), math.sin(a), 0))
             side_len = {"long_wavy": L, "layered_bob": L * 0.85, "wolf_cut": L * 0.9}.get(style, L * 0.7)
+            if style == "ponytail":
+                side_len = 0.35
             dirv = out * (0.35 if style != "fluffy" else 0.8) + Vector((0, 0, -1))
             objs.append(_lock(f"hair_side{row}_{i}", root, dirv, side_len * rnd.uniform(0.8, 1.05),
                               rnd.uniform(0.2, 0.27), mat, coll, curl=rnd.uniform(-0.3, 0.3),
                               wave=1.0 if style == "long_wavy" else 0.0))
+    if style == "ponytail":
+        # hair tie at the back of the crown, then a thick tail of locks swinging down the back
+        tie = head_c + Vector((0, h + 0.05, h + 0.12))
+        objs.append(_box("hair_tie", (0.34, 0.3, 0.34), tie, _mat("hair_tie", "#E85D75", "plastic"), coll, bevel=0.12,
+                         segs=3))
+        objs.append(_box("hair_knot", (0.5, 0.42, 0.5), tie + Vector((0, 0.18, 0)), mat, coll, bevel=0.2, segs=4))
+        for i in range(11):
+            a = 2 * math.pi * i / 11
+            root = tie + Vector((0.14 * math.cos(a), 0.3, 0.14 * math.sin(a)))
+            objs.append(_lock(f"hair_tail{i}", root, Vector((0.15 * math.cos(a), 0.28, -1)), rnd.uniform(1.8, 2.1),
+                              rnd.uniform(0.3, 0.36), mat, coll, curl=rnd.uniform(-0.2, 0.2), wave=0.5))
+        return objs
     # bangs over the forehead
     n_b = {"messy_fringe": 7, "layered_bob": 8, "fluffy": 6, "spiky": 5}.get(style, 6)
     for i in range(n_b):

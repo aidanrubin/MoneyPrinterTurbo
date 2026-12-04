@@ -501,6 +501,158 @@ def build_townhall():
     return {"wide": ((0, -18, 6.5), (0, 6, 2.6), 24), "medium": ((0, -12, 3.0), (0, 0, 2.6), 30)}
 
 
+def _swing_set(x, y):
+    red, yel = "#E8433F", "#FFD84D"
+    for k, sx in enumerate((-4.5, 4.5)):
+        for j, d in enumerate((-1, 1)):
+            K.mbox(f"PRP_play_swing_leg{k}{j}", (0.35, 0.35, 7.6), (x + sx, y + d * 1.3, 3.6), red,
+                   rot=(math.radians(d * -10), 0, 0))
+    K.soft(K.cyl("PRP_play_swing_beam", 0.28, 9.6, (x, y, 7.3), yel, rot=(0, math.radians(90), 0), segments=16))
+    for k, sx in enumerate((-2.0, 2.0)):
+        for j, cx in enumerate((-0.6, 0.6)):
+            K.box(f"PRP_play_swing_chain{k}{j}", (0.06, 0.06, 5.0), (x + sx + cx, y, 4.8), "#8E949C", bevel=0)
+        K.mbox(f"PRP_play_swing_seat{k}", (1.6, 0.7, 0.18), (x + sx, y, 2.25), ("#3B6FD8", "#3FA34D")[k], bevel=0.06)
+
+
+def _slide_tower(x, y):
+    blue, yel, red = "#3B6FD8", "#FFD84D", "#E8433F"
+    for k, (dx, dy) in enumerate(((-1.6, -1.6), (1.6, -1.6), (-1.6, 1.6), (1.6, 1.6))):
+        K.mbox(f"PRP_play_tower_post{k}", (0.4, 0.4, 8.0), (x + dx, y + dy, 4.0), blue)
+    K.mbox("PRP_play_tower_deck", (3.8, 3.8, 0.35), (x, y, 4.0), yel)
+    for k in range(2):
+        K.mbox(f"PRP_play_tower_rail{k}", (3.6, 0.2, 0.25), (x, y + (k * 2 - 1) * 1.6, 5.2), red, bevel=0.05)
+    K.wedge("PRP_play_tower_roof", 4.6, 4.6, 1.8, (x, y, 8.0), red)
+    for k in range(6):  # ladder on the right side
+        K.mbox(f"PRP_play_tower_rung{k}", (0.2, 1.4, 0.18), (x + 2.6, y, 0.6 + k * 0.62), yel, bevel=0.04)
+    for k, dy in enumerate((-0.75, 0.75)):
+        K.mbox(f"PRP_play_tower_ladder{k}", (0.22, 0.2, 4.2), (x + 2.6, y + dy, 2.1), blue, bevel=0.05)
+    ang = math.radians(32)
+    L = 6.5
+    cx, cz = x - 1.9 - math.cos(ang) * L / 2, 4.0 - math.sin(ang) * L / 2 + 0.2
+    K.mbox("PRP_play_slide_chute", (L, 1.6, 0.2), (cx, y, cz), yel, rot=(0, -ang, 0), bevel=0.06)
+    for k, dy in enumerate((-0.85, 0.85)):
+        K.mbox(f"PRP_play_slide_side{k}", (L, 0.18, 0.55), (cx, y + dy, cz + 0.25), red, rot=(0, -ang, 0), bevel=0.05)
+    K.mbox("PRP_play_slide_foot", (1.2, 1.6, 0.25), (x - 1.9 - math.cos(ang) * L - 0.5, y, 0.35), yel, bevel=0.06)
+
+
+def build_playground():
+    """Cuberton Playground (mold PLAYGROUND, Aidan Dec 4): a park corner with a slide tower, swings, a seesaw, a
+    merry-go-round, a sandbox, a soft play mat, benches, a picnic table, lamps, trees and a low fence."""
+    K.box("SET_playground_ground", (160, 140, 0.1), (0, 40, -0.06), P["grass"], bevel=0)
+    K.box("STR_playground_path", (60, 3.2, 0.08), (0, 1, 0.04), "#E6D3A3", bevel=0.02)
+    K.box("STR_playground_path_in", (3.2, 6, 0.08), (2, 5, 0.04), "#E6D3A3", bevel=0.02)
+    K.grid_slabs("PRP_playground_mat", (30, 14), (0, 15, 0), 2.0, "#E8826B", gap=0.05, height=0.12, bevel=0.03)
+    _slide_tower(-6, 15)
+    _swing_set(8, 16)
+    # Seesaw
+    K.mbox("PRP_play_seesaw_pivot", (0.8, 0.8, 1.0), (-11, 9.5, 0.6), "#3B6FD8")
+    K.mbox("PRP_play_seesaw_plank", (7.0, 0.7, 0.2), (-11, 9.5, 1.2), "#FFD84D", rot=(0, math.radians(10), 0))
+    for k, dx in enumerate((-3.1, 3.1)):
+        K.mbox(f"PRP_play_seesaw_handle{k}", (0.15, 0.6, 0.7), (-11 + dx, 9.5, 1.6 + (0.55 if k == 0 else -0.55)),
+               "#E8433F", bevel=0.04)
+    # Merry-go-round
+    K.soft(K.cyl("PRP_play_merry_base", 2.6, 0.4, (11, 9, 0.5), "#3FA34D", segments=32))
+    K.soft(K.cyl("PRP_play_merry_post", 0.25, 2.0, (11, 9, 1.5), "#E6E2D8", segments=12))
+    for k in range(4):
+        a = k * math.pi / 2
+        K.mbox(f"PRP_play_merry_bar{k}", (2.2, 0.15, 0.15), (11 + math.cos(a) * 1.1, 9 + math.sin(a) * 1.1, 2.0),
+               "#FFD84D", rot=(0, 0, a), bevel=0.04)
+    # Sandbox with a bucket and a shovel
+    for k, (sx, sy, px, py) in enumerate(((6, 0.5, 0, -2.75), (6, 0.5, 0, 2.75), (0.5, 6, -2.75, 0), (0.5, 6, 2.75, 0))):
+        K.mbox(f"PRP_play_sandbox{k}", (sx, sy, 0.6), (-17 + px, 18 + py, 0.3), P["wood"])
+    K.box("PRP_play_sand", (5.5, 5.5, 0.3), (-17, 18, 0.2), "#EAD3A0", bevel=0)
+    K.soft(K.cyl("PRP_play_bucket", 0.4, 0.6, (-16.2, 17.4, 0.6), "#E8433F", segments=16))
+    K.blob("PRP_play_sandcastle", 0.6, (-17.8, 18.6, 0.45), "#E0C48A", squash=0.8)
+    for k, x in enumerate((-8, 6)):
+        K.kit_bench(f"playground_bench{k}", (x, 4.2, 0), rot_z=180)
+    K.kit_trash_can("playground_can", (-3.5, 4.4, 0))
+    K.kit_fence("playground_fence_l", 12, (-14, 7.6, 0))
+    K.kit_fence("playground_fence_r", 10, (12, 6.6, 0))
+    for k, x in enumerate((-20, 0, 20)):
+        K.kit_lamp_post(f"playground_lamp{k}", (x, -1.6, 0))
+    for k, (x, y, sz) in enumerate(((-22, 12, 1.3), (22, 14, 1.4), (-14, 28, 1.2), (4, 30, 1.5), (18, 28, 1.1),
+                                    (-26, 26, 1.0), (26, 4, 1.1))):
+        K.kit_tree(f"playground_tree{k}", sz, (x, y, 0), kind="pine" if k % 3 == 2 else "round")
+    K.mbox("PRP_playground_picnic_top", (4.0, 1.6, 0.25), (17, 22, 1.9), P["wood"])
+    for k, dy in enumerate((-1.2, 1.2)):
+        K.mbox(f"PRP_playground_picnic_bench{k}", (4.0, 0.6, 0.2), (17, 22 + dy, 1.2), P["wood"])
+    K.town_backdrop("playground", y_from=40, y_to=170, x_half=90, seed=37)
+    return {"wide": ((6, -16, 5.5), (0, 10, 3), 24), "medium": ((0, -12, 3.0), (0, 0, 2.8), 30)}
+
+
+def build_gym():
+    """Cuberton Gym (Ep 10, mold GYM): an open-front filming set. Rubber floor tiles, brick back wall with a big
+    mirror, windows on the left, a bench press, a dumbbell rack, plate tree, punching bag, kettlebells, a
+    treadmill, a water cooler, a red-light sauna corner with a steam puff, and a door that can slam. No logos,
+    no words anywhere (posters are blank color blocks)."""
+    K.box("SET_gym_ground", (160, 140, 0.1), (0, 40, -0.06), P["grass"], bevel=0)
+    K.grid_slabs("STR_gym_floor", (32, 22), (0, 4, 0), 2.0, "#3A3D44", gap=0.06, height=0.12, bevel=0.03)
+    K.grid_slabs("STR_gym_mat", (8, 6), (0, 4.5, 0.02), 2.0, "#2B6FB0", gap=0.05, height=0.12, bevel=0.03)
+    wall = "#E6E1D6"
+    K.mbox("BLD_gym_wall_back", (32, 0.8, 12), (0, 15.4, 6), "#C4473A")  # brick (texture by name)
+    K.mbox("BLD_gym_wall_left", (0.8, 22, 12), (-16.4, 4, 6), wall)
+    K.mbox("BLD_gym_wall_right", (0.8, 22, 12), (16.4, 4, 6), wall)
+    K.mbox("BLD_gym_trim", (33.6, 23.6, 0.5), (0, 4, 12.2), "#FFFFFF")
+    K.mbox("BLD_gym_base_back", (32, 1.0, 0.8), (0, 14.9, 0.4), "#26282E")
+    # Mirror wall and blank color posters.
+    K.box("BLD_gym_mirror_glass", (14, 0.1, 5), (-3, 14.9, 4.2), "#D8EEF8", bevel=0)
+    K.mbox("BLD_gym_mirror_frame", (14.6, 0.2, 5.6), (-3, 15.0, 4.2), "#26282E", bevel=0.05)
+    for k, (x, c) in enumerate(((7.5, "#F5C542"), (11.5, "#3FA34D"))):
+        K.mbox(f"BLD_gym_poster{k}", (2.6, 0.12, 3.6), (x, 14.95, 6.5), c, bevel=0.04)
+    for k, y in enumerate((-1, 7)):
+        K.kit_window(f"gym_win{k}", "tall", (-15.95, y, 5.5), (3.0, 2.6))
+    # Bench press: bench, uprights, bar with plates.
+    K.mbox("PRP_gym_bench_pad", (1.3, 4.0, 0.5), (0, 4.6, 1.6), "#1E2024", bevel=0.12)
+    K.mbox("PRP_gym_bench_leg0", (0.3, 0.3, 1.4), (0, 3.2, 0.8), "#8E949C")
+    K.mbox("PRP_gym_bench_leg1", (0.3, 0.3, 1.4), (0, 6.0, 0.8), "#8E949C")
+    for k, x in enumerate((-1.4, 1.4)):
+        K.mbox(f"PRP_gym_upright{k}", (0.3, 0.3, 3.6), (x, 6.3, 1.9), "#8E949C")
+    K.soft(K.cyl("PRP_gym_bar", 0.09, 6.4, (0, 6.3, 3.6), "#C9CDD2", rot=(0, math.radians(90), 0), segments=12))
+    for k, x in enumerate((-2.6, -2.25, 2.25, 2.6)):
+        K.soft(K.cyl(f"PRP_gym_plate{k}", 0.9 - (0.2 if abs(x) > 2.4 else 0), 0.28, (x, 6.3, 3.6), "#1E2024",
+                     rot=(0, math.radians(90), 0), segments=24))
+    # Dumbbell rack along the back wall.
+    K.mbox("PRP_gym_rack", (9, 1.4, 0.3), (-8, 12.6, 1.6), "#26282E")
+    K.mbox("PRP_gym_rack_leg0", (0.3, 1.2, 1.6), (-12.3, 12.6, 0.8), "#26282E")
+    K.mbox("PRP_gym_rack_leg1", (0.3, 1.2, 1.6), (-3.7, 12.6, 0.8), "#26282E")
+    for k in range(7):
+        x = -11.6 + k * 1.2
+        sz = 0.22 + k * 0.03
+        K.soft(K.cyl(f"PRP_gym_db_bar{k}", 0.06, 0.9, (x, 12.6, 1.95), "#C9CDD2", rot=(math.radians(90), 0, 0)))
+        for j, dy in enumerate((-0.45, 0.45)):
+            K.mbox(f"PRP_gym_db{k}_{j}", (sz * 2, 0.3, sz * 2), (x, 12.6 + dy, 1.95), ("#E8433F", "#3B6FD8",
+                   "#1E2024")[k % 3], bevel=0.06)
+    # Punching bag, kettlebells, treadmill, water cooler.
+    K.mbox("PRP_gym_bag_chain", (0.08, 0.08, 2.0), (-11, 4, 10.8), "#8E949C", bevel=0)
+    K.soft(K.cyl("PRP_gym_punching_bag", 0.9, 4.0, (-11, 4, 7.6), "#E8433F", segments=24))
+    for k, (x, c) in enumerate(((-6, "#F5C542"), (-5, "#3FA34D"), (-4, "#3B6FD8"))):
+        K.blob(f"PRP_gym_kettlebell{k}", 0.4, (x, 9.5, 0.5), c)
+        C.make_torus(f"PRP_gym_kettle_handle{k}", 0.22, 0.06, (x, 9.5, 0.95), K.mat("#26282E"), K._coll,
+                     rotation=(math.radians(90), 0, 0))
+    K.mbox("PRP_gym_treadmill_base", (2.2, 5.0, 0.5), (8, 6, 0.4), "#26282E", bevel=0.1)
+    K.mbox("PRP_gym_treadmill_belt", (1.8, 4.6, 0.1), (8, 6, 0.68), "#1E2024", bevel=0.03)
+    for k, x in enumerate((7.1, 8.9)):
+        K.mbox(f"PRP_gym_treadmill_arm{k}", (0.2, 0.2, 3.2), (x, 8.2, 2.0), "#8E949C")
+    K.mbox("PRP_gym_treadmill_panel", (2.2, 0.6, 1.0), (8, 8.4, 3.6), "#26282E", bevel=0.08)
+    K.mbox("PRP_gym_cooler_base", (1.2, 1.2, 2.6), (14.6, 12.8, 1.3), "#FFFFFF")
+    K.soft(K.cyl("PRP_gym_cooler_water", 0.5, 1.4, (14.6, 12.8, 3.3), P["water"], segments=20))
+    # Red-light sauna corner: a small booth with a glowing red panel and a steam puff.
+    K.mbox("BLD_gym_sauna_wall", (0.4, 5, 7), (10.2, 10.5, 3.5), "#8B5A3C")
+    K.mbox("BLD_gym_sauna_roof", (6.0, 5.4, 0.4), (13.2, 10.5, 7.2), "#8B5A3C")
+    K.mbox("PRP_gym_redlight_panel", (5.2, 0.3, 5.0), (13.2, 13.0, 3.6), "#FF3B30", emissive=4.0)
+    K.mbox("PRP_gym_sauna_bench", (5.0, 1.4, 0.4), (13.2, 11.8, 1.6), "#A9744A")
+    for k in range(3):
+        K.blob(f"PRP_gym_steam{k}", 0.9 + k * 0.2, (12.4 + k * 0.7, 10.4, 4.5 + k * 0.6), "#F4F1E8")
+    # The door that slams (right wall, near the front).
+    K.mbox("BLD_gym_door_frame", (0.5, 4.0, 7.2), (16.1, -2, 3.6), "#FFFFFF")
+    K.mbox("BLD_gym_door", (0.3, 3.3, 6.6), (15.9, -2, 3.3), "#3B6FD8", bevel=0.05)
+    K.blob("BLD_gym_door_knob", 0.18, (15.65, -0.7, 3.2), "#F5C542")
+    K.kit_trash_can("gym_can", (-14.5, -4, 0.12))
+    K.kit_bench("gym_side_bench", (-13.5, 9.5, 0.12), rot_z=90)
+    K.town_backdrop("gym", y_from=24, y_to=160, x_half=90, seed=43)
+    return {"wide": ((0, -20, 7), (0, 6, 3), 24), "medium": ((0, -12, 3.2), (0, 2, 2.8), 30)}
+
+
 BUILDERS = {
     "main_street": build_main_street,
     "town_wide": build_town_wide,
@@ -512,8 +664,10 @@ BUILDERS = {
     "bakery": build_bakery,
     "green": build_green,
     "townhall": build_townhall,
+    "playground": build_playground,
+    "gym": build_gym,
 }
-MARK_Z = {"townhall_clock": -4.0, "corner": SLAB_Z, "bakery": SLAB_Z, "townhall": SLAB_Z}
+MARK_Z = {"townhall_clock": -4.0, "opal_porch": 1.0, "gym": 0.12, "corner": SLAB_Z, "bakery": SLAB_Z, "townhall": SLAB_Z}
 
 
 def build_one(set_id: str, spec: dict, out: str, fragments: str):
@@ -524,6 +678,12 @@ def build_one(set_id: str, spec: dict, out: str, fragments: str):
     scene.collection.children.link(coll)
     K.use_collection(coll)
     cams = BUILDERS[set_id]()
+    if set_id not in ("town_wide", "townhall_clock"):
+        # Keep the action area and the camera corridor clear; fill every other bit of open lawn.
+        clear = [(-9, 9, -30, 7)]
+        locs = [c[0] for c in cams.values()] + [c["loc"] for c in PLATE_CAMERAS.values() if c["set"] == set_id]
+        clear += [(lx - 6, lx + 6, ly - 6, ly + 14) for lx, ly, _lz in locs]
+        K.fill_open_grass(set_id, keep_clear=clear, seed=len(set_id))
     K.marks(coll, SET_MARKS.get(set_id, [(-1.7, 0.0), (1.7, 0.0), (0.0, 2.2)]), z=MARK_Z.get(set_id, 0.0))
     made = {}
     for name in ("wide", "medium"):

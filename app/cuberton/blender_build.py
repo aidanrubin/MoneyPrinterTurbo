@@ -189,7 +189,7 @@ PROP_IDS = ("pct_tag", "chance_button", "role_title", "knife", "wand", "toy_gun"
             "needles", "word_bubble", "empty_bubble", "thesaurus", "word_cards", "old_sandwich", "pillows", "whistle")
 # Paste 8: the bigger town (blender/build_sets_town.py).
 TOWN_SET_BUILDERS = ("main_street", "town_wide", "barbershop", "opal_porch", "narrator_house", "townhall_clock",
-                     "corner", "bakery", "green", "townhall")
+                     "corner", "bakery", "green", "townhall", "playground", "gym")
 
 
 class BuildError(RuntimeError):
