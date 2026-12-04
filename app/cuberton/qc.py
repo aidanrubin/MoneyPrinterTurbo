@@ -63,6 +63,16 @@ def _frame(path: str, t: float, out: str):
                     "-frames:v", "1", out], capture_output=True, check=True)
 
 
+def video_duration(path: str) -> float | None:
+    """The picture's own length (the container duration can include a longer audio tail)."""
+    proc = subprocess.run([setup_check.ffprobe_path(), "-v", "error", "-select_streams", "v:0",
+                           "-show_entries", "stream=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
+    try:
+        return float(proc.stdout.strip())
+    except ValueError:
+        return None
+
+
 def frame_ssim(path: str, t_a: float, t_b: float) -> float:
     with tempfile.TemporaryDirectory(prefix="cuberton_qc_") as tmp:
         a, b = os.path.join(tmp, "a.png"), os.path.join(tmp, "b.png")
@@ -153,7 +163,7 @@ def run_all(ctx: dict, final: str | None = None, raise_on_fail: bool = True) -> 
             record("loop_line", True, "schema 2 loop: the picture loops (checked by loop_visual)", skipped=True)
         else:
             record("loop_line", tail_words[-len(pw):] == pw, {"last_words": tail_words[-len(pw):]})
-        last = duration - 0.2
+        last = min(duration, video_duration(final) or duration) - 0.2
         ssim = frame_ssim(final, 0.2, last)
         record("loop_visual", ssim >= SSIM_MIN, {"ssim": round(ssim, 3), "frames": [0.2, round(last, 2)]})
         record("cliffhanger_line", True, "loop ending", skipped=True)

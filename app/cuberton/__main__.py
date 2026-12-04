@@ -120,7 +120,9 @@ def main(argv=None) -> int:
     if args.make:
         from app.cuberton import make
 
-        return make.make(args.make, from_stage=args.from_stage, stop_at=args.stop_at, extra=_extra(args))
+        result = make.make(args.make, from_stage=args.from_stage, stop_at=args.stop_at, extra=_extra(args))
+        print(f"report: {result.get('report')}" if isinstance(result, dict) else result)
+        return 0
 
     if args.episode < 1:
         parser.error("--episode must be 1 or greater")

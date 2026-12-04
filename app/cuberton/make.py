@@ -706,8 +706,11 @@ def write_report(episode: dict, ctx: dict, warnings: list[str], fails: list[str]
     voiced = sum(b.get("voiced", 0) for b in tl.get("beats", []))
     wpm = round(words / voiced * 60, 1) if voiced else None
     qc = {}
-    if ctx.get("qc_report") and os.path.isfile(ctx["qc_report"]):
-        with open(ctx["qc_report"], encoding="utf-8") as f:
+    rep = ctx.get("qc_report")
+    if isinstance(rep, dict):  # the runner keeps the report itself in the context
+        qc = rep
+    elif rep and os.path.isfile(rep):
+        with open(rep, encoding="utf-8") as f:
             qc = json.load(f)
     rs = ctx.get("render_stats", {})
     lines = [f"# Episode {episode['episode_no']}: {episode.get('title', '')}", "",
@@ -726,8 +729,13 @@ def write_report(episode: dict, ctx: dict, warnings: list[str], fails: list[str]
         lines += [f"- Loudness: {ln.get('final_I')} LUFS, true peak {ln.get('final_TP')} dBTP; "
                   f"{len(man.get('sfx', []))} sfx cues", ""]
     lines += ["## QC", ""]
-    for name, r in (qc.get("checks") or {}).items():
-        lines.append(f"- {'PASS' if r.get('passed') else 'FAIL'} {name}: {r.get('detail', '')}")
+    checks = qc.get("checks") or []
+    if isinstance(checks, dict):
+        checks = [dict(v, check=k) for k, v in checks.items()]
+    for r in checks:
+        status = (r.get("status") or ("pass" if r.get("passed") else "fail")).upper()
+        value = r.get("value", r.get("detail", ""))
+        lines.append(f"- {status} {r.get('check')}: {str(value)[:160]}")
     lines += ["", "## Fails", ""] + ([f"- {f}" for f in fails] or ["- none"])
     lines += ["", "## Warnings", ""] + ([f"- {w}" for w in warnings] or ["- none"])
     path = os.path.join(out, "report.md")

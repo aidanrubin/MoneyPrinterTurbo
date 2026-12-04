@@ -544,7 +544,8 @@ def compose_v2(ctx: dict, bed_file: str | None = None) -> dict:
         tail_d = tail["end"] - tail["start"]
         g.chains.append(f"color=c=black:s={WIDTH}x{HEIGHT}:r={FPS}:d={tail_d:.3f},setsar=1[vtail]")
         v.append("[vtail]")
-    g.chains.append(f"{''.join(v)}concat=n={len(v)}:v=1:a=0[vcat]")
+    # Shots round to whole frames and can sum a little short of the sound: hold the last frame (the final -t trims it).
+    g.chains.append(f"{''.join(v)}concat=n={len(v)}:v=1:a=0,tpad=stop_mode=clone:stop_duration=2[vcat]")
     last = "[vcat]"
 
     stat = None
