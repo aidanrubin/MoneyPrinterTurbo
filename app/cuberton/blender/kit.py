@@ -286,8 +286,8 @@ def kit_awning(id_, w, color, stripes=True, loc=(0, 0, 0)):
         cx = x - w / 2 + (i + 0.5) * w / n
         objs.append(box(f"BLD_{id_}_awning{i}", (w / n + 0.01, 2.2, 0.14), (cx, y - 1.0, z), hexc,
                         rot=(math.radians(-22), 0, 0), bevel=0.02))
-        objs.append(soft(C.make_cylinder(f"BLD_{id_}_awning_scallop{i}", w / n / 2, 0.14,
-                                         (cx, y - 2.05, z - 0.42), mat(hexc), _c(), segments=16,
+        objs.append(soft(C.make_cylinder(f"BLD_{id_}_awning_scallop{i}", w / n * 0.42, 0.12,
+                                         (cx, y - 2.03, z - 0.55), mat(hexc), _c(), segments=16,
                                          rotation=(math.radians(90), 0, 0))))
     for k, sx in enumerate((-1, 1)):
         objs.append(box(f"BLD_{id_}_awning_arm{k}", (0.1, 2.2, 0.1), (x + sx * w / 2, y - 1.0, z - 0.1), "#33373D",
@@ -326,6 +326,8 @@ def kit_building(spec: dict, origin=(0, 0, 0), rot_z=0.0) -> list:
     for s in range(storeys):
         for i, wx in enumerate(spec.get("window_xs", [-w * 0.3, w * 0.3])):
             if s == 0 and door and abs(wx - door_x) < 3.0:
+                continue
+            if s == 0 and not spec.get("ground_windows", True):
                 continue
             objs += kit_window(f"{id_}_s{s}w{i}", spec.get("windows", "square"),
                                (wx, front, s * STOREY + (4.4 if s == 0 else 4.8)),
@@ -712,3 +714,105 @@ def marks(coll, positions, z=0.0):
         coll.objects.link(e)
         out.append(e)
     return out
+
+
+# ---------------------------------------------------------------- molds: storefront, street furniture extras
+
+def kit_storefront(id_, w, loc, frame="#FFFFFF", goods=("bread", "cake")):
+    """Shop display window (front faces -Y): stone kick plate, big framed glass with muntins, a shelf of goods
+    behind the glass."""
+    x, y, z = loc
+    gh = 3.6
+    objs = [mbox(f"BLD_{id_}_kick", (w + 0.6, 0.5, 1.4), (x, y - 0.2, z + 0.7), "#B9B2A6"),
+            box(f"BLD_{id_}_window", (w, 0.1, gh), (x, y + 0.1, z + 1.4 + gh / 2), PALETTE["glass"], bevel=0.0),
+            mbox(f"BLD_{id_}_sframe_t", (w + 0.8, 0.45, 0.4), (x, y - 0.1, z + 1.4 + gh + 0.2), frame),
+            mbox(f"BLD_{id_}_sframe_l", (0.4, 0.45, gh), (x - w / 2 - 0.2, y - 0.1, z + 1.4 + gh / 2), frame),
+            mbox(f"BLD_{id_}_sframe_r", (0.4, 0.45, gh), (x + w / 2 + 0.2, y - 0.1, z + 1.4 + gh / 2), frame)]
+    for k in range(1, 3):
+        objs.append(mbox(f"BLD_{id_}_smuntin{k}", (0.16, 0.25, gh), (x - w / 2 + k * w / 3, y - 0.02, z + 1.4 + gh / 2),
+                         frame, bevel=0.03))
+    objs.append(mbox(f"BLD_{id_}_shelf", (w - 0.4, 1.2, 0.2), (x, y + 0.9, z + 2.0), PALETTE["wood"]))
+    rnd = _rnd(id_)
+    n = max(3, int(w / 1.1))
+    for k in range(n):
+        gx = x - w / 2 + 0.6 + k * (w - 1.2) / max(1, n - 1)
+        kind = goods[k % len(goods)]
+        if kind == "bread":
+            objs.append(C.make_sphere(f"PRP_{id_}_loaf{k}", (0.9, 0.5, 0.45), (gx, y + 0.9, z + 2.3),
+                                      mat(rnd.choice(("#D9A05B", "#C98A45", "#E8C27A"))), _c()))
+        else:
+            objs.append(soft(cyl(f"PRP_{id_}_cake{k}", 0.4, 0.5, (gx, y + 0.9, z + 2.35), "#FFD3E0", segments=20)))
+            objs.append(blob(f"PRP_{id_}_cherry{k}", 0.1, (gx, y + 0.9, z + 2.68), "#E8433F"))
+    return objs
+
+
+def kit_traffic_light(id_, loc, rot_z=0.0):
+    objs = [mbox(f"STR_{id_}_tl_base", (0.7, 0.7, 0.4), (0, 0, 0.2), "#33373D"),
+            soft(cyl(f"STR_{id_}_tl_pole", 0.16, 6.0, (0, 0, 3.2), "#33373D", segments=16)),
+            mbox(f"STR_{id_}_tl_head", (0.9, 0.7, 2.3), (0, -0.1, 6.6), "#2A2C30", bevel=0.12)]
+    for i, (hexc, dz) in enumerate((("#FF3B30", 0.65), ("#FFCC00", 0.0), ("#34C759", -0.65))):
+        objs.append(soft(cyl(f"STR_{id_}_tl_lamp{i}", 0.25, 0.1, (0, -0.47, 6.6 + dz), hexc,
+                             rot=(math.radians(90), 0, 0), emissive=2.5 if i == 0 else 0.4)))
+        objs.append(mbox(f"STR_{id_}_tl_visor{i}", (0.6, 0.35, 0.08), (0, -0.62, 6.88 + dz), "#2A2C30", bevel=0.02))
+    _place(objs, loc, rot_z)
+    return objs
+
+
+def kit_planter_tree(id_, loc, size=0.6):
+    """Square wooden planter with a small round tree (sidewalks, plazas)."""
+    x, y, z = loc
+    return [mbox(f"STR_{id_}_planter", (1.8, 1.8, 1.0), (x, y, z + 0.5), PALETTE["wood"]),
+            box(f"STR_{id_}_soil", (1.6, 1.6, 0.1), (x, y, z + 1.0), "#5C3A21", bevel=0)] + \
+        kit_tree(f"{id_}_t", size, (x, y, z + 1.0))
+
+
+def kit_bistro_set(id_, loc):
+    x, y, z = loc
+    objs = [soft(cyl(f"STR_{id_}_table_top", 0.8, 0.12, (x, y, z + 2.3), "#FFFFFF", segments=20)),
+            soft(cyl(f"STR_{id_}_table_leg", 0.1, 2.2, (x, y, z + 1.15), "#33373D", segments=10)),
+            soft(cyl(f"STR_{id_}_table_foot", 0.45, 0.1, (x, y, z + 0.05), "#33373D", segments=16))]
+    for k, sx in enumerate((-1.3, 1.3)):
+        objs += [mbox(f"STR_{id_}_chair_seat{k}", (0.9, 0.9, 0.15), (x + sx, y, z + 1.4), "#E85D75", bevel=0.04),
+                 mbox(f"STR_{id_}_chair_back{k}", (0.15, 0.9, 1.0), (x + sx * 1.35, y, z + 2.0), "#E85D75", bevel=0.04),
+                 mbox(f"STR_{id_}_chair_leg{k}", (0.12, 0.12, 1.4), (x + sx, y, z + 0.7), "#33373D", bevel=0.02)]
+    return objs
+
+
+def kit_aframe_sign(id_, loc, color="#2B3440"):
+    """Blank A-frame board (no writing)."""
+    x, y, z = loc
+    return [mbox(f"STR_{id_}_aframe_f", (1.2, 0.12, 1.8), (x, y - 0.3, z + 0.9), color, rot=(math.radians(-12), 0, 0),
+                 bevel=0.04),
+            mbox(f"STR_{id_}_aframe_b", (1.2, 0.12, 1.8), (x, y + 0.3, z + 0.9), PALETTE["wood"],
+                 rot=(math.radians(12), 0, 0), bevel=0.04),
+            mbox(f"STR_{id_}_aframe_trim", (1.35, 0.14, 0.15), (x, y - 0.34, z + 1.75), PALETTE["wood"], bevel=0.03)]
+
+
+def kit_bike(id_, loc, color="#3B6FD8", rot_z=0.0):
+    objs = []
+    for k, dy in enumerate((-0.9, 0.9)):
+        objs.append(C.make_torus(f"STR_{id_}_bike_wheel{k}", 0.55, 0.08, (0, dy, 0.6), mat("#1E2024"), _c(),
+                                 rotation=(0, math.radians(90), 0)))
+    objs += [mbox(f"STR_{id_}_bike_frame", (0.12, 1.8, 0.12), (0, 0, 0.9), color, bevel=0.03),
+             mbox(f"STR_{id_}_bike_post", (0.12, 0.12, 0.7), (0, -0.2, 1.2), color, bevel=0.03),
+             mbox(f"STR_{id_}_bike_seat", (0.3, 0.6, 0.12), (0, -0.2, 1.6), "#26282E", bevel=0.04),
+             mbox(f"STR_{id_}_bike_bars", (0.9, 0.1, 0.1), (0, 0.8, 1.6), "#26282E", bevel=0.03),
+             mbox(f"STR_{id_}_bike_fork", (0.1, 0.1, 0.9), (0, 0.85, 1.1), color, bevel=0.03)]
+    _place(objs, loc, rot_z)
+    return objs
+
+
+def kit_flagpole(id_, loc, flag="#3B6FD8"):
+    x, y, z = loc
+    return [soft(cyl(f"STR_{id_}_flagpole", 0.12, 12.0, (x, y, z + 6.0), "#E6E2D8", segments=12)),
+            blob(f"STR_{id_}_flagpole_top", 0.22, (x, y, z + 12.1), "#F5C542"),
+            mbox(f"STR_{id_}_flag", (2.6, 0.08, 1.6), (x + 1.35, y, z + 11.0), flag, bevel=0.03)]
+
+
+def kit_fountain(id_, loc, r=3.0):
+    x, y, z = loc
+    return [soft(cyl(f"STR_{id_}_fountain_rim", r, 1.0, (x, y, z + 0.5), "#D9D4CC", segments=32)),
+            soft(cyl(f"STR_{id_}_fountain_water", r - 0.35, 0.1, (x, y, z + 0.92), PALETTE["water"], segments=32)),
+            soft(cyl(f"STR_{id_}_fountain_column", 0.5, 2.6, (x, y, z + 1.6), "#D9D4CC", segments=16)),
+            soft(cyl(f"STR_{id_}_fountain_bowl", 1.3, 0.4, (x, y, z + 2.9), "#D9D4CC", segments=24)),
+            blob(f"STR_{id_}_fountain_spray", 0.6, (x, y, z + 3.4), "#BFE6FA", squash=1.4)]

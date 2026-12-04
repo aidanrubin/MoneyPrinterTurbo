@@ -466,12 +466,30 @@ def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
     return ch
 
 
+def pet_polish(ch, prefix: str, collection, head_c: Vector, hx: float, hy: float, hz: float, body_hex: str):
+    """Drizzle-style pet face (Dec 4 animal molds): big glossy 3D eyes with a white catch-light over the decal's
+    eyes, and a glossy nose; the decal keeps the mouth and expressions."""
+    front = head_c.y - hy / 2
+    glossy = C.material("#1A1A1F", 0.12)
+    shine = C.material("#FFFFFF", 0.2, 0.6)
+    for i, sx in enumerate((-1, 1)):
+        eye = C.make_sphere(f"{prefix}_eye{i}", (0.16 * hx, 0.08 * hy, 0.21 * hz),
+                            head_c + Vector((sx * 0.12 * hx, -hy / 2 - 0.012, 0.05 * hz)), glossy, collection)
+        ch.add(eye, "Head", None)
+        hl = C.make_sphere(f"{prefix}_eye_shine{i}", (0.05 * hx, 0.03 * hy, 0.05 * hz),
+                           head_c + Vector((sx * 0.12 * hx + 0.03 * hx, -hy / 2 - 0.045, 0.1 * hz)), shine, collection)
+        ch.add(hl, "Head", None)
+    nose = C.make_sphere(f"{prefix}_nose", (0.13 * hx, 0.07 * hy, 0.08 * hz),
+                         Vector((head_c.x, front - 0.02, head_c.z - 0.04 * hz)), glossy, collection)
+    ch.add(nose, "Head", None)
+
+
 def build_dog(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0, 0), name_prefix="dog") -> Character:
     ch = Character(name_prefix, collection)
     hexc = spec["colors"]["body"]
     mat = C.material(hexc, r6["roughness"])
     o = Vector(origin)
-    b = 0.02
+    b = 0.1  # rounded toy blocks (Drizzle pets); make_block caps it at 30% of the thinnest side
 
     def block(name, size, loc, bone):
         ch.add(C.make_block(f"{name_prefix}_{name}", size, o + Vector(loc), mat, collection, b), bone, hexc)
@@ -489,6 +507,7 @@ def build_dog(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0, 0),
                         C.decal_material(f"{name_prefix}_face_decal", face_png), collection,
                         rotation=(math.radians(90), 0, 0))
     ch.add(face, "Head", None)
+    pet_polish(ch, name_prefix, collection, o + Vector((0, -0.45, 0.95)), 0.6, 0.6, 0.6, hexc)
     ch.bones = {
         "Body": [o + Vector((0, 0.35, 0.55)), o + Vector((0, -0.3, 0.55)), None],
         "Head": [o + Vector((0, -0.3, 0.95)), o + Vector((0, -0.7, 0.95)), "Body"],
@@ -508,7 +527,7 @@ def build_creature(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0
     hexc = spec["colors"]["body"]
     mat = C.material(hexc, r6["roughness"])
     o = Vector(origin)
-    bev = 0.02
+    bev = 0.1
     bx, by, bz = b.get("body", (0.85, 0.85, 0.85))
     lx, ly, lz = b.get("leg", (0.22, 0.22, 0.35))
     hx, hy, hz = b.get("head", (0.6, 0.6, 0.6))
@@ -568,6 +587,8 @@ def build_creature(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0
                         C.decal_material(f"{name_prefix}_face_decal", face_png), collection,
                         rotation=(math.radians(90), 0, 0))
     ch.add(face, "Head", None)
+    if spec.get("glossy_eyes", True):
+        pet_polish(ch, name_prefix, collection, o + Vector((0, head_y, head_z)), hx, hy, hz, hexc)
     ch.bones = {
         "Body": [o + Vector((0, by * 0.4, body_z)), o + Vector((0, -by * 0.35, body_z)), None],
         "Head": [o + Vector((0, head_y + hy * 0.25, head_z)), o + Vector((0, head_y - hy * 0.4, head_z)), "Body"],

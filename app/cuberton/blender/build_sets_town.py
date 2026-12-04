@@ -34,18 +34,56 @@ P = K.PALETTE
 
 
 def _townhall(origin, scale=1.0):
-    """Town Hall front: cream wall, blue roof, a clock tower (no numerals)."""
+    """Town Hall (mold TOWN_HALL): cream stone body on a base, cornice, six columns under a portico with a
+    front pediment, rows of framed windows, a clock tower whose clock is stopped at 9:00 (no numerals), a tiled
+    spire. Front faces -Y; origin is the middle of the body at ground level."""
     s = scale
-    x, y, z = origin
-    objs = [K.box("BLD_townhall_far_body", (30 * s, 14 * s, 14 * s), (x, y, 7 * s), P["townhall_wall"]),
-            K.box("BLD_townhall_far_roof", (31 * s, 15 * s, 1.2 * s), (x, y, 14.6 * s), P["townhall_roof"]),
-            K.box("BLD_townhall_far_tower", (8 * s, 8 * s, 14 * s), (x, y, 21 * s), P["townhall_wall"]),
-            K.wedge("BLD_townhall_far_spire", 9 * s, 9 * s, 6 * s, (x, y, 28 * s), P["townhall_roof"]),
-            K.cyl("BLD_townhall_far_clock", 2.8 * s, 0.3 * s, (x, y - 4.1 * s, 22 * s), P["clock_face"],
-                  rot=(math.radians(90), 0, 0))]
-    for i in range(4):
-        objs.append(K.cyl(f"BLD_townhall_far_col{i}", 0.7 * s, 10 * s, (x - 9 * s + i * 6 * s, y - 7.5 * s, 5 * s),
-                          P["white"], segments=16))
+    x, cy, z = origin
+    W, D, H = 30 * s, 14 * s, 14 * s
+    y = cy - D / 2  # the front wall
+    wall, roof = P["townhall_wall"], "#3B7F94"
+    objs = [K.mbox("BLD_townhall_far_body", (W, D, H), (x, cy, z + H / 2), wall),
+            K.mbox("BLD_townhall_far_base", (W + 0.8 * s, D + 0.8 * s, 1.4 * s), (x, cy, z + 0.7 * s), "#C9C3B8"),
+            K.mbox("BLD_townhall_far_cornice", (W + 1.2 * s, D + 1.2 * s, 0.9 * s), (x, cy, z + H), "#FFFFFF"),
+            K.mbox("BLD_townhall_far_roof", (W + 0.4 * s, D + 0.4 * s, 1.0 * s), (x, cy, z + H + 0.9 * s), roof)]
+    for row in range(2):
+        for i in range(6):
+            wx = x - W / 2 + 2.5 * s + i * (W - 5 * s) / 5
+            if row == 0 and abs(wx - x) < 5 * s:
+                continue
+            objs += K.kit_window(f"townhall_far_r{row}w{i}", "tall", (wx, y - 0.05, z + (4.0 + row * 6.5) * s),
+                                 (1.8 * s, 2.2 * s))
+    # Portico: columns, beam, pediment.
+    pw = 14 * s
+    for i in range(6):
+        cx = x - pw / 2 + 0.8 * s + i * (pw - 1.6 * s) / 5
+        objs += [K.soft(K.cyl(f"BLD_townhall_far_col{i}", 0.6 * s, 10 * s, (cx, y - 3.5 * s, z + 5.4 * s),
+                              P["white"], segments=20)),
+                 K.mbox(f"BLD_townhall_far_colbase{i}", (1.6 * s, 1.6 * s, 0.5 * s), (cx, y - 3.5 * s, z + 0.25 * s),
+                        "#E6E2D8"),
+                 K.mbox(f"BLD_townhall_far_colcap{i}", (1.6 * s, 1.6 * s, 0.5 * s), (cx, y - 3.5 * s, z + 10.6 * s),
+                        "#E6E2D8")]
+    objs += [K.mbox("BLD_townhall_far_beam", (pw + 1.0 * s, 5.0 * s, 1.0 * s), (x, y - 2.0 * s, z + 11.3 * s),
+                    "#FFFFFF"),
+             K.wedge("BLD_townhall_far_pediment", 5.0 * s, pw + 1.6 * s, 3.4 * s, (x, y - 2.0 * s, z + 11.8 * s), wall,
+                     rot=(0, 0, math.radians(90))),
+             K.mbox("BLD_townhall_far_pediment_trim", (pw + 1.8 * s, 0.4 * s, 0.4 * s), (x, y - 4.6 * s, z + 11.9 * s),
+                    "#FFFFFF")]
+    # Clock tower and spire.
+    tz = z + H + 1.4 * s
+    objs += [K.mbox("BLD_townhall_far_tower", (8 * s, 8 * s, 12 * s), (x, cy, tz + 6 * s), wall),
+             K.mbox("BLD_townhall_far_tower_trim", (8.8 * s, 8.8 * s, 0.7 * s), (x, cy, tz + 12 * s), "#FFFFFF"),
+             K.soft(K.cyl("BLD_townhall_far_clock_rim", 3.2 * s, 0.4 * s, (x, cy - 4.1 * s, tz + 7 * s), "#F5C542",
+                          rot=(math.radians(90), 0, 0))),
+             K.soft(K.cyl("BLD_townhall_far_clock", 2.8 * s, 0.5 * s, (x, cy - 4.15 * s, tz + 7 * s), P["clock_face"],
+                          rot=(math.radians(90), 0, 0))),
+             # Hands stopped at 9:00: hour hand to the left, minute hand straight up.
+             K.mbox("BLD_townhall_far_hand_h", (1.8 * s, 0.12 * s, 0.3 * s), (x - 0.9 * s, cy - 4.45 * s, tz + 7 * s),
+                    "#26282E", bevel=0.03),
+             K.mbox("BLD_townhall_far_hand_m", (0.25 * s, 0.12 * s, 2.3 * s), (x, cy - 4.5 * s, tz + 8.15 * s),
+                    "#26282E", bevel=0.03),
+             K.wedge("BLD_townhall_far_spire", 9.4 * s, 9.4 * s, 6.5 * s, (x, cy, tz + 12.3 * s), roof),
+             K.blob("BLD_townhall_far_finial", 0.5 * s, (x, cy, tz + 19.2 * s), "#F5C542")]
     return objs
 
 
@@ -292,6 +330,177 @@ def build_townhall_clock():
     return {"wide": ((0, -20, 10), (0, 0, 13), 24), "medium": (nine["loc"], nine["target"], 35)}
 
 
+# ---------------------------------------------------------------- Dec 4 molds for the four Paste 4 sets
+# Rebuilt at town scale with the Drizzle-style kit (Set-Mold-Library.md). Marks stay at the origin so every
+# plate camera and stage rule keeps working; the slab top is SLAB_Z.
+
+SLAB_Z = 0.28
+
+
+def _shop(id_, x, wall, trim, awning=None, storeys=2, roof="flat", roof_color="#C4473A", y=25.0, w=14):
+    return K.kit_building({"id": id_, "footprint": (w, 10), "storeys": storeys, "wall": wall, "trim": trim,
+                           "roof": roof, "roof_color": roof_color, "door": "shop", "awning": awning, "sign": True,
+                           "window_xs": [-w * 0.28, w * 0.28], "door_x": 0.0, "ground_windows": False},
+                          origin=(x, y, 0)) + K.kit_storefront(f"{id_}_sf", w * 0.32, (x - w * 0.3, y - 5.05, 0)) + \
+        K.kit_storefront(f"{id_}_sf2", w * 0.32, (x + w * 0.3, y - 5.05, 0), goods=("cake",))
+
+
+def build_corner():
+    """The Corner (Main & 1st): wide slab sidewalk, Main St behind with a crosswalk whose paint stops halfway at a
+    hedge, a traffic light, shops across the street, 1st Ave running off to the town hall."""
+    K.box("SET_corner_ground", (160, 120, 0.1), (0, 30, -0.06), P["grass"], bevel=0)
+    K.kit_sidewalk("corner_main", (90, 10), (0, 0.5, 0))
+    K.kit_road("corner_main", 90, 10, (0, 10.5, 0), along="x")
+    K.kit_sidewalk("corner_far", (90, 5), (0, 18, 0))
+    K.kit_road("corner_1st", 70, 10, (24, 55.5, 0), along="y")
+    # The crosswalk paint stops halfway, at a hedge in the middle of the road.
+    for i in range(3):
+        K.box(f"STR_corner_stripe{i}", (3.4, 0.8, 0.04), (-6, 6.6 + i * 1.4, 0.03), P["white"], bevel=0.01)
+    K.kit_hedge("corner_median", 4, (-6, 11, 0), rot_z=90)
+    K.kit_traffic_light("corner", (4.5, 4.8, SLAB_Z))
+    _shop("corner_shop_a", -30, "#C9B8A3", "#FFFFFF", "#3B7F94")
+    _shop("corner_shop_b", -13, "#A9B7C6", "#FFFFFF", "#E8433F", storeys=3)
+    K.kit_building({"id": "corner_house_c", "footprint": (12, 10), "storeys": 2, "wall": "#D8C8A8",
+                    "roof": "gable", "roof_color": "#E0763A", "shutters": "#3B7F94", "flower_boxes": True},
+                   origin=(4, 25, 0))
+    _shop("corner_shop_d", 40, "#B9A6B8", "#FFFFFF", "#F5C542")
+    for k, x in enumerate((-22, -8, 12, 30)):
+        K.kit_lamp_post(f"corner_lamp{k}", (x, 4.8, SLAB_Z))
+    for k, x in enumerate((-36, -20, -2, 34)):
+        K.kit_tree(f"corner_far_tree{k}", 0.8, (x, 18.5, SLAB_Z))
+    K.kit_bench("corner_bench", (-15, 3.5, SLAB_Z))
+    K.kit_trash_can("corner_can", (-11.5, 3.6, SLAB_Z))
+    K.kit_hydrant("corner_hydrant", (8, 4.5, SLAB_Z))
+    K.kit_mailbox("corner_mail", (-25, 4.4, SLAB_Z), "#3B6FD8")
+    K.kit_planter_tree("corner_pl1", (14, -3.0, SLAB_Z))
+    K.kit_planter_tree("corner_pl2", (-18, -3.0, SLAB_Z))
+    K.kit_bike("corner_bike", (20, 2.5, SLAB_Z), "#E8433F", rot_z=80)
+    K.kit_car("corner_car1", (-28, 8.2, 0), "#E85D75", rot_z=90)
+    K.kit_car("corner_car2", (30, 12.8, 0), "#F5C542", rot_z=-90)
+    K.kit_car("corner_car3", (16, 8.2, 0), "#7EC8F2", rot_z=90)
+    _townhall((24, 104, 0), scale=0.6)
+    K.town_backdrop("corner", y_from=36, y_to=170, x_half=90, seed=13, street_x=24,
+                    clear=[(10, 40, 90, 120)])
+    return {"wide": ((0, -22, 8), (0, 8, 3), 24), "medium": ((0, -12, 3.2), (0, 0, 2.8), 30)}
+
+
+def build_bakery():
+    """Crumb & Sons (mold BAKERY_SHOP, exterior): two-storey shop with a striped awning, blank sign, display
+    windows full of bread and cakes, a delivery cart, bistro table, A-frame board, planters."""
+    K.box("SET_bakery_ground", (160, 120, 0.1), (0, 30, -0.06), P["grass"], bevel=0)
+    K.kit_sidewalk("bakery", (90, 14), (0, -2.5, 0))
+    K.kit_road("bakery", 90, 10, (0, -14.5, 0), along="x")
+    K.kit_building({"id": "bakery", "footprint": (18, 10), "storeys": 2, "wall": P["bakery_wall"],
+                    "trim": "#FFFFFF", "roof": "gable", "roof_color": "#E0763A", "door": "shop", "door_x": 5.0,
+                    "door_color": P["bakery_trim"], "awning": P["bakery_trim"], "sign": True,
+                    "window_xs": [-5, 5], "ground_windows": False, "flower_boxes": True, "chimney": True},
+                   origin=(0, 9.6, 0))
+    K.kit_storefront("bakery_display", 7.0, (-3.2, 4.55, 0))
+    _shop("bakery_nb_l", -19, "#A7D8F0", "#FFFFFF", "#3B7F94", y=9.6)
+    _shop("bakery_nb_r", 19, "#C9B6F2", "#FFFFFF", "#F5C542", y=9.6, storeys=1, roof="gable", roof_color="#3B7F94")
+    # The delivery cart, parked at an angle beside the front.
+    cart = [K.mbox("PRP_cart_body", (1.8, 1.2, 1.0), (0, 0, 0.9), "#B07D4F"),
+            K.soft(K.cyl("PRP_cart_wheel0", 0.45, 0.18, (-0.95, 0, 0.45), "#33333A", rot=(0, math.radians(90), 0))),
+            K.soft(K.cyl("PRP_cart_wheel1", 0.45, 0.18, (0.95, 0, 0.45), "#33333A", rot=(0, math.radians(90), 0))),
+            K.mbox("PRP_cart_handle", (1.6, 0.12, 0.12), (0, 1.1, 1.6), "#33333A", bevel=0.03)]
+    for k in range(4):
+        cart.append(C.make_sphere(f"PRP_cart_loaf{k}", (0.7, 0.4, 0.35), (-0.5 + (k % 2) * 0.9, -0.2 + (k // 2) * 0.4,
+                                                                          1.55), K.mat("#D9A05B"), K._coll))
+    pivot = bpy.data.objects.new("bakery_cart", None)
+    K._coll.objects.link(pivot)
+    for obj in cart:
+        obj.parent = pivot
+    pivot.location = (7.6, 1.6, SLAB_Z)
+    pivot.rotation_euler = (0, 0, math.radians(28))
+    K.kit_bistro_set("bakery_bistro", (-8.5, 1.5, SLAB_Z))
+    K.kit_aframe_sign("bakery_board", (2.8, 2.6, SLAB_Z))
+    K.kit_planter_tree("bakery_pl1", (-12.5, 3.2, SLAB_Z), 0.5)
+    K.kit_planter_tree("bakery_pl2", (12.0, 3.2, SLAB_Z), 0.5)
+    K.kit_flower_bed("bakery_fb", (-3.2, 3.4, SLAB_Z), w=6.0)
+    for k, x in enumerate((-22, 22)):
+        K.kit_lamp_post(f"bakery_lamp{k}", (x, -8.0, SLAB_Z))
+    K.kit_bench("bakery_bench", (-16, -6.5, SLAB_Z), rot_z=180)
+    K.kit_trash_can("bakery_can", (16, -7.5, SLAB_Z))
+    K.kit_bike("bakery_bike", (-27, 2.8, SLAB_Z), "#3FA34D", rot_z=80)
+    K.kit_car("bakery_car", (-10, -12.2, 0), "#3B6FD8", rot_z=90)
+    K.town_backdrop("bakery", y_from=22, y_to=160, x_half=90, seed=17)
+    return {"wide": ((0, -20, 6), (0, 4, 3.2), 24), "medium": ((0, -12, 3.0), (0, 0, 2.8), 30)}
+
+
+def build_green():
+    """Cuberton Green (mold PARK): grass, a path, the small pond with a stone rim and lily pads, the bench, blob
+    trees, flower beds, lamps, a picnic table, hedges, mountains behind (stage_shot)."""
+    K.box("SET_green_ground", (160, 140, 0.1), (0, 40, -0.06), P["grass"], bevel=0)
+    K.box("STR_green_path", (3.0, 60, 0.08), (0, 12, 0.04), "#E6D3A3", bevel=0.02)
+    K.box("STR_green_path_cross", (50, 3.0, 0.08), (0, 14, 0.04), "#E6D3A3", bevel=0.02)
+    # The pond (small and round, as the bible says) with a stone rim and lily pads.
+    K.soft(K.cyl("STR_green_pond", 1.8, 0.06, (3.6, 2.4, 0.04), P["water"], segments=32))
+    rnd = K._rnd("green_pond")
+    for k in range(14):
+        a = k * 2 * math.pi / 14
+        K.blob(f"STR_green_pond_stone{k}", rnd.uniform(0.32, 0.42),
+               (3.6 + math.cos(a) * 2.0, 2.4 + math.sin(a) * 2.0, 0.12), rnd.choice(("#C9CDD2", "#B7BCC3", "#D5D8DC")),
+               squash=0.6)
+    for k, (dx, dy) in enumerate(((-0.6, 0.4), (0.7, -0.3), (0.2, 0.9))):
+        K.soft(K.cyl(f"STR_green_lily{k}", 0.3, 0.04, (3.6 + dx, 2.4 + dy, 0.09), "#3FA34D", segments=16))
+    K.blob("STR_green_lily_flower", 0.12, (4.3, 2.1, 0.18), "#FFD3E0")
+    K.kit_bench("green_bench", (-4.2, 3.7, 0))
+    K.kit_trash_can("green_can", (-6.6, 3.8, 0))
+    for k, (x, y, sz) in enumerate(((9, 9, 1.2), (-10, 10, 1.4), (14, 18, 1.1), (-16, 22, 1.3), (7, 28, 1.5),
+                                    (-6, 30, 1.2), (18, 32, 1.3), (-20, 8, 1.0))):
+        K.kit_tree(f"green_tree{k}", sz, (x, y, 0), kind="pine" if k % 4 == 3 else "round")
+    for k, (x, y) in enumerate(((-3.5, 9.5), (5.5, 11.5), (-9, 15.8))):
+        K.kit_flower_bed(f"green_fb{k}", (x, y, 0), w=3.5)
+    for k, (x, y) in enumerate(((-9, -7), (2.6, 20), (-2.6, 34))):
+        K.kit_lamp_post(f"green_lamp{k}", (x, y, 0))
+    # Picnic table.
+    K.mbox("PRP_green_picnic_top", (4.0, 1.6, 0.25), (11, 5, 1.9), P["wood"])
+    for k, dy in enumerate((-1.2, 1.2)):
+        K.mbox(f"PRP_green_picnic_bench{k}", (4.0, 0.6, 0.2), (11, 5 + dy, 1.2), P["wood"])
+    for k, dx in enumerate((-1.6, 1.6)):
+        K.mbox(f"PRP_green_picnic_leg{k}", (0.25, 2.8, 1.8), (11 + dx, 5, 0.9), P["wood"])
+    K.kit_hedge("green_hedge_l", 10, (-22, 18, 0), rot_z=90)
+    K.kit_hedge("green_hedge_r", 10, (24, 18, 0), rot_z=90)
+    K.kit_fence("green_fence", 24, (0, 40, 0))
+    K.town_backdrop("green", y_from=44, y_to=170, x_half=90, seed=23)
+    return {"wide": ((0, -16, 6), (0, 4, 1.5), 24), "medium": ((0, -12, 2.8), (0, 0, 2.4), 30)}
+
+
+def build_townhall():
+    """Town Hall front (mold TOWN_HALL): the five wide steps (left of center) up to the platform and podium, the
+    raised base on the right with the dark recess and the locked green door, the columned hall and clock tower
+    behind, a checker-paved plaza with planters, flags, a fountain and lamps."""
+    K.box("SET_townhall_ground", (160, 140, 0.1), (0, 40, -0.06), P["grass"], bevel=0)
+    K.grid_slabs("STR_townhall_plaza", (56, 20), (0, -3, 0), 2.4, "#E9E2D3")
+    K.grid_slabs("STR_townhall_plaza_inlay", (16, 6), (-14, -6, 0.02), 2.0, "#C9B8A3")
+    K.grid_slabs("STR_townhall_plaza_inlay2", (16, 6), (16, -6, 0.02), 2.0, "#C9B8A3")
+    step_h, depth = 0.45, 1.0
+    for i in range(5):
+        top = (i + 1) * step_h
+        K.mbox(f"BLD_townhall_steps{i}", (8.0, 6 - i * depth, top), (-2.5, 3.0 + i * depth + (6 - i * depth) / 2.0,
+                                                                   top / 2.0), "#D9D4CC", bevel=0.05)
+    platform_top = 5 * step_h
+    K.mbox("BLD_townhall_platform", (16.0, 5.0, platform_top), (0, 10.5, platform_top / 2.0), "#D9D4CC")
+    K.mbox("PRP_townhall_podium", (1.4, 0.9, 1.3), (0, 9.4, platform_top + 0.65), "#7A4A21")
+    K.mbox("BLD_townhall_base", (4.5, 7.0, platform_top), (3.75, 6.5, platform_top / 2.0), "#C9C3B8")
+    K.box("BLD_townhall_recess", (1.5, 0.3, 1.95), (3.75, 2.92, 0.98), "#1E2024", bevel=0)
+    K.mbox("BLD_townhall_green_door", (1.25, 0.1, 1.75), (3.75, 2.82, 0.9), "#2E9E5B", bevel=0.02)
+    K.box("PRP_townhall_lock", (0.16, 0.08, 0.2), (3.35, 2.74, 0.9), "#F5C542", bevel=0.01)
+    _townhall((0, 23, platform_top - 0.2))
+    for k, x in enumerate((-9, 9)):
+        K.kit_flagpole(f"townhall_flag{k}", (x, 8.5, platform_top), ("#3B6FD8", "#E8433F")[k])
+    K.kit_fountain("townhall", (-17, -4, SLAB_Z))
+    for k, x in enumerate((-24, -10, 10, 24)):
+        K.kit_lamp_post(f"townhall_lamp{k}", (x, -11, SLAB_Z))
+    for k, x in enumerate((-12, 12, 20)):
+        K.kit_planter_tree(f"townhall_pl{k}", (x, 2.5, SLAB_Z), 0.55)
+    K.kit_bench("townhall_bench", (17, -2, SLAB_Z), rot_z=-90)
+    K.kit_flower_bed("townhall_fb", (8.5, 2.6, SLAB_Z), w=3.0)
+    K.kit_road("townhall", 90, 10, (0, -18, 0), along="x")
+    K.town_backdrop("townhall", y_from=40, y_to=170, x_half=90, seed=29, clear=[(-20, 20, 30, 60)])
+    return {"wide": ((0, -18, 6.5), (0, 6, 2.6), 24), "medium": ((0, -12, 3.0), (0, 0, 2.6), 30)}
+
+
 BUILDERS = {
     "main_street": build_main_street,
     "town_wide": build_town_wide,
@@ -299,7 +508,12 @@ BUILDERS = {
     "opal_porch": build_opal_porch,
     "narrator_house": build_narrator_house,
     "townhall_clock": build_townhall_clock,
+    "corner": build_corner,
+    "bakery": build_bakery,
+    "green": build_green,
+    "townhall": build_townhall,
 }
+MARK_Z = {"townhall_clock": -4.0, "corner": SLAB_Z, "bakery": SLAB_Z, "townhall": SLAB_Z}
 
 
 def build_one(set_id: str, spec: dict, out: str, fragments: str):
@@ -310,7 +524,7 @@ def build_one(set_id: str, spec: dict, out: str, fragments: str):
     scene.collection.children.link(coll)
     K.use_collection(coll)
     cams = BUILDERS[set_id]()
-    K.marks(coll, SET_MARKS[set_id], z=0.0 if set_id != "townhall_clock" else -4.0)
+    K.marks(coll, SET_MARKS.get(set_id, [(-1.7, 0.0), (1.7, 0.0), (0.0, 2.2)]), z=MARK_Z.get(set_id, 0.0))
     made = {}
     for name in ("wide", "medium"):
         loc, target, lens = cams[name]

@@ -183,12 +183,13 @@ BUILD_SPEC = {
 }
 
 # Location builds live in blender/build_sets.py (one builder per bible id).
-SET_BUILDERS = ("corner", "bakery", "green", "townhall", "welcome_sign")
+SET_BUILDERS = ("welcome_sign",)
 # Paste 8 props (blender/props_lib.py builds them; build_props.py saves and previews them).
 PROP_IDS = ("pct_tag", "chance_button", "role_title", "knife", "wand", "toy_gun", "ticket_pad", "ticket", "sweater",
             "needles", "word_bubble", "empty_bubble", "thesaurus", "word_cards", "old_sandwich", "pillows", "whistle")
 # Paste 8: the bigger town (blender/build_sets_town.py).
-TOWN_SET_BUILDERS = ("main_street", "town_wide", "barbershop", "opal_porch", "narrator_house", "townhall_clock")
+TOWN_SET_BUILDERS = ("main_street", "town_wide", "barbershop", "opal_porch", "narrator_house", "townhall_clock",
+                     "corner", "bakery", "green", "townhall")
 
 
 class BuildError(RuntimeError):
