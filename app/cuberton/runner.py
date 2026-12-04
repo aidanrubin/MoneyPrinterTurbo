@@ -103,7 +103,14 @@ def stage_voiceover(ctx: dict):
 
 
 def stage_captions(ctx: dict):
-    _not_implemented("captions")
+    from app.cuberton import captions, script
+
+    if "narration_file" not in ctx:
+        raise RuntimeError("no narration in the run context; the voiceover stage must run first")
+    ctx.update(captions.run(
+        ctx["narration_file"], ctx["work_dir"], ctx["episode"], script.premise_line(ctx["episode"]),
+        ctx["script"], ctx["narration_duration"],
+    ))
 
 
 def stage_visuals(ctx: dict):
@@ -148,6 +155,9 @@ def stage_visuals(ctx: dict):
             f"(work order: {shot_list}):\n" + "\n".join(f"  - {p}" for p in problems)
         )
 
+    from app.cuberton.episodes import peak_beat
+
+    peak = peak_beat(episode)
     entries = []
     for i, beat in enumerate(beats):
         k = shots.beat_no(beat, i)
@@ -163,6 +173,7 @@ def stage_visuals(ctx: dict):
             "location": beat["location"],
             "source": source,
             "loop_of": 1 if k == loop else None,
+            "peak_beat": k == peak,
         })
     shots_file = os.path.join(ctx["work_dir"], "shots.json")
     with open(shots_file, "w", encoding="utf-8") as f:
@@ -173,7 +184,15 @@ def stage_visuals(ctx: dict):
 
 
 def stage_compose(ctx: dict):
-    _not_implemented("compose")
+    from app.cuberton import compose
+
+    for key in ("shots_file", "captions_ass", "narration_file", "chant_file"):
+        if key not in ctx:
+            raise RuntimeError(f"'{key}' missing from the run context; earlier stages must run first")
+    bed = ctx.get("bed") or settings.bed_file() or None
+    if bed:
+        bed = settings.resolve_path(bed)
+    ctx.update(compose.compose(ctx, bed_file=bed))
 
 
 def stage_qc(ctx: dict):
@@ -196,11 +215,11 @@ _STAGE_FUNCS = {
 }
 
 
-def run_episode(episode_no: int, stop_at: str | None = None) -> dict:
+def run_episode(episode_no: int, stop_at: str | None = None, bed: str | None = None) -> dict:
     if stop_at is not None and stop_at not in STAGES:
         raise ValueError(f"invalid stop_at '{stop_at}', expected one of {STAGES}")
 
-    ctx = {"episode_no": episode_no, "skipped": []}
+    ctx = {"episode_no": episode_no, "skipped": [], "bed": bed}
     logger.info(f"start cuberton episode: {episode_no}, stop_at: {stop_at}")
     for stage in STAGES:
         logger.info(f"## cuberton stage: {stage}")

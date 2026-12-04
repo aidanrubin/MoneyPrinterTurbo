@@ -108,6 +108,11 @@ def _validate_episode(ep, index: int, bible: Bible, path: str) -> dict:
             if not _nonempty_str(ep.get(name)):
                 fail(f"refuse-variant episode is missing required string field '{name}'")
 
+    beat_numbers = [b.get("beat", i + 1) for i, b in enumerate(beats)]
+    for name in ("peak_beat", "stamp_beat"):
+        if name in ep and ep[name] not in beat_numbers:
+            fail(f"field '{name}' must be one of the episode's beat numbers {beat_numbers}, got {ep[name]!r}")
+
     if "script_override" in ep and not _nonempty_str(ep["script_override"]):
         fail("field 'script_override' must be a non-empty string when present")
 
@@ -142,3 +147,24 @@ def get_episode(episode_no: int, path: str | None = None, bible: Bible | None = 
     if episode_no not in episodes:
         raise EpisodeError(f"episode {episode_no} not found in {settings.resolve_path(path or settings.episodes_file())}")
     return episodes[episode_no]
+
+
+# Skeleton section that marks the peak beat for each shape (when beats carry
+# "section" tags): the solo-skill test, the social third mobilization, the
+# two-faction conflict.
+_PEAK_SECTION = {"solo-skill": ("test", 1), "social": ("attempts", 3), "two-faction": ("conflict", 1)}
+
+
+def peak_beat(episode: dict) -> int:
+    """The test/peak beat: from section tags if the beats carry them, else the
+    episode's 'peak_beat' field. Fails loudly when neither says."""
+    section, nth = _PEAK_SECTION[episode["shape"]]
+    tagged = [b.get("beat", i + 1) for i, b in enumerate(episode["beats"]) if b.get("section") == section]
+    if len(tagged) >= nth:
+        return tagged[nth - 1]
+    if "peak_beat" in episode:
+        return episode["peak_beat"]
+    raise EpisodeError(
+        f"episode {episode['episode_no']}: cannot tell the peak beat; tag beats with section "
+        f"'{section}' or set 'peak_beat'"
+    )

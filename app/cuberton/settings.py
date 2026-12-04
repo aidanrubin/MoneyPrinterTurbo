@@ -14,6 +14,7 @@ _DEFAULTS = {
     "assets_dir": "assets/cuberton",
     "output_dir": "storage/cuberton/output",
     "caption_style": "yellow",
+    "bed_file": "",
 }
 
 
@@ -57,6 +58,11 @@ def output_dir() -> str:
 
 def caption_style() -> str:
     return str(_get("caption_style"))
+
+
+def bed_file() -> str:
+    """Optional music bed; empty (the default) means no music input at all."""
+    return str(_get("bed_file") or "").strip()
 
 
 def resolve_path(path: str) -> str:

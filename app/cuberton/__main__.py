@@ -1,6 +1,6 @@
 """CLI for the cuberton mode.
 
-python -m app.cuberton --episode N [--stop-at STAGE]
+python -m app.cuberton --episode N [--stop-at STAGE] [--bed PATH]
 python -m app.cuberton --check-setup
 python -m app.cuberton --build-pack
 python -m app.cuberton --make-sample-dropins N
@@ -30,6 +30,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=STAGES,
         default=None,
         help="with --episode: stop after this stage (pipeline order: " + " -> ".join(STAGES) + ")",
+    )
+    parser.add_argument(
+        "--bed",
+        metavar="PATH",
+        default=None,
+        help="with --episode: optional music bed for the compose stage (overrides [cuberton] bed_file)",
     )
     return parser
 
@@ -63,7 +69,7 @@ def main(argv=None) -> int:
 
     if args.episode < 1:
         parser.error("--episode must be 1 or greater")
-    run_episode(args.episode, stop_at=args.stop_at)
+    run_episode(args.episode, stop_at=args.stop_at, bed=args.bed)
     return 0
 
 

@@ -8,6 +8,8 @@
       "shape": "solo-skill",
       "exception_cast_id": "narrator_extra",
       "chant_word": "HUSS",
+      "peak_beat": 11,
+      "stamp_beat": 13,
       "stat_card": {"type": "sign", "lines": ["CUBERTON", "POPULATION 214", "JUGGLERS: 213"]},
       "cameos": ["bruno", "brick", "pip", "pearl", "wren", "sal", "fern", "dog"],
       "beats": [

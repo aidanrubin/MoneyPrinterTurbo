@@ -908,6 +908,9 @@ town_bible_file = "cuberton_town_bible.json"
 assets_dir = "assets/cuberton"
 output_dir = "storage/cuberton/output"
 caption_style = "yellow"
+# Optional user-supplied music bed, mixed low (0.15) under the narration.
+# Leave empty: by default the episode has NO music (attach the song in-app instead).
+bed_file = ""
 
 [fish_audio]
 # Fish Audio TTS service: https://fish.audio
