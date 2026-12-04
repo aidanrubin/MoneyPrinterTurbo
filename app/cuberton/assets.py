@@ -64,6 +64,34 @@ def location_files(location_id: str) -> list[str]:
     return [set_blend(location_id)] + [plate_path(location_id, cam) for cam in SET_CAMERAS]
 
 
+# Paste 8 and 9 additions.
+def prop_files() -> list[str]:
+    from app.cuberton.blender_build import PROP_IDS
+
+    return [os.path.join(assets_root(), "props", f"{p}.blend") for p in PROP_IDS] + \
+           [os.path.join(assets_root(), "props", p, "front.png") for p in PROP_IDS]
+
+
+def fx_files() -> list[str]:
+    return [os.path.join(assets_root(), "fx", "poof.mov"), os.path.join(assets_root(), "fx", "pop_in.blend")]
+
+
+def plate_still(plate_id: str) -> str:
+    return os.path.join(assets_root(), "plates", f"{plate_id}.png")
+
+
+def plate_files() -> list[str]:
+    from app.cuberton.shot_types import PLATES
+
+    return [plate_still(p) for p in PLATES]
+
+
+def sfx_files() -> list[str]:
+    from app.cuberton import sfx
+
+    return sfx.sfx_files()
+
+
 def pack_files(bible: Bible) -> list[str]:
     files = []
     for char_id in bible.cast_ids():
@@ -71,6 +99,7 @@ def pack_files(bible: Bible) -> list[str]:
     for loc_id in bible.location_ids():
         files += location_files(loc_id)
     files.append(welcome_sign_path())
+    files += prop_files() + fx_files() + plate_files() + sfx_files()
     files.append(manifest_path())
     return files
 
@@ -89,8 +118,25 @@ def build_pack(bible: Bible | None = None) -> list[str]:
     missing = ensure_pack(bible)
     if not missing:
         return []
+    from app.cuberton import sfx
+
+    sfx.build_missing()
+    missing = ensure_pack(bible)
+    if not missing:
+        return []
     missing_chars = [c for c in bible.cast_ids() if any(p in missing for p in character_files(c))]
     missing_sets = [l for l in bible.location_ids() if any(p in missing for p in location_files(l))]
     if welcome_sign_path() in missing:
         missing_sets.append(WELCOME_SIGN)
-    return blender_build.build(bible, missing_chars, missing_sets)
+    extras = []
+    from app.cuberton.blender_build import PROP_IDS
+
+    props = [p for p in PROP_IDS if any(f in missing for f in (
+        os.path.join(assets_root(), "props", f"{p}.blend"), os.path.join(assets_root(), "props", p, "front.png")))]
+    if props:
+        extras.append(("build_props.py", "props", ["--what", "props", "--only", ",".join(props)]))
+    if any(f in missing for f in fx_files()):
+        extras.append(("build_props.py", "poof fx", ["--what", "fx"]))
+    if any(f in missing for f in plate_files()):
+        extras.append(("build_props.py", "plate stills", ["--what", "plates"]))
+    return blender_build.build(bible, missing_chars, missing_sets, extras)

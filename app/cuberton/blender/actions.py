@@ -1,0 +1,235 @@
+"""The action library (Paste 11 Step A). Runs inside Blender.
+
+Stiff, snappy, toy-like motion: few keys, held poses, CONSTANT or short
+linear in-betweens, no realistic follow-through. Every action works on every
+cast rig because they share bone names (Hips, Torso, Head, Arm.L, Arm.R,
+Leg.L, Leg.R); the dog rig has Body and Head.
+
+Axis notes (measured on the Paste 4 rigs): an arm or leg bone points down,
+so rotation X = -90 swings it forward toward the camera, Z = +90 (Arm.R) or
+-90 (Arm.L) swings it out to the side; the head bone points up, so X = +30
+tips the face down and Y turns the head left/right.
+"""
+
+import math
+import random
+
+R = math.radians
+
+ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head_right", "look_down", "look_up",
+                "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
+                "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
+                "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up")
+
+
+def _pb(rig, name):
+    pb = rig.pose.bones.get(name)
+    if pb is not None:
+        pb.rotation_mode = "XYZ"
+    return pb
+
+
+def _key_rot(rig, bone, frame, x=0.0, y=0.0, z=0.0):
+    pb = _pb(rig, bone)
+    if pb is None:
+        return
+    pb.rotation_euler = (R(x), R(y), R(z))
+    pb.keyframe_insert("rotation_euler", frame=frame)
+
+
+def _key_loc(rig, bone, frame, x=0.0, y=0.0, z=0.0):
+    pb = rig.pose.bones.get(bone)
+    if pb is None:
+        return
+    pb.location = (x, y, z)
+    pb.keyframe_insert("location", frame=frame)
+
+
+def _hold(rig, bone, start, end, **rot):
+    _key_rot(rig, bone, start, **rot)
+    _key_rot(rig, bone, end, **rot)
+
+
+def _loop(rig, bone, start, end, period, poses, fps):
+    """Alternate between poses every period/len(poses) seconds (held, snappy)."""
+    step = max(1, int(round(period * fps / len(poses))))
+    f, i = start, 0
+    while f <= end:
+        _key_rot(rig, bone, f, **poses[i % len(poses)])
+        f += step
+        i += 1
+
+
+def _bob(rig, start, end, fps, amp=0.04, period=1.0, bone="Hips"):
+    step = max(1, int(period * fps / 2))
+    f, up = start, False
+    while f <= end:
+        _key_loc(rig, bone, f, 0, amp if up else 0.0, 0)  # bone-local Y is world up for Hips
+        f += step
+        up = not up
+
+
+def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
+    """Key one action on a rig between frames start and end."""
+    end = max(end, start + 1)
+    dog = rig.pose.bones.get("Body") is not None
+    rnd = random.Random(seed)
+    a = act
+    if a in ("idle",):
+        _bob(rig, start, end, fps, 0.035, rnd.uniform(0.9, 1.3), "Body" if dog else "Hips")
+    elif a in ("idle_still", "stare"):
+        for b in ("Head",):
+            _hold(rig, b, start, end)
+    elif a in ("walk_cycle", "run"):
+        period = 0.6 if a == "walk_cycle" else 0.36
+        sw = 30 if a == "walk_cycle" else 45
+        _loop(rig, "Leg.L", start, end, period, [{"x": sw}, {"x": -sw}], fps)
+        _loop(rig, "Leg.R", start, end, period, [{"x": -sw}, {"x": sw}], fps)
+        _loop(rig, "Arm.L", start, end, period, [{"x": -sw * 0.8}, {"x": sw * 0.8}], fps)
+        _loop(rig, "Arm.R", start, end, period, [{"x": sw * 0.8}, {"x": -sw * 0.8}], fps)
+        # Move along the rig's own right-to-left line (screen left from the camera's view).
+        speed = 1.6 if a == "walk_cycle" else 3.2
+        loc0 = rig.location.copy()
+        rig.keyframe_insert("location", frame=start)
+        import mathutils
+
+        dirv = rig.matrix_world.to_3x3() @ mathutils.Vector((1, 0, 0))
+        rig.location = loc0 + dirv * speed * (end - start) / fps
+        rig.keyframe_insert("location", frame=end)
+        rig.location = loc0
+    elif a in ("turn_head_left", "turn_head_right"):
+        y = 35 if a == "turn_head_left" else -35
+        _key_rot(rig, "Head", start)
+        _key_rot(rig, "Head", start + int(0.15 * fps), y=y)
+        _key_rot(rig, "Head", end, y=y)
+    elif a == "look_down":
+        _key_rot(rig, "Head", start)
+        _key_rot(rig, "Head", start + int(0.15 * fps), x=28)
+        _key_rot(rig, "Head", end, x=28)
+    elif a == "look_up":
+        _key_rot(rig, "Head", start)
+        _key_rot(rig, "Head", start + int(0.15 * fps), x=-22)
+        _key_rot(rig, "Head", end, x=-22)
+    elif a == "point":
+        _key_rot(rig, "Arm.R", start)
+        _key_rot(rig, "Arm.R", start + int(0.12 * fps), x=-90, z=12)
+        _key_rot(rig, "Arm.R", end, x=-90, z=12)
+    elif a == "shrug":
+        for side, z in (("Arm.R", 35), ("Arm.L", -35)):
+            _key_rot(rig, side, start)
+            _key_rot(rig, side, start + int(0.15 * fps), x=-30, z=z)
+            _key_rot(rig, side, end, x=-30, z=z)
+        _key_rot(rig, "Head", start + int(0.15 * fps), z=10)
+    elif a == "wave":
+        _key_rot(rig, "Arm.R", start)
+        _loop(rig, "Arm.R", start + int(0.1 * fps), end, 0.5, [{"x": -10, "z": 150}, {"x": -10, "z": 120}], fps)
+    elif a in ("talk_gesture",):
+        _loop(rig, "Arm.R", start, end, 0.8, [{"x": -45}, {"x": -60, "z": 15}], fps)
+    elif a == "talk":
+        _loop(rig, "Head", start, end, 0.5, [{"x": -4}, {"x": 4}], fps)
+    elif a == "nod":
+        _loop(rig, "Head", start, end, 0.6, [{"x": 18}, {"x": -3}], fps)
+    elif a == "sleep":
+        if dog:
+            _hold(rig, "Head", start, end, x=-20)
+        else:
+            _hold(rig, "Head", start, end, x=32, z=12)
+            _hold(rig, "Torso", start, end, x=8)
+            _hold(rig, "Arm.R", start, end, z=-6)
+            _hold(rig, "Arm.L", start, end, z=6)
+        _bob(rig, start, end, fps, 0.05, 2.0, "Body" if dog else "Hips")
+    elif a == "sit":
+        _hold(rig, "Leg.L", start, end, x=-90)
+        _hold(rig, "Leg.R", start, end, x=-90)
+        _key_loc(rig, "Hips", start, 0, -0.9, 0)
+        _key_loc(rig, "Hips", end, 0, -0.9, 0)
+    elif a in ("jump", "cheer", "dice_ears_up"):
+        if a == "cheer":
+            _hold(rig, "Arm.R", start, end, z=160)
+            _hold(rig, "Arm.L", start, end, z=-160)
+        if a == "dice_ears_up":
+            _key_rot(rig, "Head", start)
+            _key_rot(rig, "Head", start + int(0.1 * fps), x=-25 if not dog else 0, z=0)
+            _hold(rig, "Head", start + int(0.1 * fps), end, x=-25 if not dog else 0)
+        bone = "Body" if dog else "Hips"
+        mid = start + int(0.2 * fps)
+        _key_loc(rig, bone, start, 0, 0, 0)
+        _key_loc(rig, bone, mid, 0, 0.9 if not dog else 0.35, 0)
+        _key_loc(rig, bone, mid + int(0.2 * fps), 0, 0, 0)
+    elif a == "fall_over":
+        rig.keyframe_insert("rotation_euler", frame=start)
+        rz = rig.rotation_euler.copy()
+        rig.rotation_euler = (R(-88), rz.y, rz.z)
+        rig.keyframe_insert("rotation_euler", frame=start + int(0.25 * fps))
+        rig.keyframe_insert("rotation_euler", frame=end)
+        rig.rotation_euler = rz
+    elif a == "pet":
+        _hold(rig, "Torso", start, end, x=30)
+        _loop(rig, "Arm.R", start, end, 0.5, [{"x": -60}, {"x": -40}], fps)
+    elif a in ("hold_item",):
+        _hold(rig, "Arm.R", start, end, x=-70)
+    elif a in ("lift_overhead",):
+        for side in ("Arm.R", "Arm.L"):
+            _key_rot(rig, side, start, x=-60)
+            _key_rot(rig, side, start + int(0.3 * fps), x=-170)
+            _key_rot(rig, side, end, x=-170)
+    elif a == "place_on":
+        for side in ("Arm.R", "Arm.L"):
+            _key_rot(rig, side, start, x=-150)
+            _key_rot(rig, side, start + int(0.35 * fps), x=-80)
+            _key_rot(rig, side, end, x=-80)
+    elif a == "write_ticket":
+        _hold(rig, "Arm.L", start, end, x=-55)
+        _loop(rig, "Arm.R", start, end, 0.3, [{"x": -60, "z": 4}, {"x": -55, "z": -4}], fps)
+        _hold(rig, "Head", start, end, x=20)
+    elif a == "snip":
+        _loop(rig, "Arm.R", start, end, 0.35, [{"x": -120}, {"x": -110, "z": 8}], fps)
+    elif a == "knit":
+        _loop(rig, "Arm.R", start, end, 0.4, [{"x": -70, "z": -10}, {"x": -60, "z": -4}], fps)
+        _loop(rig, "Arm.L", start, end, 0.4, [{"x": -60, "z": 4}, {"x": -70, "z": 10}], fps)
+        _hold(rig, "Head", start, end, x=18)
+    elif a == "dice_wag":
+        _loop(rig, "Body", start, end, 0.25, [{"z": 7}, {"z": -7}], fps)
+        _bob(rig, start, end, fps, 0.08, 0.5, "Body")
+    elif a == "dice_sit":
+        _hold(rig, "Body", start, end, x=-18)
+    elif a == "lean_in":
+        _key_rot(rig, "Torso", start)
+        _key_rot(rig, "Torso", start + int(0.25 * fps), x=18)
+        _key_rot(rig, "Torso", end, x=18)
+    elif a == "clap":
+        _loop(rig, "Arm.R", start, end, 0.3, [{"x": -70, "z": -20}, {"x": -70, "z": 5}], fps)
+        _loop(rig, "Arm.L", start, end, 0.3, [{"x": -70, "z": 20}, {"x": -70, "z": -5}], fps)
+    elif a == "flip_book":
+        _hold(rig, "Arm.L", start, end, x=-60)
+        _loop(rig, "Arm.R", start, end, 0.5, [{"x": -60, "z": -30}, {"x": -60, "z": 20}], fps)
+    elif a == "drop":
+        _key_rot(rig, "Arm.R", start, x=-70)
+        _key_rot(rig, "Arm.L", start, x=-70)
+        _key_rot(rig, "Arm.R", start + int(0.15 * fps), x=0)
+        _key_rot(rig, "Arm.L", start + int(0.15 * fps), x=0)
+    elif a == "hands_up":
+        _hold(rig, "Arm.R", start, end, z=165)
+        _hold(rig, "Arm.L", start, end, z=-165)
+    else:
+        raise KeyError(a)
+    _stepped(rig)
+
+
+def _stepped(rig):
+    """Toy look: snappy linear in-betweens (no ease-in/out follow-through)."""
+    ad = rig.animation_data
+    if not ad or not ad.action:
+        return
+    act = ad.action
+    curves = []
+    try:
+        curves = list(act.fcurves)
+    except (AttributeError, TypeError):
+        for layer in getattr(act, "layers", []):
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    curves += list(bag.fcurves)
+    for fc in curves:
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR"

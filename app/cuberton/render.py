@@ -1,0 +1,402 @@
+"""Automatic shot renderer, project side (Paste 11 Steps B and C).
+
+The visuals stage for schema 2 episodes. For each shot in order:
+1. a hand-made drop-in assets/cuberton/epNNN/shot_KK.(mp4|png) wins;
+2. else overrides/epNNN.json may point the shot at a drop-in or change its
+   camera offset, lens, actions or timing;
+3. else Blender renders it (blender/stage_shot.py) from the beat data.
+
+Renders are cached by a hash of (shot job, set file checksum, action library
+version, render settings); a second identical run re-renders nothing. Each
+render becomes a contract clip (1080x1920, H.264, 30 fps) with its sidecar.
+Writes the shot list work order and a numbered contact sheet.
+"""
+
+import hashlib
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import time
+
+from loguru import logger
+from PIL import Image, ImageDraw, ImageFont
+
+from app.cuberton import assets, settings, shot_types
+from app.cuberton.blender_build import BUILD_SPEC, R6, LOOK, _run_blender
+
+ACTION_LIB_VERSION = "1"
+WIDTH, HEIGHT, FPS = 1080, 1920, 30
+PREVIEW_SCALE, PREVIEW_FPS, PREVIEW_SAMPLES = 0.5, 15, 4
+
+# Paste 11 Step B.3: the fixed verb table (action text -> action), first match wins.
+VERB_TABLE = [
+    (r"writes? (a )?ticket|ticket", "write_ticket"),
+    (r"trims?|snips?", "snip"),
+    (r"knits?", "knit"),
+    (r"pets?|pats?", "pet"),
+    (r"sleep|asleep|sleeping", "sleep"),
+    (r"lifts?", "lift_overhead"),
+    (r"sets? .* on|moves? .* onto|moves? onto", "place_on"),
+    (r"looks? down|looking down", "look_down"),
+    (r"turns? (to look|their heads|heads)|town turns|turns", "turn_head_left"),
+    (r"holds?|holding", "hold_item"),
+    (r"stands? still|standing still|still", "idle_still"),
+    (r"walks?|walking|strolls?", "walk_cycle"),
+    (r"runs?|running|rush", "run"),
+    (r"points?|pointing", "point"),
+    (r"waves?|waving", "wave"),
+    (r"nods?|nodding", "nod"),
+    (r"talks?|says|said|opens? (their|his|her|my) mouth|speaks?", "talk"),
+    (r"bark", "dice_wag"),
+    (r"tail", "dice_wag"),
+    (r"ears? (go )?up", "dice_ears_up"),
+    (r"jumps?|hops?", "jump"),
+    (r"falls?|fall over", "fall_over"),
+    (r"shrugs?", "shrug"),
+    (r"flips?|flipping", "flip_book"),
+    (r"drops?", "drop"),
+    (r"hands up|puts? (her|his|their) hands up", "hands_up"),
+    (r"stares?|looks? (right )?(at|into) the camera", "stare"),
+    (r"leans?", "lean_in"),
+    (r"claps?|cheers?", "cheer"),
+    (r"sits?|rocking|rocks", "sit"),
+]
+
+
+class RenderError(RuntimeError):
+    pass
+
+
+def derive_actions(text: str, cast: list[str], seconds: float, warnings: list) -> list[dict]:
+    """Action text -> [{who, act, start, end}] for the shot's cast (first verb wins).
+    Unknown verb: idle plus a warning, never a crash."""
+    text_l = (text or "").lower()
+    act = None
+    for pattern, name in VERB_TABLE:
+        if re.search(pattern, text_l):
+            act = name
+            break
+    out = []
+    for i, who in enumerate(cast):
+        a = act
+        if who == "dog":
+            a = "dice_ears_up" if act == "dice_ears_up" else ("sleep" if act == "sleep" else "dice_wag")
+        elif who == "narrator_extra" and act in (None, "idle"):
+            a = "idle_still"
+        elif act is None:
+            a = "idle"
+        if act is None and i == 0 and text_l.strip():
+            warnings.append(f"no verb in the table for {text!r}; using idle")
+        if i > 0 and a in ("write_ticket", "snip", "knit", "lift_overhead", "place_on", "pet", "flip_book") \
+                and who not in text_l:
+            a = "idle"  # the verb belongs to the lead; others stand by
+        out.append({"who": who, "act": a, "start": 0.0, "end": seconds})
+    return out
+
+
+def episode_out_dir(episode_no: int) -> str:
+    return os.path.join(assets.assets_root(), f"ep{episode_no:03d}")
+
+
+def dropin_for(episode_no: int, k: int) -> str | None:
+    for ext in (".mp4", ".png"):
+        p = os.path.join(episode_out_dir(episode_no), f"shot_{k:02d}{ext}")
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _checksum(path: str) -> str:
+    h = hashlib.sha1()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()[:16]
+
+
+def _faces_dir(char_id: str) -> str:
+    return os.path.join(assets.char_dir(char_id), "faces")
+
+
+GENERATED_DIR = "_generated"
+EXTRA_SKIN = ("#F0C8A0", "#E8B08A", "#C68863", "#9A6B4F", "#7A4A21", "#5C3A21")
+EXTRA_SHIRT = ("#A8E6CF", "#FFD3E0", "#B5D8FF", "#FFF1C1", "#FFB38A", "#C9B6F2", "#E85D75", "#3B5B8C", "#3FA34D")
+EXTRA_LEGS = ("#33333A", "#3B5B8C", "#5C3A21", "#26282E")
+
+
+def generated_faces(mouth: str = "flat") -> tuple[str, str]:
+    """A face decal + swap set for generated townsfolk (written once)."""
+    from app.cuberton import faces
+
+    d = os.path.join(assets.masters_dir(), GENERATED_DIR, mouth)
+    os.makedirs(os.path.join(d, "faces"), exist_ok=True)
+    decal = os.path.join(d, "face_decal.png")
+    if not os.path.exists(decal):
+        faces.draw_face(mouth, "neutral").save(decal)
+    faces.render_swap_set(d, mouth)
+    return decal, os.path.join(d, "faces")
+
+
+def extra_spec(seed: int) -> dict:
+    rnd = random.Random(seed)
+    skin = rnd.choice(EXTRA_SKIN)
+    shirt = rnd.choice(EXTRA_SHIRT)
+    hair = rnd.choice(("#23272E", "#5C3A21", "#8B5A3C", "#E8C27A"))
+    return {"mouth": rnd.choice(("smile", "flat", "small_smile")),
+            "height_scale": rnd.uniform(0.9, 1.05),
+            "colors": {"head": skin, "torso": shirt, "arms": shirt, "legs": rnd.choice(EXTRA_LEGS)},
+            "parts": [{"name": "hair", "shape": "box", "size": [1.25, 1.25, rnd.choice((0.3, 0.5, 0.8))],
+                       "color": hair, "anchor": "head_top", "bone": "Head"}]}
+
+
+MURDERER_SPEC = {"mouth": "flat", "colors": {"head": "#5A5F66", "torso": "#2A2D33", "arms": "#2A2D33", "legs": "#1E2024"},
+                 "parts": [{"name": "hood", "shape": "box", "size": [1.4, 1.4, 1.3], "color": "#2A2D33",
+                            "anchor": "head_top", "offset": [0, 0.1, -0.9], "bone": "Head"}]}
+
+
+def cast_members(cast: list[str], shot_index: int, crowd_size: int, registry_chars: dict) -> list[dict]:
+    members = []
+    ids = list(cast)
+    if "fern" in ids and "dog" in ids:
+        ids.remove("dog")  # Willa's master already walks Dice
+    for c in ids:
+        if c in ("extra", "crowd", "murderer"):
+            n = crowd_size if c == "crowd" else 1
+            for j in range(n):
+                spec = MURDERER_SPEC if c == "murderer" else extra_spec(shot_index * 101 + j)
+                decal, faces_dir = generated_faces(spec["mouth"])
+                uid = c if c == "murderer" else f"{c}{j}"
+                members.append({"id": c, "uid": uid, "generated": True, "spec": spec, "r6": R6,
+                                "face_png": decal, "faces_dir": faces_dir})
+            continue
+        if c in registry_chars:  # approved new characters (Paste 15)
+            members.append(registry_chars[c])
+            continue
+        members.append({"id": c, "uid": c, "blend": assets.char_blend(c), "collection": f"CHAR_{c}",
+                        "rig": f"RIG_{c}", "faces_dir": _faces_dir(c),
+                        "expression": "deadpan" if c == "narrator_extra" else "neutral"})
+    return members
+
+
+def plate_for(shot: dict) -> str:
+    if shot.get("plate"):
+        return shot["plate"]
+    return shot_types.LOCATION_PLATE.get(shot["location"], "corner_wide")
+
+
+def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overrides: dict, registry_chars: dict) -> dict:
+    from app.cuberton.blender.plates import PLATE_CAMERAS
+
+    plate_id = plate_for(shot)
+    cam = PLATE_CAMERAS[plate_id]
+    set_id = cam["set"] if shot.get("location") in (None, cam["set"]) else shot["location"]
+    if set_id != cam["set"]:
+        plate_id = shot_types.LOCATION_PLATE.get(set_id, plate_id)
+        cam = PLATE_CAMERAS[plate_id]
+    fps = PREVIEW_FPS if preview else settings.render_fps()
+    pad = 0.0 if preview else float(getattr(settings, "shot_padding", lambda: 1.0)())
+    dur = float(shot["duration"])
+    frames = max(2, int(round((dur + 2 * pad) * fps)) + 1)
+    scale = PREVIEW_SCALE if preview else settings.render_scale()
+    warnings = []
+    cast = [c for c in shot.get("cast", [])]
+    crowd = int(shot.get("crowd", 6))
+    members = cast_members(cast, shot["index"], crowd, registry_chars)
+    actions = shot.get("actions") or derive_actions(shot.get("action", ""), [m["uid"] for m in members], dur, warnings)
+    for m in members:
+        if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
+            actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
+    expressions = dict(shot.get("expressions", {}))
+    for a in actions:
+        if a["act"] == "sleep":
+            expressions.setdefault(a["who"], "sleeping")
+        if a["act"] == "talk":
+            expressions.setdefault(a["who"], "talk")
+    props = []
+    for p in shot.get("props", []):
+        p = {"id": p} if isinstance(p, str) else dict(p)
+        props.append(p)
+    focus = shot.get("focus")
+    if not focus:
+        named = [m["uid"] for m in members if m["id"] not in ("crowd", "extra")]
+        focus = named[0] if named else (members[0]["uid"] if members else None)
+    other = shot.get("other")
+    if not other and shot.get("shot") == "OVER-SHOULDER":
+        rest = [m["uid"] for m in members if m["uid"] != focus]
+        other = rest[0] if rest else None
+    hidden = list(shot.get("cast_hidden", [])) if shot.get("hands_only") else []
+    set_blend = assets.set_blend(set_id)
+    job = {
+        "index": shot["index"], "set_id": set_id, "set_blend": set_blend, "set_checksum": _checksum(set_blend),
+        "backdrop": set_id in ("corner", "bakery", "green", "townhall"), "sky": True,
+        "plate": {"id": plate_id, "loc": cam["loc"], "target": cam["target"], "lens": cam["lens"]},
+        "shot": shot.get("shot") or "WIDE", "fps": fps, "frames": frames, "pad_seconds": pad,
+        "content_seconds": dur, "cast": members, "focus": focus, "other": other, "actions": actions,
+        "expressions": expressions, "props": props, "hidden": hidden,
+        "percentages": bible.raw.get("percentages", {}) if hasattr(bible, "raw") else {},
+        "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"),
+        "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
+        "engine": settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
+        "look": LOOK, "action_lib": ACTION_LIB_VERSION,
+    }
+    ov = overrides.get(str(shot["index"]), {})
+    for k in ("camera_offset", "lens_override", "actions", "focus", "shake_at"):
+        if k in ov:
+            job[k] = ov[k]
+    key = json.dumps({k: v for k, v in job.items() if k not in ("set_blend",)}, sort_keys=True, default=str)
+    job["hash"] = hashlib.sha1(key.encode()).hexdigest()[:16]
+    job["out_dir"] = os.path.join(settings.resolve_path("storage/cuberton/cache"), job["hash"])
+    job["_warnings"] = warnings
+    return job
+
+
+def encode(job: dict, out_mp4: str) -> str:
+    """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
+    pattern = os.path.join(job["out_dir"], "f%04d.png")
+    vf = f"scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS},format=yuv420p"
+    cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
+           "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
+    proc = subprocess.run(cmd, capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise RenderError(f"encode failed for shot {job['index']}: {proc.stderr[-600:]}")
+    return out_mp4
+
+
+def contact_sheet(entries: list[dict], out_png: str, cols: int = 8) -> str:
+    thumbs = []
+    for e in entries:
+        tmp = out_png + f".{e['index']}.png"
+        t = e["start_in_clip"] + e["duration"] / 2
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{t:.3f}", "-i", e["clip"], "-frames:v", "1",
+                        "-vf", "scale=180:320", tmp], capture_output=True)
+        if os.path.isfile(tmp):
+            thumbs.append((e["index"], tmp))
+    rows = (len(thumbs) + cols - 1) // cols
+    sheet = Image.new("RGB", (cols * 184 + 4, rows * 344 + 4), "#222222")
+    draw = ImageDraw.Draw(sheet)
+    try:
+        font = ImageFont.truetype(os.path.join(os.path.dirname(__file__), "..", "..", "resource", "fonts", "cuberton",
+                                               "LilitaOne-Regular.ttf"), 22)
+    except OSError:
+        font = ImageFont.load_default()
+    for i, (k, path) in enumerate(thumbs):
+        x, y = 4 + (i % cols) * 184, 4 + (i // cols) * 344
+        with Image.open(path) as im:
+            sheet.paste(im.convert("RGB"), (x, y))
+        draw.text((x + 6, y + 322), f"{k}", font=font, fill="#FFD84D")
+        os.remove(path)
+    sheet.save(out_png)
+    return out_png
+
+
+def write_shot_list(episode: dict, shots: list[dict], work: str) -> str:
+    lines = [f"# Episode {episode['episode_no']} — SHOT LIST (schema 2, auto-rendered)", "",
+             f"Hook: {episode['hook']}", "", shot_types.table_markdown(), "", "## Shots", ""]
+    for s in shots:
+        plate = plate_for(s)
+        how = shot_types.SHOT_TYPES.get(s.get("shot") or "WIDE", ("",))[0]
+        lines.append(f"- {s['index']:02d}. beat {s['beat']} | {s['start']:.2f}s +{s['duration']:.2f}s | "
+                     f"CAM_{plate} ({assets.set_blend(shot_types.plate_location(plate))}) + {s.get('shot')} — {how} | "
+                     f"cast {s.get('cast', [])} | {s.get('action', '')}")
+    warn = shot_types.variety_lint([{"plate": plate_for(s), "shot": s.get("shot")} for s in shots])
+    lines += ["", "## Variety lint (warnings)", ""] + [f"- {w}" for w in warn or ["none"]]
+    path = os.path.join(work, "SHOT_LIST.md")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    return path
+
+
+def run(ctx: dict) -> dict:
+    from app.cuberton import registry
+
+    episode, work = ctx["episode"], ctx["work_dir"]
+    timing = ctx["timeline"]
+    shots = timing["shots"]
+    preview = bool(ctx.get("preview"))
+    n = episode["episode_no"]
+    ov_path = settings.resolve_path(os.path.join("overrides", f"ep{n:03d}.json"))
+    overrides = json.load(open(ov_path, encoding="utf-8")).get("shots", {}) if os.path.isfile(ov_path) else {}
+    registry_chars = registry.render_members()
+    registry.check_episode_models(episode)
+    shot_list = write_shot_list(episode, shots, work)
+    rerender = set(ctx.get("rerender_shots", []))
+    only = ctx.get("only_shot")
+    clips_dir = os.path.join(work, "clips")
+    os.makedirs(clips_dir, exist_ok=True)
+
+    first_job = None
+    jobs, entries, stats = [], [], {"dropins": 0, "cache_hits": 0, "rendered": 0, "warnings": []}
+    for s in shots:
+        k = s["index"]
+        drop = dropin_for(n, k) or (overrides.get(str(k), {}).get("dropin"))
+        if drop:
+            entries.append({"index": k, "clip": settings.resolve_path(drop), "source": "drop-in", "start_in_clip": 0.0})
+            stats["dropins"] += 1
+            continue
+        if s.get("shot") == "LOOP" or (episode.get("ending") == "loop" and k == shots[-1]["index"]):
+            entries.append({"index": k, "loop_of": shots[0]["index"], "source": "loop"})
+            continue
+        job = build_job(episode, s, work, preview, ctx["bible"], overrides, registry_chars)
+        stats["warnings"] += job.pop("_warnings")
+        if s.get("warning"):
+            stats["warnings"].append(s["warning"])
+        clip = os.path.join(job["out_dir"], "clip.mp4")
+        entries.append({"index": k, "clip": clip, "source": "blender", "start_in_clip": job["pad_seconds"],
+                        "hash": job["hash"], "job": job})
+        if k in rerender and os.path.isdir(job["out_dir"]):
+            shutil.rmtree(job["out_dir"])
+        if os.path.isfile(clip):
+            stats["cache_hits"] += 1
+            continue
+        if only and k != only:
+            continue
+        jobs.append(job)
+        if first_job is None:
+            first_job = job
+    if jobs:
+        jobs_file = os.path.join(work, "render_jobs.json")
+        with open(jobs_file, "w", encoding="utf-8") as f:
+            json.dump(jobs, f)
+        t0 = time.time()
+        logger.info(f"rendering {len(jobs)} shot(s) in Blender ({'preview' if preview else 'full'})")
+        _run_blender("stage_shot.py", ["--jobs", jobs_file], f"shots for episode {n}")
+        for job in jobs:
+            encode(job, os.path.join(job["out_dir"], "clip.mp4"))
+        stats["rendered"] = len(jobs)
+        stats["render_seconds"] = round(time.time() - t0, 1)
+    # Resolve loop shots to the first shot's clip; collect per-shot reports.
+    by_index = {e["index"]: e for e in entries}
+    for e in entries:
+        if e.get("source") == "loop":
+            src = by_index[e["loop_of"]]
+            e.update(clip=src["clip"], start_in_clip=src["start_in_clip"])
+        rep = os.path.join(os.path.dirname(e["clip"]), "report.json")
+        if e.get("source") == "blender" and os.path.isfile(rep):
+            e["report"] = json.load(open(rep))
+        e.pop("job", None)
+    missing = [e["index"] for e in entries if not os.path.isfile(e["clip"])]
+    if missing and not only:
+        raise RenderError(f"shots without a clip: {missing}")
+    timeline_by = {s["index"]: s for s in shots}
+    for e in entries:
+        s = timeline_by[e["index"]]
+        e.update(beat=s["beat"], start=s["start"], duration=s["duration"], plate=plate_for(s), shot=s.get("shot"),
+                 punch=bool(s.get("punch")), sfx=s.get("sfx", []), shake=s.get("shake_at"))
+        side = {"beat": s["beat"], "shot": e["index"], "location": s["location"], "plate": e["plate"],
+                "shot_type": s.get("shot"), "cast": s.get("cast", []), "source": "blender" if e["source"] != "drop-in"
+                else "drop-in"}
+        if os.path.isfile(e["clip"]) and e["source"] == "blender":
+            with open(os.path.splitext(e["clip"])[0] + ".json", "w", encoding="utf-8") as f:
+                json.dump(side, f, indent=1)
+    sheet = contact_sheet([e for e in entries if os.path.isfile(e["clip"])], os.path.join(work, "contact_sheet.png"))
+    shots_file = os.path.join(work, "shots.json")
+    with open(shots_file, "w", encoding="utf-8") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=1)
+    logger.info(f"visuals: {len(entries)} shots ({stats['rendered']} rendered, {stats['cache_hits']} cached, "
+                f"{stats['dropins']} drop-ins); contact sheet {sheet}")
+    for w in stats["warnings"]:
+        logger.warning(w)
+    return {"shots_file": shots_file, "shot_list": shot_list, "contact_sheet": sheet, "render_stats": stats}
