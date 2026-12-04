@@ -1068,6 +1068,715 @@
         "The narrator spent his last word answering her. Do not explain this in the next episode."
       ],
       "source_prompt": true
+    },
+    {
+      "episode_no": 9,
+      "schema": 2,
+      "title": "One Best Friend",
+      "hook": "In this town, you get one best friend. Ever.",
+      "pace": "town",
+      "slow_open": "In this town,",
+      "chant": false,
+      "beats": [
+        {
+          "id": 1,
+          "t_start": 0.0,
+          "t_end": 3.0,
+          "line": "In this town, you get one best friend. Ever.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [],
+              "action": "two townsfolk shake hands",
+              "focus": null,
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [],
+              "action": "a blocky friendship bracelet clicks onto both",
+              "focus": null,
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "t_start": 3.0,
+          "t_end": 6.0,
+          "line": "You pick once. No take-backs.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "INSERT",
+              "cast": [],
+              "action": "the bracelet locks shut",
+              "focus": null,
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [],
+              "action": "the bracelet locks shut",
+              "focus": null,
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "t_start": 6.0,
+          "t_end": 10.0,
+          "line": "Everybody picked years ago. Everyone except Willa.",
+          "location": "town_wide",
+          "held": false,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "WIDE",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "pairs everywhere with matching bracelets",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "chime.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 8
+            },
+            {
+              "plate": "overhead",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "pairs everywhere with matching bracelets",
+              "focus": "fern",
+              "props": [],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "t_start": 10.0,
+          "t_end": 14.0,
+          "line": "Willa has four hundred best friend requests.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "INSERT",
+              "cast": [
+                "fern"
+              ],
+              "action": "a mountain of blank envelopes at Willa's door",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "paper.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "fern"
+              ],
+              "action": "a mountain of blank envelopes at Willa's door",
+              "focus": "fern",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "t_start": 14.0,
+          "t_end": 19.0,
+          "line": "Mayor Petra made posters. They just say vote Petra. Wrong posters.",
+          "location": "townhall",
+          "held": false,
+          "shots": [
+            {
+              "plate": "steps_lineup",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra holding a poster of her own smiling face",
+              "focus": "marla",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "paper.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "REACTION",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra holding a poster of her own smiling face",
+              "focus": "marla",
+              "props": []
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra holding a poster of her own smiling face",
+              "focus": "marla",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "t_start": 19.0,
+          "t_end": 23.0,
+          "line": "Enzo sends her bread every morning. Warm bread.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "MEDIUM",
+              "cast": [
+                "bruno",
+                "fern"
+              ],
+              "action": "Enzo hands Willa a loaf, smiling hopefully",
+              "focus": "bruno",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "ding.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "bruno",
+                "fern"
+              ],
+              "action": "Enzo hands Willa a loaf, smiling hopefully",
+              "focus": "bruno",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "t_start": 23.0,
+          "t_end": 27.0,
+          "line": "Vern offered a free haircut. She said no. He cut it anyway.",
+          "location": "barbershop",
+          "held": false,
+          "shots": [
+            {
+              "plate": "barber_chair",
+              "shot": "MEDIUM",
+              "cast": [
+                "sal"
+              ],
+              "action": "Vern offers a free haircut, scissors ready",
+              "focus": "sal",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "snip.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "barber_chair",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "sal"
+              ],
+              "action": "Vern offers a free haircut, scissors ready",
+              "focus": "sal",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "t_start": 27.0,
+          "t_end": 32.0,
+          "line": "Jett offered his bike. Then he took it back. Then he offered it again.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "MEDIUM",
+              "cast": [
+                "pip"
+              ],
+              "action": "Jett offers his bike, then pulls it back",
+              "focus": "pip",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "jingle.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [
+                "pip"
+              ],
+              "action": "Jett offers his bike, then pulls it back",
+              "focus": "pip",
+              "props": []
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pip"
+              ],
+              "action": "Jett offers his bike, then pulls it back",
+              "focus": "pip",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "t_start": 32.0,
+          "t_end": 36.0,
+          "line": "Officer Rue checked. Asking too much is not a crime. Yet.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "MEDIUM",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue flipping through a thick rule book",
+              "focus": "wren",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "paper.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue flipping through a thick rule book",
+              "focus": "wren",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "t_start": 36.0,
+          "t_end": 40.0,
+          "line": "Grandma Opal picked in 1941. She won't say who.",
+          "location": "opal_porch",
+          "held": false,
+          "shots": [
+            {
+              "plate": "opal_porch",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal's wrist with an ancient, faded bracelet",
+              "focus": "pearl",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "creak.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "opal_porch",
+              "shot": "REACTION",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal's wrist with an ancient, faded bracelet",
+              "focus": "pearl",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "t_start": 40.0,
+          "t_end": 45.0,
+          "line": "Then we found out Dozer sent all four hundred. With different handwriting.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "HIGH ANGLE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer behind a mailbox, holding a pen and a stack of envelopes",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "scratch.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer behind a mailbox, holding a pen and a stack of envelopes",
+              "focus": "brick",
+              "props": []
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer behind a mailbox, holding a pen and a stack of envelopes",
+              "focus": "brick",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "t_start": 45.0,
+          "t_end": 49.0,
+          "line": "He wanted good odds.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer shrugs, sheepish",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer shrugs, sheepish",
+              "focus": "brick",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "t_start": 49.0,
+          "t_end": 53.0,
+          "line": "Today, Willa picked. The whole town came to watch.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "MEDIUM",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "the whole town gathers in a circle around Willa",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "the whole town gathers in a circle around Willa",
+              "focus": "fern",
+              "props": [],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "t_start": 53.0,
+          "t_end": 62.0,
+          "line": "She walked past everybody. She picked Dice.",
+          "location": "green",
+          "held": true,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "REVEAL HOLD",
+              "cast": [
+                "fern",
+                "crowd",
+                "dog"
+              ],
+              "action": "Willa walks past everyone and kneels in front of Dice",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "gasp.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4
+            }
+          ],
+          "twist": true
+        },
+        {
+          "id": 15,
+          "t_start": 62.0,
+          "t_end": 66.0,
+          "line": "Dice already has a bracelet.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog"
+              ],
+              "action": "Dice lifts a paw",
+              "focus": "dog",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [
+                "dog"
+              ],
+              "action": "his bracelet is already on it",
+              "focus": "dog",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "t_start": 66.0,
+          "t_end": 71.0,
+          "line": "Dice picked me. In the first week. I didn't know it worked for dogs.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "the matching bracelet on my grey wrist",
+              "focus": "narrator_extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "jingle.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "OVER-SHOULDER",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "the matching bracelet on my grey wrist",
+              "focus": "narrator_extra",
+              "props": []
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "the matching bracelet on my grey wrist",
+              "focus": "narrator_extra",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "t_start": 71.0,
+          "t_end": 75.0,
+          "line": "Willa asked if I was taken. I said I'd ask Dice.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [
+                "fern",
+                "narrator_extra"
+              ],
+              "action": "Willa slowly looks at me",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "wind.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "fern",
+                "narrator_extra"
+              ],
+              "action": "Willa slowly looks at me",
+              "focus": "fern",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "t_start": 75.0,
+          "t_end": 78.0,
+          "line": "",
+          "location": "green",
+          "held": true,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "LOOP",
+              "cast": [],
+              "action": "two townsfolk shake hands",
+              "focus": null,
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ending": "loop",
+      "cover_text": "One best friend. Ever.",
+      "post_caption": "Who would you pick? You only get one.",
+      "lore_added": [
+        "In Cuberton, you get one best friend ever, sealed with a bracelet.",
+        "Dice picked the narrator as his best friend in the first week.",
+        "Dozer sent Willa all 400 requests.",
+        "Grandma Opal picked in 1941 and won't say who."
+      ],
+      "source_prompt": true
     }
   ]
 }
