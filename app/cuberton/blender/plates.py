@@ -15,7 +15,7 @@ PLATE_CAMERAS = {
     "narrator_house": {"set": "narrator_house", "loc": (2.0, -16.0, 4.5), "target": (0.0, 4.0, 2.6), "lens": 24},
     "bakery_counter": {"set": "bakery", "loc": (-1.0, -9.0, 3.2), "target": (-0.5, 3.0, 2.6), "lens": 28},
     "barber_chair": {"set": "barbershop", "loc": (0.0, -11.0, 3.2), "target": (0.0, 6.0, 2.8), "lens": 28},
-    "opal_porch": {"set": "opal_porch", "loc": (1.5, -7.6, 3.2), "target": (0.6, 1.2, 2.4), "lens": 28},  # Opal 35-45% of frame
+    "opal_porch": {"set": "opal_porch", "loc": (0.2, -8.2, 3.4), "target": (2.3, 0.9, 2.1), "lens": 32},  # Opal in her rocker, 35-45% of frame
     "steps_lineup": {"set": "townhall", "loc": (-2.5, -9.0, 1.4), "target": (-2.5, 8.0, 3.6), "lens": 24},
     "clock_nine": {"set": "townhall_clock", "loc": (0.0, -9.0, 14.0), "target": (0.0, 0.0, 14.0), "lens": 35},
     "townhall_long": {"set": "main_street", "loc": (0.0, -12.0, 2.2), "target": (0.0, 140.0, 8.0), "lens": 35},

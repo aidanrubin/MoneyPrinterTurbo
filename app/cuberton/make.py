@@ -218,12 +218,35 @@ ALTERNATES = {"WIDE": "CLOSE-UP", "MEDIUM": "CLOSE-UP", "CLOSE-UP": "REACTION", 
               "TOP-DOWN": "INSERT", "OVER-SHOULDER": "CLOSE-UP"}
 
 
+MAX_SHOT_S = 1.3  # goopie cut rule: average shot about 1.0 s (measured 0.98 s), range 0.5-2.0 s
+MAX_SHOTS_PER_BEAT = 5
+DIVE_CUT_S = 0.75  # opening dive: fixed, metronomic 0.75 s cuts under the hook (Goopie-Motion-Specs)
+DIVE_PLATES = ("overhead", "townhall_long")  # sky/town from above, then down the street, then the beat's own shots
+
+
+def opening_dive(shots: list[dict], dur: float) -> list[dict]:
+    """Beat 1 as a dive into town: snap-zoom cuts every 0.75 s, from the town from above to the street to the
+    beat's own place, each with speed lines. The beat's own shots stay last so the hook lands on them."""
+    n = max(len(shots), int(round(dur / DIVE_CUT_S)))
+    rest, seq = list(shots), []
+    for p in DIVE_PLATES:  # the beat's own wide on a dive plate takes that plate's place in the dive order
+        mine = next((o for o in rest if (o.get("plate") or shot_types.LOCATION_PLATE.get(o.get("_loc"))) == p
+                     and o["shot"] == "WIDE"), None)
+        if mine is not None:
+            rest.remove(mine)
+        seq.append(mine or {"plate": p, "shot": "WIDE", "_loc": None})
+    seq += rest
+    while len(seq) < n:
+        seq.append(dict(seq[-1], shot=ALTERNATES.get(seq[-1]["shot"], "CLOSE-UP")))
+    return [dict(sp, _dive=True) for sp in seq]
+
+
 def split_for_pace(shots: list[dict], dur: float, held: bool) -> list[dict]:
-    """Add shots until each lasts at most 2 s (max 4 per beat); never the same shot twice in a row."""
+    """Add shots until each lasts at most MAX_SHOT_S (max 5 per beat); never the same shot twice in a row."""
     if held or not shots:
         return shots[:4]
-    shots = shots[:4]
-    while len(shots) < 4 and dur / len(shots) > 2.0:
+    shots = shots[:MAX_SHOTS_PER_BEAT]
+    while len(shots) < MAX_SHOTS_PER_BEAT and dur / len(shots) > MAX_SHOT_S:
         last = shots[-1]
         alt = ALTERNATES.get(last["shot"], "CLOSE-UP")
         shots.append(dict(last, shot=alt))
@@ -405,6 +428,8 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
             cast.append("murderer")
         if not is_loop:
             shots_spec = split_for_pace(shots_spec, dur, rb["held"])
+            if i == 1 and not rb["held"] and fields.get("opening dive", "yes").strip().lower() not in ("no", "off"):
+                shots_spec = opening_dive(shots_spec, dur)
         segs = [s.strip() for s in re.split(r";", rb["see"]) if s.strip()] or [rb["see"]]
         shots = []
         n = len(shots_spec)
@@ -425,6 +450,12 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
                 shot["location"] = sp["_loc"]
             if "crowd" in seg_cast:
                 shot["crowd"] = 8 if "WIDE" in sp["shot"] or "HIGH" in sp["shot"] else 4
+            if sp.get("_dive"):
+                shot["snap_zoom"] = shot["speed_lines"] = True
+                if sp["plate"] in DIVE_PLATES and sp["shot"] == "WIDE" and sp.get("_loc") is None:
+                    # an added establishing cut: the town, nobody posed in it
+                    shot["cast"], shot["focus"], shot["props"] = [], None, []
+                    shot.pop("location", None)  # the plate's own set
             shots.append(shot)
         # sfx: word cues go where the word is said (the timeline finds it); "each" goes on every shot.
         huss_here = bool(re.search(r"\bHUSS\b", rb["sfx"], re.I))

@@ -319,7 +319,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "content_seconds": dur, "cast": members, "focus": focus, "other": other, "actions": actions,
         "expressions": expressions, "props": props, "hidden": hidden,
         "percentages": bible.raw.get("percentages", {}),
-        "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"),
+        "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"), "snap_zoom": bool(shot.get("snap_zoom")),
         "speed_lines": bool(shot.get("speed_lines", (shot.get("shot") or "") in ("REACTION", "REVEAL HOLD")
                                        or shot["index"] == 1 or any(a.get("act") == "run" for a in actions))),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],

@@ -25,8 +25,15 @@ class PromptImporterTest(unittest.TestCase):
     def test_build_episode_runs_the_format_rules(self):
         episode, warnings = make.build_episode(self.fields, episode_no=8)
         self.assertTrue(8 <= len(episode["beats"]) <= 30)
+        for beat in episode["beats"][1:]:
+            self.assertLessEqual(len(beat["shots"]), make.MAX_SHOTS_PER_BEAT)
+        first = episode["beats"][0]
+        if not first.get("held"):  # opening dive: 0.75 s snap-zoom cuts from the town into the hook's place
+            dur = first["t_end"] - first["t_start"]
+            self.assertGreaterEqual(len(first["shots"]), round(dur / make.DIVE_CUT_S))
+            self.assertTrue(all(s.get("snap_zoom") and s.get("speed_lines") for s in first["shots"]))
+            self.assertIn(first["shots"][0]["plate"], make.DIVE_PLATES)
         for beat in episode["beats"]:
-            self.assertLessEqual(len(beat["shots"]), 4)
             for shot in beat["shots"]:
                 self.assertIn(shot["shot"], shot_types.SHOT_TYPES)
         fails, _warns = make.format_checks(episode)

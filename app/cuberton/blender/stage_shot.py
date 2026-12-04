@@ -1264,10 +1264,32 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
             for kp in fc.keyframe_points:
                 kp.interpolation = "SINE"
+    elif shot in ("REACTION", "REVEAL HOLD") or job.get("snap_zoom"):
+        # Goopie-Motion-Specs snap zoom: from 30% wider to the framing in 6 frames at 30 fps (0.2 s), ease
+        # in-out, starting on the shot's first visible frame (speed lines play over it), then a slow 3% settle.
+        start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
+        f0 = 1 + int(round(float(job.get("pad_seconds", 0)) * fps))
+        f1 = min(max(2, frames) - 1, f0 + max(2, int(round(0.2 * fps))))
+        end_f = max(f1 + 1, frames)
+        cam_obj.data.lens = lens0 / 1.3
+        for f in sorted({1, f0}):
+            cam_obj.keyframe_insert("location", frame=f)
+            cam_obj.data.keyframe_insert("lens", frame=f)
+        cam_obj.data.lens = lens0
+        cam_obj.keyframe_insert("location", frame=f1)
+        cam_obj.data.keyframe_insert("lens", frame=f1)
+        cam_obj.location = start + (Vector(tgt) - start) * 0.03
+        cam_obj.data.lens = lens0 * 1.02
+        cam_obj.keyframe_insert("location", frame=end_f)
+        cam_obj.data.keyframe_insert("lens", frame=end_f)
+        for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "SINE" if kp.co.x >= f1 else "CUBIC"
+                kp.easing = "EASE_IN_OUT" if kp.co.x < f1 else "EASE_OUT"
     else:
         # The goopie "mini zoom": every shot pushes in (dolly + a little lens zoom) so nothing is static.
         # Reactions and close-ups snap in fast and settle (ease-out); other shots glide in for the whole shot.
-        snap = shot in ("REACTION", "CLOSE-UP", "INSERT", "REVEAL HOLD")
+        snap = shot in ("CLOSE-UP", "INSERT")
         start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
         end_f = max(2, frames)
         cam_obj.keyframe_insert("location", frame=1)
@@ -1386,7 +1408,11 @@ def clear_camera(loc: Vector, target: Vector) -> Vector:
         hit, pos, _n, _i, obj, _m = scene.ray_cast(dg, start, n, distance=max(0.01, dist - travelled))
         if not hit or obj is None:
             return loc
-        if obj.name.startswith(("FX_", "PRP_")) or "_face" in obj.name or _is_character(obj):
+        # goopie review: low things (fences, rails, planters, benches) are foreground framing,
+        # not walls, so they never push the camera in
+        low = (obj.type == "MESH" and obj.dimensions.z < 2.2
+                                and max(obj.dimensions.x, obj.dimensions.y) < 12)
+        if obj.name.startswith(("FX_", "PRP_")) or "_face" in obj.name or _is_character(obj) or low:
             step = (pos - start).length + 0.05
             start, travelled = pos + n * 0.05, travelled + step
             continue
