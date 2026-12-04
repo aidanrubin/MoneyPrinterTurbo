@@ -809,6 +809,34 @@ BUILDERS = {
 MARK_Z = {"townhall_clock": -4.0, "opal_porch": 1.0, "gym": 0.12, "corner": SLAB_Z, "bakery": SLAB_Z, "townhall": SLAB_Z}
 
 
+MERGE_SETS = ("town_wide",)  # aerial-only sets: no one stands in them, so their statics can be joined
+
+
+def merge_static(coll):
+    """Join still meshes that share materials and surface into one object each: the aerial had 9,685
+    objects and EEVEE paid for every one per frame (about 30 s a frame at 540x960, 17 s after joining).
+    The joined object keeps a member's name, so stage_shot.surface_of() still picks the same surface."""
+    import collections
+
+    from stage_shot import surface_of
+
+    groups = collections.defaultdict(list)
+    for o in coll.all_objects:
+        if (o.type != "MESH" or o.animation_data or o.parent or o.children or not o.data.materials
+                or o.name.startswith(("MARK", "CAM", "SET_ground"))):
+            continue
+        key = (tuple(m.name if m else "" for m in o.data.materials), surface_of(o.name), o.users_collection[0].name)
+        groups[key].append(o)
+    for objs in groups.values():
+        if len(objs) < 2:
+            continue
+        for o in objs:
+            if o.data.users > 1:
+                o.data = o.data.copy()
+        with bpy.context.temp_override(active_object=objs[0], selected_editable_objects=objs):
+            bpy.ops.object.join()
+
+
 def build_one(set_id: str, spec: dict, out: str, fragments: str):
     C.reset_scene()
     scene = bpy.context.scene
@@ -817,6 +845,8 @@ def build_one(set_id: str, spec: dict, out: str, fragments: str):
     scene.collection.children.link(coll)
     K.use_collection(coll)
     cams = BUILDERS[set_id]()
+    if set_id in MERGE_SETS:
+        merge_static(coll)
     if set_id not in ("town_wide", "townhall_clock"):
         # Keep the action area and the camera corridor clear; fill every other bit of open lawn.
         clear = [(-9, 9, -30, 7)]

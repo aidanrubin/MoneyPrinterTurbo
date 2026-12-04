@@ -252,9 +252,10 @@ def build_hats_r15(ch: Character, cid: str, hats: list, collection, r15, r6: dic
             back = off[1] > 0  # a backwards cap
             sx, depth = part["size"][0] * 0.95, part["size"][1]
             y = (hh + 0.07 + depth / 2 - 0.06) * (1 if back else -1)
-            z = top - HAT_SINK + 0.05
+            z = top - HAT_SINK + 0.1
             obj = C.make_block(f"{cid}_{name}", (sx, depth, 0.07), (0, y, z), mat, collection, 0.03)
-            obj.rotation_euler = (math.radians(-7 if back else 7), 0, 0)  # brim tips down a little
+            # front brims tip up so both eyes and brows stay in view (review of sheet 15); backwards brims tip down
+            obj.rotation_euler = (math.radians(-10 if not back else -7), 0, 0)
             ch.add(obj, "Head", color)
         elif part["shape"] == "cylinder":  # chef's band: a ring around the head top
             band_h = part["height"]
