@@ -1199,26 +1199,26 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     loc, tgt, lens, moves = frame_for(flat)
     if shot not in ("WIDE", "LOOP", "TOP-DOWN") and focus_rig is not None:
         # Try a few angles around the subject; take the first with nothing between camera and subject.
-        found = False
-        for lift in (0.0, 2.5, 5.0):  # if every side is blocked, look down over the crowd
-            for ang in (0, 25, -25, 45, -45, 70, -70):
-                r = math.radians(ang)
-                f2 = Vector((flat.x * math.cos(r) - flat.y * math.sin(r), flat.x * math.sin(r) + flat.y * math.cos(r), 0))
-                cand = list(frame_for(f2))
-                cand[0] = Vector(cand[0]) + Vector((0, 0, lift))
-                if cand[3]:
-                    cand[3] = [(f, Vector(cl) + Vector((0, 0, lift)), t, ln) for f, cl, t, ln in cand[3]]
-                prop_only = shot == "INSERT" and bool(job.get("_insert_point"))
-                free = line_is_free(Vector(cand[0]), Vector(cand[1]), focus_rig, prop_only,
-                                    job.get("_prop_names", ())) and \
-                    nobody_in_front(Vector(cand[0]), Vector(cand[1]), cand[2], focus_rig)
-                if os.environ.get("CUBERTON_CAM_DEBUG"):
-                    C.log(f"cam try {ang} lift {lift}: {tuple(round(x, 1) for x in cand[0])} free={free}")
-                if free:
-                    loc, tgt, lens, moves = cand
-                    found = True
-                    break
-            if found:
+        paths = rig_paths(frames)
+        # Pass 1: from the front half, nobody between us and the subject AND nobody big in the foreground.
+        # Pass 2 (as before): any side, only the line to the subject must be clear.
+        passes = [(lift, ang, True) for lift in (0.0, 2.5) for ang in (0, 25, -25, 45, -45)] + \
+                 [(lift, ang, False) for lift in (0.0, 2.5, 5.0) for ang in (0, 25, -25, 45, -45, 70, -70)]
+        for lift, ang, strict in passes:
+            r = math.radians(ang)
+            f2 = Vector((flat.x * math.cos(r) - flat.y * math.sin(r), flat.x * math.sin(r) + flat.y * math.cos(r), 0))
+            cand = list(frame_for(f2))
+            cand[0] = Vector(cand[0]) + Vector((0, 0, lift))
+            if cand[3]:
+                cand[3] = [(f, Vector(cl) + Vector((0, 0, lift)), t, ln) for f, cl, t, ln in cand[3]]
+            prop_only = shot == "INSERT" and bool(job.get("_insert_point"))
+            free = line_is_free(Vector(cand[0]), Vector(cand[1]), focus_rig, prop_only,
+                                job.get("_prop_names", ())) and \
+                (not strict or nobody_in_front(Vector(cand[0]), Vector(cand[1]), cand[2], focus_rig, paths))
+            if os.environ.get("CUBERTON_CAM_DEBUG"):
+                C.log(f"cam try {ang} lift {lift}: {tuple(round(x, 1) for x in cand[0])} free={free}")
+            if free:
+                loc, tgt, lens, moves = cand
                 break
     if shot in ("WIDE", "LOOP", "TOP-DOWN"):
         # A plate camera can sit inside a character standing on a mark: hide that one (else the frame is the
@@ -1382,7 +1382,21 @@ def _ray_free(dg, scene, loc: Vector, target: Vector, focus_rig, ignore=()) -> b
     return True
 
 
-def nobody_in_front(loc: Vector, target: Vector, lens: float, focus_rig) -> bool:
+def rig_paths(frames: int) -> dict:
+    """Where every character is at the start, middle and end of the shot (walkers move)."""
+    scene = bpy.context.scene
+    keep = scene.frame_current
+    rigs = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+    out = {r.name: [] for r in rigs}
+    for f in sorted({1, max(1, frames // 2), max(1, frames)}):
+        scene.frame_set(f)
+        for r in rigs:
+            out[r.name].append(r.matrix_world.translation.copy())
+    scene.frame_set(keep)
+    return out
+
+
+def nobody_in_front(loc: Vector, target: Vector, lens: float, focus_rig, paths=None) -> bool:
     """False when another character stands between the camera and the subject inside the frame (they would
     fill a third of the shot as a blurry wall, review 2 shot 20)."""
     look = target - loc
@@ -1394,14 +1408,16 @@ def nobody_in_front(loc: Vector, target: Vector, lens: float, focus_rig) -> bool
     for rig in [o for o in bpy.data.objects if o.type == "ARMATURE" and o is not focus_rig]:
         if rig.parent is focus_rig or focus_rig.parent is rig or rig.hide_render:
             continue
-        p = rig.matrix_world.translation + Vector((0, 0, 2.0))
-        v = p - loc
-        depth = v.dot(look)
-        if depth <= 0 or depth > dist - 0.8:
-            continue
-        side = (v - look * depth).length - 1.2  # about half a body's width
-        if side / depth < math.tan(hfov / 2):
-            return False
+        for p in (paths or {}).get(rig.name) or [rig.matrix_world.translation]:
+            v = p + Vector((0, 0, 2.0)) - loc
+            depth = v.dot(look)
+            if depth <= 0 or depth > dist - 1.5:  # level with the subject reads as a two-shot, not a wall
+                continue
+            side = (v - look * depth).length - 2.0  # half a body's width with arms and a hoodie, plus margin
+            if os.environ.get("CUBERTON_CAM_DEBUG"):
+                C.log(f"  front? {rig.name} depth {depth:.1f}/{dist:.1f} side {side:.1f} lim {depth * math.tan(hfov / 2):.1f}")
+            if side / depth < math.tan(hfov / 2):
+                return False
     return True
 
 
