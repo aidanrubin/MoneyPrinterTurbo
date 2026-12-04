@@ -28,6 +28,9 @@ INSTALL_HELP = {
     ),
 }
 
+# Blender renders every shot (Paste 11), so Studio is only for optional hand-made drop-ins.
+OPTIONAL_TOOLS = ("Roblox Studio",)
+
 INCOMPLETE_MESSAGE = "SETUP INCOMPLETE — install the above and re-run"
 
 
@@ -92,6 +95,9 @@ def check_tools(echo=print) -> bool:
     all_found = True
     for name, (found, line) in results.items():
         echo(line)
+        if not found and name in OPTIONAL_TOOLS:
+            echo(f"  (optional: only hand-made Studio drop-ins need it) -> {INSTALL_HELP[name]}")
+            continue
         if not found:
             all_found = False
             echo(f"  -> {INSTALL_HELP[name]}")

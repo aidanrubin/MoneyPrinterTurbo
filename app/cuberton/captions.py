@@ -12,8 +12,6 @@ import re
 
 from loguru import logger
 
-from app.cuberton import settings
-
 ASS_WIDTH, ASS_HEIGHT = 1080, 1920
 FONT_CANDIDATES = ("Archivo Black", "Arial Black", "DejaVu Sans")
 FONT_DIRS = (
@@ -132,8 +130,15 @@ def align_to_script(heard: list[dict], script_text: str, audio_duration: float) 
     return out, report
 
 
+BUNDLED_FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                                "resource", "fonts", "cuberton")
+BUNDLED_FONT = ("Lilita One", "LilitaOne-Regular.ttf", "SIL Open Font License 1.1 (resource/fonts/cuberton/OFL.txt)")
+
+
 def find_font() -> tuple[str, str | None]:
-    """First available caption font: (family name, directory holding it)."""
+    """The bundled caption font (Paste 12), else the first installed fallback."""
+    if os.path.isfile(os.path.join(BUNDLED_FONT_DIR, BUNDLED_FONT[1])):
+        return BUNDLED_FONT[0], BUNDLED_FONT_DIR
     for family in FONT_CANDIDATES:
         stem = family.replace(" ", "").lower()
         for d in FONT_DIRS:
@@ -200,6 +205,175 @@ def render_ass(words: list[dict], ass_path: str, style: str, hook_keywords: list
     return len(events)
 
 
+# ---------------------------------------------------------------- Paste 12: Reels-safe chunks
+
+CHUNK_MIN, CHUNK_MAX = 2, 4
+LINE_CHARS = 18
+SAFE_FONT_SIZE = 86
+SAFE_MARGIN_L, SAFE_MARGIN_R = 108, 200
+ROLE_COLORS = {"INNOCENT": "#48C45C", "SHERIFF": "#347AEB", "MURDERER": "#EB4034"}
+ROLE_TITLE_Y_PCT = 65
+_NUMBERS = {"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
+            "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30",
+            "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
+            "hundred": "100"}
+# Words that stay words even though they are numbers ("one" as a pronoun reads badly as "1").
+_KEEP_WORDS = {"one"}
+
+
+def display_tokens(words: list[dict]) -> list[str]:
+    """Numbers as digits ("two percent" -> "2%", "a hundred" -> "100"), roles in caps."""
+    out = []
+    for i, w in enumerate(words):
+        raw = w["word"]
+        core = re.sub(r"[^A-Za-z]", "", raw).lower()
+        tail = raw[len(raw.rstrip(".,!?;:—–-")):]
+        if core == "percent" and out and re.fullmatch(r"\d+", re.sub(r"[^0-9]", "", out[-1]) or "x"):
+            out.append("%" + tail)
+            continue
+        if core in _NUMBERS and core not in _KEEP_WORDS:
+            out.append(_NUMBERS[core] + tail)
+            continue
+        if core.upper() in ROLE_COLORS:
+            out.append(raw.upper())
+            continue
+        out.append(raw)
+    return out
+
+
+def chunk_words(words: list[dict]) -> list[list[int]]:
+    """Indexes of 2-4 word chunks; a chunk never crosses a beat or a sentence end."""
+    chunks, cur = [], []
+    for i, w in enumerate(words):
+        if cur and (words[cur[-1]].get("beat") != w.get("beat")):
+            chunks.append(cur)
+            cur = []
+        cur.append(i)
+        text = " ".join(words[k]["word"] for k in cur)
+        end = w["word"].endswith((".", "?", "!", ",", "—", "–"))
+        if len(cur) >= CHUNK_MAX or (end and len(cur) >= CHUNK_MIN) or len(text) > LINE_CHARS * 2 - 4:
+            chunks.append(cur)
+            cur = []
+        elif end and len(cur) < CHUNK_MIN and w["word"].endswith((".", "?", "!")):
+            chunks.append(cur)
+            cur = []
+    if cur:
+        if chunks and len(cur) < CHUNK_MIN and words[chunks[-1][-1]].get("beat") == words[cur[0]].get("beat") \
+                and len(chunks[-1]) < CHUNK_MAX:
+            chunks[-1] += cur
+        else:
+            chunks.append(cur)
+    return chunks
+
+
+def _two_lines(tokens: list[str]) -> list[list[int]]:
+    """Split token indexes into at most two lines of about 18 characters."""
+    if len(" ".join(tokens)) <= LINE_CHARS or len(tokens) < 2:
+        return [list(range(len(tokens)))]
+    best, best_score = 1, 1e9
+    for cut in range(1, len(tokens)):
+        a, b = " ".join(tokens[:cut]), " ".join(tokens[cut:])
+        score = max(len(a), len(b))
+        if score < best_score:
+            best, best_score = cut, score
+    return [list(range(best)), list(range(best, len(tokens)))]
+
+
+def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | None = None,
+                    highlight: str | None = None, lowered: list[tuple[float, float]] | None = None) -> dict:
+    """Paste 12 captions: 2-4 word chunks, centered y_pct from the top, MarginL 108 /
+    MarginR 200, the spoken word in the highlight color, a pop on each new chunk."""
+    from app.cuberton import settings as _s
+
+    y_pct = _s.caption_y_pct() if y_pct is None else y_pct
+    highlight = highlight or _s.caption_highlight()
+    lowered = lowered or []
+    cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
+    header = [
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {ASS_WIDTH}", f"PlayResY: {ASS_HEIGHT}", "WrapStyle: 2",
+        "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: Cuberton,{font},{SAFE_FONT_SIZE},{_ass_color(WHITE)},{_ass_color(WHITE)},&H00000000,&H00000000,"
+        f"0,0,0,0,100,100,0,0,1,{OUTLINE},0,5,{SAFE_MARGIN_L},{SAFE_MARGIN_R},0,1",
+        "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+    hl = "{\\c" + _ass_color(highlight).replace("&H00", "&H") + "&}"
+    white = "{\\c" + _ass_color(WHITE).replace("&H00", "&H") + "&}"
+    events, positions = [], []
+    tokens_all = display_tokens(words)
+    for chunk in chunk_words(words):
+        start = words[chunk[0]]["start"]
+        end = words[chunk[-1]]["end"]
+        y = y_pct
+        if any(a <= start < b or a < end <= b for a, b in lowered):
+            y = ROLE_TITLE_Y_PCT
+        pos = "{\\pos(%d,%d)}" % (cx, ASS_HEIGHT * y / 100.0)
+        positions.append(y)
+        toks = [tokens_all[k] for k in chunk]
+        lines = _two_lines(toks)
+        for j, k in enumerate(chunk):
+            w0 = words[k]["start"] if j else start
+            w1 = words[chunk[j + 1]]["start"] if j + 1 < len(chunk) else end
+            if w1 <= w0:
+                continue
+            parts = []
+            for li, line in enumerate(lines):
+                seg = []
+                for t in line:
+                    tok = _ass_escape(toks[t])
+                    role = re.sub(r"[^A-Z]", "", tok)
+                    if t == j:
+                        seg.append(hl + tok + white)
+                    elif role in ROLE_COLORS:
+                        seg.append("{\\c" + _ass_color(ROLE_COLORS[role]).replace("&H00", "&H") + "&}" + tok + white)
+                    else:
+                        seg.append(tok)
+                joined = ""
+                for t, piece in zip(line, seg):
+                    glue = "" if (not joined or toks[t].startswith("%")) else " "
+                    joined += glue + piece
+                parts.append(joined)
+            text = "\\N".join(parts)
+            pop = "{\\fscx100\\fscy100\\t(0,60,\\fscx108\\fscy108)\\t(60,120,\\fscx100\\fscy100)}" if j == 0 else ""
+            events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{pop}{text}")
+    with open(ass_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(header + events) + "\n")
+    return {"events": len(events), "chunks": len(positions), "y_min_pct": min(positions) if positions else None,
+            "y_max_pct": max(positions) if positions else None}
+
+
+def run_v2(timing: dict, work_dir: str, episode: dict) -> dict:
+    """Schema 2 captions: word timings from the timeline (Whisper when available),
+    Reels-safe chunks, no captions on silent beats or the tail."""
+    from app.cuberton import timeline as tl
+
+    words, source = tl.word_timings(timing, work_dir)
+    if not words:
+        raise CaptionError("no spoken words in the episode")
+    hook = [_norm(w) for w in episode["hook"].split()]
+    head = [_norm(w["word"]) for w in words[:len(hook)]]
+    if head != hook:
+        raise CaptionError(f"first caption words {head} do not spell the hook {hook}")
+    if words[0]["start"] > MAX_FIRST_WORD_START:
+        raise CaptionError(f"first word starts at {words[0]['start']:.2f}s, after {MAX_FIRST_WORD_START:.1f}s")
+    words_json = os.path.join(work_dir, "captions_words.json")
+    with open(words_json, "w", encoding="utf-8") as f:
+        json.dump(words, f, ensure_ascii=False, indent=1)
+    lowered = [(s["start"], s["start"] + s["duration"]) for s in timing["shots"]
+               if any((p if isinstance(p, str) else p.get("id")) == "role_title" for p in s.get("props", []))]
+    font, font_dir = find_font()
+    ass_path = os.path.join(work_dir, "captions.ass")
+    info = render_ass_safe(words, ass_path, font, lowered=lowered)
+    logger.info(f"captions: {len(words)} words (timing: {source}), {info['events']} events, "
+                f"y {info['y_min_pct']}-{info['y_max_pct']}%, font {font}")
+    hook_end = words[len(hook) - 1]["end"]
+    return {"captions_words": words_json, "captions_ass": ass_path, "caption_font": font,
+            "caption_font_dir": font_dir, "premise_end": hook_end, "caption_word_count": len(words),
+            "caption_timing_source": source, "caption_layout": info}
+
+
 def run(narration_file: str, work_dir: str, episode: dict, premise_line: str,
         script_text: str, narration_duration: float) -> dict:
     from app.services import subtitle
@@ -244,7 +418,8 @@ def run(narration_file: str, work_dir: str, episode: dict, premise_line: str,
 
     font, font_dir = find_font()
     ass_path = os.path.join(work_dir, "captions.ass")
-    events = render_ass(words, ass_path, settings.caption_style(), episode["hook_keywords"], font)
+    # Paste 12: captions sit in the Reels safe zone (the Paste 5 bottom style sat under the buttons).
+    events = render_ass_safe(words, ass_path, font)["events"]
     premise_end = words[len(premise_words) - 1]["end"]
     logger.info(
         f"captions: {len(words)} words ({report['alignment']:.1%} heard exactly by Whisper), "

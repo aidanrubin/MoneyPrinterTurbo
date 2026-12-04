@@ -98,7 +98,41 @@ class ScriptError(RuntimeError):
     """The script could not be produced or failed validation."""
 
 
+# Schema 2 hard sanity range; the research target range is a warning (settings.word_range).
+S2_MIN_WORDS, S2_MAX_WORDS = 80, 240
+NARRATOR_NAME_PATTERNS = (
+    r"\bmy name is\b", r"\bi'?m called\b", r"\bthey call me\b", r"\bcall me\b", r"\bthe narrator\b",
+    r"\bnarrator\b",
+)
+
+
+def narrator_name_violations(texts: list[str], bible=None) -> list[str]:
+    """Paste 10: the narrator is never named. Fail on any text that names him.
+    He is only ever I, me, my."""
+    import re as _re
+
+    names = []
+    if bible is not None and "narrator_extra" in bible.characters:
+        ch = bible.characters["narrator_extra"]
+        names = [n for n in [ch.get("name", "")] + list(ch.get("forbidden_names", [])) if n]
+    problems = []
+    for text in texts:
+        low = text.lower()
+        for pat in NARRATOR_NAME_PATTERNS:
+            if _re.search(pat, low):
+                problems.append(f"narrator named or labelled ({pat.strip(chr(92) + 'b')!r}) in: {text!r}")
+                break
+        else:
+            for n in names:
+                if _re.search(r"\b" + _re.escape(n.lower()) + r"\b", low):
+                    problems.append(f"narrator named {n!r} in: {text!r}")
+                    break
+    return problems
+
+
 def premise_line(episode: dict) -> str:
+    if episode.get("schema") == 2:
+        return episode["hook"].strip()
     if episode["variant"] == "exception":
         line = "In this town, " + episode["hook"] + ". Except me."
     elif episode["variant"] == "refuse":
@@ -116,8 +150,47 @@ def word_count(script: str) -> int:
     return len(script.split())
 
 
+def validate_script_v2(script: str, episode: dict) -> list[str]:
+    """Schema 2: one hook, stated first; the hook-line rule; the word sanity range;
+    the narrator is never named."""
+    violations = []
+    lines = _script_lines(script)
+    if not lines:
+        return ["script is empty"]
+    hook = premise_line(episode)
+    if not lines[0].startswith(hook) and _norm_words(lines[0])[:len(_norm_words(hook))] != _norm_words(hook):
+        violations.append(f"the first line must state the hook {hook!r}, got {lines[0]!r}")
+    if not hook.lower().startswith(("in this town", "in cuberton")):
+        violations.append(f"the hook must start 'In this town,' (or 'In Cuberton,'), got {hook!r}")
+    rule = re.split(r",", hook, maxsplit=1)[-1].strip().rstrip(".")
+    if len(rule.split()) >= 10:
+        violations.append(f"the rule after 'In this town' must be under 10 words, got {len(rule.split())}: {rule!r}")
+    others = [ln for ln in lines[1:] if ln.lower().startswith(("in this town", "in cuberton"))]
+    if others and episode.get("ending") != "loop":
+        violations.append(f"more than one rule stated as a hook: {others}")
+    words = word_count(script)
+    if not S2_MIN_WORDS <= words <= S2_MAX_WORDS:
+        violations.append(f"word count {words} is outside {S2_MIN_WORDS}-{S2_MAX_WORDS}")
+    violations += narrator_name_violations(lines)
+    return violations
+
+
+def _norm_words(text: str) -> list[str]:
+    return [re.sub(r"[^a-z0-9']", "", w.lower()) for w in text.split()]
+
+
+def word_warnings(script: str, episode: dict) -> list[str]:
+    from app.cuberton import settings
+
+    lo, hi = settings.word_range(episode.get("pace", "town"))
+    words = word_count(script)
+    return [] if lo <= words <= hi else [f"{words} words is outside the {lo}-{hi} target for pace {episode.get('pace', 'town')}"]
+
+
 def validate_script(script: str, episode: dict) -> list[str]:
     """Return the list of one-hook violations; empty means the script is valid."""
+    if episode.get("schema") == 2:
+        return validate_script_v2(script, episode)
     violations = []
     lines = _script_lines(script)
     premise = premise_line(episode)
@@ -138,7 +211,13 @@ def validate_script(script: str, episode: dict) -> list[str]:
             violations.append(f"line {number} has no hook keyword {episode['hook_keywords']}: {line!r}")
 
     words = word_count(script)
-    if not MIN_WORDS <= words <= MAX_WORDS:
+    if episode.get("pace") == "slow":
+        from app.cuberton import settings
+
+        lo, hi = settings.word_range("slow")
+        if not lo <= words <= hi:
+            violations.append(f"word count {words} is outside {lo}-{hi} for a slow episode")
+    elif not MIN_WORDS <= words <= MAX_WORDS:
         violations.append(f"word count {words} is outside {MIN_WORDS}-{MAX_WORDS}")
     return violations
 
@@ -201,7 +280,7 @@ def _llm_prompts(episode: dict, bible: Bible) -> tuple[str, str]:
     details = [
         f"Premise line (first and last line, word for word): {premise_line(episode)}",
         f"Hook: {episode['hook']}",
-        f"Cameos, in order:\n" + "\n".join(cast),
+        "Cameos, in order:\n" + "\n".join(cast),
     ]
     if episode["shape"] == "two-faction":
         details.append(
@@ -269,7 +348,15 @@ def _generate_with_llm(episode: dict, bible: Bible) -> str:
 
 
 def build_script(episode: dict, bible: Bible) -> tuple[str, str]:
-    """Return (script, source) where source is 'override', 'beats', or 'llm'."""
+    """Return (script, source) where source is 'override', 'beats', 'lines', or 'llm'."""
+    if episode.get("schema") == 2:
+        from app.cuberton.timeline import script_text
+
+        script, source = script_text(episode), "lines"
+        violations = validate_script(script, episode) + narrator_name_violations(_script_lines(script), bible)
+        if violations:
+            raise ScriptError(f"episode {episode['episode_no']}: script failed validation: " + "; ".join(violations))
+        return script, source
     if episode.get("script_override"):
         script, source = episode["script_override"].strip(), "override"
     elif all(b.get("narration") for b in episode["beats"]):

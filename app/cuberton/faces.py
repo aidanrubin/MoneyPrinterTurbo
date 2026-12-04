@@ -99,3 +99,45 @@ def render_face_set(char_dir: str, mouth: str) -> list[str]:
         draw_face(mouth, expression).save(path)
         written.append(path)
     return written
+
+
+# ---------------------------------------------------------------- Paste 11 swap set
+# Extra decals for the automatic renderer, drawn from the same parts and written
+# next to the Paste 4 faces (new files only; nothing existing is touched).
+SWAP_EXPRESSIONS = ("neutral", "blink", "happy", "surprised", "worried", "sleeping", "deadpan", "talk")
+
+
+def _closed_eyes(draw):
+    for fx, fy in EYE_CENTERS:
+        cx, cy = fx * WIDTH, fy * HEIGHT
+        draw.line((cx - EYE_W * 0.8, cy, cx + EYE_W * 0.8, cy), fill=INK, width=LINE)
+
+
+def draw_swap_face(mouth: str, expression: str):
+    img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    if expression in ("blink", "sleeping"):
+        _closed_eyes(draw)
+    else:
+        _eyes(draw, 1.3 if expression == "surprised" else 1.0)
+    face_mouth = {"neutral": mouth, "blink": mouth, "happy": "wide_smile", "surprised": "o", "worried": "sad",
+                  "sleeping": "flat", "deadpan": "flat", "talk": "o"}[expression]
+    _mouth(draw, face_mouth)
+    if expression == "worried":
+        y = 0.42 * HEIGHT - EYE_H / 2 - 16
+        for fx, inward in ((0.38, -1), (0.62, 1)):
+            cx = fx * WIDTH
+            draw.line((cx - 26 * inward, y - 10, cx + 26 * inward, y + 8), fill=INK, width=LINE)
+    return img
+
+
+def render_swap_set(char_dir: str, mouth: str) -> list[str]:
+    out = os.path.join(char_dir, "faces")
+    os.makedirs(out, exist_ok=True)
+    written = []
+    for e in SWAP_EXPRESSIONS:
+        path = os.path.join(out, f"swap_{e}.png")
+        if not os.path.exists(path):
+            draw_swap_face(mouth, e).save(path)
+            written.append(path)
+    return written

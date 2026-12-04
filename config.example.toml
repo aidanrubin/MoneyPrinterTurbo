@@ -898,10 +898,11 @@ voices = []
 
 [cuberton]
 # Serialized "cuberton" short-form series (python -m app.cuberton).
-# voice_rate 1.3 is deliberate: the narrator is the sped-up am_adam voice.
+# Narrator: Kokoro am_adam (Aidan kept it Dec 4, aiming for the ElevenLabs "Adam" trend sound).
+# voice_rate 1.05 measured about 190 words/min after the slow "In this town," (target 180-190).
 enabled = true
 voice_name = "kokoro:am_adam"
-voice_rate = 1.3
+voice_rate = 1.05
 video_provider = ""
 episodes_file = "cuberton_episodes.json"
 town_bible_file = "cuberton_town_bible.json"
@@ -911,6 +912,51 @@ caption_style = "yellow"
 # Optional user-supplied music bed, mixed low (0.15) under the narration.
 # Leave empty: by default the episode has NO music (attach the song in-app instead).
 bed_file = ""
+# Paste 6: "slow" pace episodes (Aidan's locked alt take) speak at this rate.
+voice_rate_slow = 0.95
+# Research pacing (Aidan, Dec 4): episodes open with a slow "In this town,"
+# (voice_rate_slow), pause slow_open_pause s (max slow_open_pause_max), then
+# run at voice_rate (trend speed, ~160-190 words/min while talking).
+slow_open_pause = 0.4
+slow_open_pause_max = 0.6
+line_gap = 0.15          # silence between narration lines
+twist_pause = 0.35       # one optional pause before a beat marked "twist": true
+# Narration polish (highpass, presence EQ, compressor, de-esser) so the voice holds over
+# in-app music. "" turns it off.
+narration_fx = "highpass=f=80,equalizer=f=3000:t=q:w=1:g=2,acompressor=threshold=-18dB:ratio=3:attack=5:release=80:makeup=3,deesser=i=0.3"
+# "separate" renders "In this town," alone; "sentence_cut" renders the whole first sentence
+# slow and cuts after the slow phrase (sounds more natural on Kokoro).
+slow_open_mode = "separate"
+hook_by_seconds = 3.0    # the rule line must be spoken by this time
+words_town = [170, 200]  # word budget, pace "town" (warning outside it)
+words_slow = [110, 150]  # word budget, pace "slow"
+# The series chant (HUSS). Off unless an episode sets "chant": true (or a
+# chant_word / chant_file of its own). Point this at any file to swap it.
+chant_file = "assets/cuberton/sfx/huss_chant_v4.mp3"
+# Paste 7: read-only YouTube Data API stats. Leave empty = "not configured".
+youtube_channel_id = ""
+youtube_api_key = ""
+# Paste 11: the automatic shot renderer. eevee is the house look; workbench is a
+# fast flat preview. render_fps < 30 renders fewer frames and holds each one
+# (toy-like stepped motion, much faster). render_scale 0.5 renders 540x960 and
+# upscales to 1080x1920 (for slow machines).
+render_engine = "eevee"
+render_samples = 16
+render_fps = 30
+render_scale = 1.0
+# Seconds of handle rendered past each shot's end (lets a cut move later without re-rendering).
+shot_padding = 1.0
+# --preview engine: "workbench" (fast flat check of the story and cuts) or "eevee" (the real look, slow on CPU).
+preview_engine = "workbench"
+# Paste 12: captions in the Reels safe zone, current word highlighted.
+caption_y_pct = 58
+caption_highlight = "#FFD84D"
+# Whoosh on cuts: "gags" (cuts into punch shots, default), "all", or "off".
+cut_whoosh = "gags"
+# Stat card top edge in px (the Reels top bar covers about the top 270 px).
+stat_card_y = 300
+# Optional room tone file; empty = a synthesized -50 LUFS bed.
+room_tone_file = ""
 
 [fish_audio]
 # Fish Audio TTS service: https://fish.audio

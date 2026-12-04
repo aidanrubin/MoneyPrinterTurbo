@@ -1,0 +1,105 @@
+"""The Cuberton sound-effect library (Paste 8 Step D, plus the research audit's extras).
+
+Write-once files in assets/cuberton/sfx/. If Aidan supplies a file with the
+same name it is used as is; otherwise it is synthesized here with ffmpeg and
+recorded in build_manifest.json as sfx-synthesized. No music. No chant.
+
+The research audit found top shorts use more sound effects than Cuberton's
+first pastes did, so the library covers the common gag beats: impacts, pops,
+whooshes, a dog bark, a whistle, door slams, bubbles, a record-scratch style
+stop, and a room-tone bed so cuts never drop into digital silence.
+"""
+
+import json
+import os
+import subprocess
+
+from app.cuberton import assets
+
+# name -> ffmpeg lavfi source + filters (48 kHz mono). Deterministic: same file every build.
+RECIPES = {
+    # Paste 8 (Episode 6 / 7): tick is loopable, usable slowed down, overlaps across heads.
+    "tick": "aevalsrc='0.9*sin(2*PI*2600*t)*exp(-t*90)+0.5*sin(2*PI*5200*t)*exp(-t*160)':d=0.06:s=48000",
+    "bing": "aevalsrc='0.6*sin(2*PI*1568*t)*exp(-t*5)+0.35*sin(2*PI*2349*t)*exp(-t*7)+0.2*sin(2*PI*3136*t)*exp(-t*9)':d=0.9:s=48000",
+    "poof": "anoisesrc=d=0.6:c=pink:a=0.8:r=48000,bandpass=f=900:width_type=h:w=1400,"
+            "afade=t=in:d=0.02,afade=t=out:st=0.08:d=0.52",
+    "bonk": "aevalsrc='0.9*sin(2*PI*(220-120*t)*t)*exp(-t*14)+0.3*sin(2*PI*90*t)*exp(-t*20)':d=0.35:s=48000",
+    # Research extras.
+    "pop": "aevalsrc='0.8*sin(2*PI*(500+2400*t)*t)*exp(-t*45)':d=0.09:s=48000",
+    "thud": "anoisesrc=d=0.25:c=brown:a=0.9:r=48000,lowpass=f=180,afade=t=out:st=0.01:d=0.24",
+    "whoosh": "anoisesrc=d=0.45:c=pink:a=0.6:r=48000,bandpass=f=1200:width_type=h:w=1800,"
+              "afade=t=in:d=0.2,afade=t=out:st=0.2:d=0.25",
+    "stamp": "anoisesrc=d=0.12:c=white:a=0.9:r=48000,lowpass=f=1500,afade=t=out:st=0.005:d=0.115",
+    "ding": "aevalsrc='0.7*sin(2*PI*1320*t)*exp(-t*4)':d=0.6:s=48000",
+    "bark": "aevalsrc='0.8*sin(2*PI*(520-260*t)*t+2*sin(2*PI*90*t))*exp(-t*9)*(1-exp(-t*300))':d=0.22:s=48000,"
+            "lowpass=f=2500",
+    "whistle": "aevalsrc='0.5*sin(2*PI*(2900+120*sin(2*PI*28*t))*t)*(1-exp(-t*60))*exp(-max(0,t-0.45)*20)':d=0.6:s=48000",
+    "snip": "aevalsrc='0.7*sin(2*PI*4200*t)*exp(-t*120)':d=0.05:s=48000",
+    "door": "anoisesrc=d=0.3:c=brown:a=1.0:r=48000,lowpass=f=300,afade=t=out:st=0.02:d=0.28",
+    "boing": "aevalsrc='0.7*sin(2*PI*(180+140*sin(2*PI*9*t))*t)*exp(-t*4)':d=0.7:s=48000",
+    "sizzle": "anoisesrc=d=1.2:c=white:a=0.25:r=48000,highpass=f=3000,tremolo=f=11:d=0.6",
+    "bubble": "aevalsrc='0.6*sin(2*PI*(300+900*t*t*40)*t)*exp(-t*25)':d=0.12:s=48000",
+    "deflate": "aevalsrc='0.4*sin(2*PI*(420-300*t)*t)*(1-t/0.8)':d=0.8:s=48000,"
+               "lowpass=f=1200",
+    "scratch": "anoisesrc=d=0.35:c=white:a=0.6:r=48000,bandpass=f=2000:width_type=h:w=2500,"
+               "afade=t=out:st=0.05:d=0.3,vibrato=f=18:d=0.8",
+    "click": "aevalsrc='0.8*sin(2*PI*1800*t)*exp(-t*200)':d=0.03:s=48000",
+    "slam": "anoisesrc=d=0.4:c=brown:a=1.0:r=48000,lowpass=f=220,afade=t=out:st=0.01:d=0.39",
+    "chime": "aevalsrc='0.4*sin(2*PI*1046*t)*exp(-t*2)+0.3*sin(2*PI*1318*t)*exp(-t*2.5)':d=1.6:s=48000",
+    # Room tone: a very quiet bed (about -50 LUFS after the mix) under every non-black frame.
+    "room_tone": "anoisesrc=d=8:c=brown:a=0.02:r=48000,lowpass=f=600,highpass=f=60",
+}
+
+PASTE8_SFX = ("tick", "bing", "poof", "bonk")
+SFX_NAMES = tuple(RECIPES)
+
+
+def sfx_dir() -> str:
+    return os.path.join(assets.assets_root(), "sfx")
+
+
+def sfx_path(name: str) -> str:
+    name = os.path.splitext(os.path.basename(name))[0]
+    return os.path.join(sfx_dir(), f"{name}.wav")
+
+
+def sfx_files() -> list[str]:
+    return [sfx_path(n) for n in SFX_NAMES]
+
+
+def build_missing() -> list[str]:
+    """Synthesize every missing sound; never overwrite an existing file."""
+    os.makedirs(sfx_dir(), exist_ok=True)
+    made = []
+    for name, recipe in RECIPES.items():
+        out = sfx_path(name)
+        if os.path.exists(out):
+            continue
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", recipe, "-ac", "1", "-ar", "48000",
+                        "-c:a", "pcm_s16le", out], check=True)
+        made.append(out)
+    if made:
+        path = assets.manifest_path()
+        manifest = {}
+        if os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        for out in made:
+            manifest.setdefault("sfxs", {})[os.path.basename(out)] = {"kind": "sfx-synthesized",
+                                                                    "recipe": RECIPES[os.path.splitext(os.path.basename(out))[0]]}
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(manifest, f, ensure_ascii=False, indent=2)
+    return made
+
+
+def resolve(name: str) -> str:
+    """Path for an sfx cue's file name (tick.wav, tick, sfx/tick.wav, or a full path)."""
+    if os.path.isabs(name) and os.path.isfile(name):
+        return name
+    path = sfx_path(name)
+    if not os.path.isfile(path):
+        build_missing()
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"sfx '{name}' not found and has no recipe (known: {', '.join(SFX_NAMES)})")
+    return path

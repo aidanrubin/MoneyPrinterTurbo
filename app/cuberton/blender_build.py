@@ -184,6 +184,11 @@ BUILD_SPEC = {
 
 # Location builds live in blender/build_sets.py (one builder per bible id).
 SET_BUILDERS = ("corner", "bakery", "green", "townhall", "welcome_sign")
+# Paste 8 props (blender/props_lib.py builds them; build_props.py saves and previews them).
+PROP_IDS = ("pct_tag", "chance_button", "role_title", "knife", "wand", "toy_gun", "ticket_pad", "ticket", "sweater",
+            "needles", "word_bubble", "empty_bubble", "thesaurus", "word_cards", "old_sandwich", "pillows", "whistle")
+# Paste 8: the bigger town (blender/build_sets_town.py).
+TOWN_SET_BUILDERS = ("main_street", "town_wide", "barbershop", "opal_porch", "narrator_house", "townhall_clock")
 
 
 class BuildError(RuntimeError):
@@ -208,7 +213,7 @@ def export_build_spec(bible: Bible, path: str | None = None) -> str:
         for loc_id in bible.location_ids()
     ]
     for loc in locations:
-        if loc["id"] not in SET_BUILDERS:
+        if loc["id"] not in SET_BUILDERS + TOWN_SET_BUILDERS:
             raise BuildError(f"bible location '{loc['id']}' has no set builder in blender/build_sets.py")
     spec = {"r6": R6, "look": LOOK, "characters": characters, "locations": locations}
     text = json.dumps(spec, ensure_ascii=False, indent=2) + "\n"
@@ -236,7 +241,7 @@ def _run_blender(script: str, args: list[str], label: str) -> str:
     return log
 
 
-def build(bible: Bible, char_ids: list[str], set_ids: list[str]) -> list[str]:
+def build(bible: Bible, char_ids: list[str], set_ids: list[str], extras: list | None = None) -> list[str]:
     before = set(assets.ensure_pack(bible))
     spec_path = export_build_spec(bible)
     out = assets.assets_root()
@@ -250,12 +255,23 @@ def build(bible: Bible, char_ids: list[str], set_ids: list[str]) -> list[str]:
                 ["--spec", spec_path, "--out", out, "--only", ",".join(char_ids), "--fragments", frag_dir],
                 "cast build",
             )
-        if set_ids:
+        old_sets = [s for s in set_ids if s in SET_BUILDERS]
+        town_sets = [s for s in set_ids if s in TOWN_SET_BUILDERS]
+        if old_sets:
             _run_blender(
                 "build_sets.py",
-                ["--spec", spec_path, "--out", out, "--only", ",".join(set_ids), "--fragments", frag_dir],
+                ["--spec", spec_path, "--out", out, "--only", ",".join(old_sets), "--fragments", frag_dir],
                 "set build",
             )
+        if town_sets:
+            _run_blender(
+                "build_sets_town.py",
+                ["--spec", spec_path, "--out", out, "--only", ",".join(town_sets), "--fragments", frag_dir],
+                "town set build",
+            )
+        if extras:
+            for script, label, args in extras:
+                _run_blender(script, ["--spec", spec_path, "--out", out, "--fragments", frag_dir, *args], label)
         _write_manifest(bible, frag_dir)
 
     after = set(assets.ensure_pack(bible))
@@ -266,14 +282,14 @@ def build(bible: Bible, char_ids: list[str], set_ids: list[str]) -> list[str]:
 
 def _write_manifest(bible: Bible, frag_dir: str):
     path = assets.manifest_path()
-    manifest = {"characters": {}, "locations": {}}
+    manifest = {"characters": {}, "locations": {}, "props": {}, "fxs": {}, "plates": {}, "actions": {}, "sfxs": {}}
     if os.path.isfile(path):
         with open(path, encoding="utf-8") as f:
             manifest = json.load(f)
     for name in sorted(os.listdir(frag_dir)):
         with open(os.path.join(frag_dir, name), encoding="utf-8") as f:
             frag = json.load(f)
-        manifest[frag["kind"] + "s"][frag["id"]] = frag["entry"]
+        manifest.setdefault(frag["kind"] + "s", {})[frag["id"]] = frag["entry"]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)

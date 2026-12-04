@@ -18,7 +18,7 @@ import subprocess
 from loguru import logger
 from PIL import Image, ImageDraw, ImageFont
 
-from app.cuberton import assets, setup_check
+from app.cuberton import assets, settings, setup_check
 
 WIDTH, HEIGHT, FPS = 1080, 1920, 30
 STAT_CARD_SIZE = (900, 380)
@@ -64,7 +64,9 @@ class ComposeError(RuntimeError):
 # ---------------------------------------------------------------- stat card
 
 def _font(size: int):
-    for path in STAT_CARD_FONTS:
+    bundled = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                           "resource", "fonts", "cuberton", "LilitaOne-Regular.ttf")
+    for path in (bundled,) + STAT_CARD_FONTS:
         if os.path.isfile(path):
             return ImageFont.truetype(path, size)
     raise ComposeError(f"no stat card font found among {STAT_CARD_FONTS}")
@@ -273,7 +275,7 @@ def compose(ctx: dict, bed_file: str | None = None) -> dict:
         v.append(f"[v{s['beat']}]")
     g.chains.append(f"{''.join(v)}concat=n={len(v)}:v=1:a=0[vcat]")
     g.chains.append(
-        f"[vcat][{card_idx}:v]overlay=x=(W-w)/2:y={STAT_CARD_Y}:"
+        f"[vcat][{card_idx}:v]overlay=x=(W-w)/2:y={settings.stat_card_y()}:"
         f"enable='between(t,{stat_start:.3f},{stat_end:.3f})'[vcard]"
     )
     fonts = ""
@@ -360,4 +362,317 @@ def compose(ctx: dict, bed_file: str | None = None) -> dict:
     with open(manifest_file, "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
     logger.info(f"final: {final}; manifest: {manifest_file}")
+    return {"final_file": final, "compose_manifest": manifest_file}
+
+
+# ================================================================ schema 2 (Paste 12)
+
+IMPACT_SFX = ("bonk", "thud", "slam", "door", "stamp")
+DUCK_DB = -3.0
+ROOM_TONE_GAIN = 1.0
+WHOOSH_GAIN = 0.12
+PUNCH_SCALE = 1.10
+SHAKE_PX = 14
+
+
+def _norm_word(w: str) -> str:
+    return "".join(ch for ch in w.lower() if ch.isalnum() or ch == "%")
+
+
+def cue_time(cue: dict, shot: dict, words: list[dict], warnings: list) -> float:
+    """Seconds on the episode clock for one sfx cue: start | end | <seconds> | word:<word>."""
+    at = cue.get("at", "start")
+    s0, d = float(shot["start"]), float(shot["duration"])
+    if at in (None, "start"):
+        return s0
+    if at == "end":
+        return max(s0, s0 + d - 0.05)
+    if isinstance(at, (int, float)) or (isinstance(at, str) and at.replace(".", "", 1).isdigit()):
+        return s0 + min(float(at), d)
+    if isinstance(at, str) and at.startswith("word:"):
+        want = _norm_word(at[5:])
+        inside = [w for w in words if _norm_word(w["word"]) == want and s0 - 0.3 <= w["start"] <= s0 + d]
+        later = [w for w in words if _norm_word(w["word"]) == want and w["start"] >= s0 - 0.3]
+        hit = (inside or later or [None])[0]
+        if hit:
+            return float(hit["start"])
+        warnings.append(f"shot {shot['index']}: sfx word '{want}' not spoken; cue placed at the shot start")
+        return s0
+    warnings.append(f"shot {shot['index']}: unknown sfx 'at' {at!r}; cue placed at the shot start")
+    return s0
+
+
+def plan_sfx_v2(episode: dict, shots: list[dict], words: list[dict], tail: dict | None,
+                whoosh_mode: str) -> tuple[list[dict], list[str]]:
+    from app.cuberton import sfx as sfx_lib
+
+    events, warnings = [], []
+    for s in shots:
+        for cue in s.get("sfx", []):
+            name = os.path.splitext(os.path.basename(cue["file"]))[0]
+            events.append({"name": name, "file": sfx_lib.resolve(cue["file"]), "at": round(cue_time(cue, s, words, warnings), 3),
+                           "shot": s["index"], "gain": float(cue.get("gain", 1.0)), "source": "cue"})
+    if whoosh_mode != "off":
+        for prev, s in zip(shots, shots[1:]):
+            if whoosh_mode == "gags" and not s.get("punch"):
+                continue
+            if any(e["shot"] == s["index"] and abs(e["at"] - s["start"]) < 0.08 for e in events):
+                continue  # the shot already lands a sound on its cut
+            events.append({"name": "whoosh", "file": sfx_lib.resolve("whoosh"), "at": round(max(0.0, s["start"] - 0.18), 3),
+                           "shot": s["index"], "gain": WHOOSH_GAIN / SFX_GAIN, "source": f"cut_whoosh={whoosh_mode}"})
+    if tail and episode.get("tail_sfx"):
+        name = os.path.splitext(os.path.basename(episode["tail_sfx"]))[0]
+        events.append({"name": name, "file": sfx_lib.resolve(episode["tail_sfx"]), "at": round(tail["start"] + 0.15, 3),
+                       "shot": None, "gain": 1.0, "source": "tail_sfx"})
+    events.sort(key=lambda e: e["at"])
+    return events, warnings
+
+
+def voiced_windows(timing: dict) -> list[tuple[float, float]]:
+    return [(b["start"], b["start"] + b["voiced"]) for b in timing["beats"] if b.get("voiced")]
+
+
+def _between_expr(windows: list[tuple[float, float]]) -> str:
+    return "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in windows) or "0"
+
+
+def music_drop_window(episode: dict, timing: dict, words: list[dict]) -> tuple[float, float] | None:
+    drop = episode.get("music_drop")
+    if not drop:
+        return None
+    want = _norm_word(drop["word"])
+    hit = next((w for w in words if _norm_word(w["word"]) == want), None)
+    if hit is None:
+        raise ComposeError(f"music_drop word '{drop['word']}' is never spoken")
+    start = float(hit["start"])
+    back = drop.get("back_at", "next_beat")
+    if back == "next_beat":
+        nxt = [b["start"] for b in timing["beats"] if b["start"] > start + 0.01]
+        end = nxt[0] if nxt else timing["planned_total"]
+    elif isinstance(back, str) and back.startswith("word:"):
+        w2 = next((w for w in words if _norm_word(w["word"]) == _norm_word(back[5:]) and w["start"] > start), None)
+        end = float(w2["start"]) if w2 else timing["planned_total"]
+    else:
+        end = start + float(back)
+    return start, end
+
+
+def chant_points_v2(episode: dict, timing: dict, words: list[dict]) -> list[tuple[str, float]]:
+    """chant_at: list of seconds or word:<word>; default after the hook line and at the twist."""
+    pts = []
+    for item in episode.get("chant_at") or []:
+        if isinstance(item, str) and item.startswith("word:"):
+            w = next((x for x in words if _norm_word(x["word"]) == _norm_word(item[5:])), None)
+            if w:
+                pts.append((item, float(w["end"])))
+        else:
+            pts.append((str(item), float(item)))
+    if not pts:
+        beats = timing["beats"]
+        pts.append(("after_hook", beats[0]["start"] + beats[0]["voiced"] + 0.05))
+        twist_ids = [b["id"] for b in episode["beats"] if b.get("twist")]
+        for b in beats:
+            if b["id"] in twist_ids:
+                pts.append(("twist", b["start"]))
+    return pts
+
+
+def _frame_diff(video: str, t_a: float, t_b: float, work_dir: str) -> float | None:
+    """Mean absolute pixel difference (0-255) between two frames."""
+    out = []
+    for i, t in enumerate((t_a, t_b)):
+        png = os.path.join(work_dir, f"_frame_{i}.png")
+        subprocess.run([_ffmpeg(), "-v", "error", "-y", "-ss", f"{max(0.0, t):.3f}", "-i", video, "-frames:v", "1",
+                        "-vf", "scale=270:480", png], capture_output=True)
+        if not os.path.isfile(png):
+            return None
+        with Image.open(png) as im:
+            out.append(im.convert("L").copy())
+        os.remove(png)
+    a, b = out
+    pa, pb = a.getdata(), b.getdata()
+    return round(sum(abs(x - y) for x, y in zip(pa, pb)) / len(pa), 2)
+
+
+def compose_v2(ctx: dict, bed_file: str | None = None) -> dict:
+    """Schema 2: clips cut to the timeline, sfx under voice, room tone, optional
+    stat card / chant / bed, burned captions, two-pass -14 LUFS."""
+    from app.cuberton import sfx as sfx_lib
+
+    work_dir, episode, timing = ctx["work_dir"], ctx["episode"], ctx["timeline"]
+    with open(ctx["shots_file"], encoding="utf-8") as f:
+        shots = json.load(f)
+    words = []
+    if ctx.get("captions_words") and os.path.isfile(ctx["captions_words"]):
+        with open(ctx["captions_words"], encoding="utf-8") as f:
+            words = json.load(f)
+    tail = timing.get("tail")
+    total = float(timing["planned_total"])
+    picture_end = tail["start"] if tail else total
+    bed_file = bed_file or ctx.get("bed") or settings.bed_file() or None
+    if bed_file:
+        bed_file = settings.resolve_path(os.path.expanduser(bed_file))
+        if not os.path.isfile(bed_file):
+            raise ComposeError(f"music bed file not found: {bed_file}")
+
+    g = Graph()
+    v = []
+    for s in shots:
+        d = float(s["duration"])
+        s0 = float(s.get("start_in_clip", 0.0))
+        idx = g.add_input(s["clip"], "shot", shot=s["index"], source=s.get("source"))
+        fx = f"[{idx}:v]trim=start={s0:.3f}:duration={d:.3f},setpts=PTS-STARTPTS,"
+        fx += f"scale={WIDTH}:{HEIGHT}:force_original_aspect_ratio=increase,crop={WIDTH}:{HEIGHT},fps={FPS},setsar=1"
+        shake_t = None
+        for cue in s.get("sfx", []):
+            if os.path.splitext(os.path.basename(cue["file"]))[0] in IMPACT_SFX:
+                shake_t = cue_time(cue, s, words, []) - s["start"]
+                break
+        if s.get("shake") is not None:
+            shake_t = float(s["shake"])
+        zoom = PUNCH_SCALE if s.get("punch") else (1.02 if shake_t is not None else 1.0)
+        if zoom != 1.0:
+            zw, zh = int(WIDTH * zoom) // 2 * 2, int(HEIGHT * zoom) // 2 * 2
+            x = "(iw-ow)/2"
+            if shake_t is not None:
+                x = f"(iw-ow)/2+if(between(t\\,{shake_t:.3f}\\,{shake_t + 1.0 / FPS:.3f})\\,{SHAKE_PX}\\,0)"
+            fx += f",scale={zw}:{zh},crop={WIDTH}:{HEIGHT}:{x}:(ih-oh)/2"
+        fx += f",tpad=stop_mode=clone:stop_duration={d:.3f},trim=duration={d:.3f},setpts=PTS-STARTPTS[v{s['index']}]"
+        g.chains.append(fx)
+        v.append(f"[v{s['index']}]")
+    if tail:
+        tail_d = tail["end"] - tail["start"]
+        g.chains.append(f"color=c=black:s={WIDTH}x{HEIGHT}:r={FPS}:d={tail_d:.3f},setsar=1[vtail]")
+        v.append("[vtail]")
+    g.chains.append(f"{''.join(v)}concat=n={len(v)}:v=1:a=0[vcat]")
+    last = "[vcat]"
+
+    stat = None
+    if episode.get("stat_card"):
+        card = render_stat_card(episode["stat_card"], os.path.join(work_dir, "stat_card.png"))
+        beat_no = int(episode["stat_card"].get("beat", 2))
+        bt = next((b for b in timing["beats"] if b["id"] == beat_no), timing["beats"][min(1, len(timing["beats"]) - 1)])
+        st = float(episode["stat_card"].get("at", bt["start"]))
+        y = settings.stat_card_y()
+        ci = g.add_input(card, "stat-card")
+        g.chains.append(f"{last}[{ci}:v]overlay=x=(W-w)/2:y={y}:enable='between(t,{st:.3f},{st + STAT_CARD_SECONDS:.3f})'[vcard]")
+        last = "[vcard]"
+        stat = {"file": card, "lines": episode["stat_card"]["lines"], "y": y, "window": [st, st + STAT_CARD_SECONDS],
+                "overlay_count": 1}
+    ass = ctx.get("captions_ass")
+    fonts = ""
+    if ctx.get("caption_font_dir"):
+        fonts = f":fontsdir={_filter_path(ctx['caption_font_dir'])}"
+    else:
+        from app.cuberton import captions
+        fonts = f":fontsdir={_filter_path(captions.BUNDLED_FONT_DIR)}"
+    if ass:
+        g.chains.append(f"{last}subtitles=filename={_filter_path(ass)}{fonts}[vout]")
+    else:
+        g.chains.append(f"{last}null[vout]")
+
+    # ---------------- audio
+    a, mix = [], []
+    n_idx = g.add_input(ctx["narration_file"], "narration")
+    a.append(f"[{n_idx}:a]aformat=sample_rates=48000:channel_layouts=stereo,apad,atrim=duration={total:.3f},"
+             f"volume={NARRATION_GAIN}[narr]")
+    mix.append("[narr]")
+    room = settings.room_tone_file()
+    room = settings.resolve_path(room) if room else sfx_lib.resolve("room_tone")
+    r_idx = g.add_input(room, "room-tone", ["-stream_loop", "-1"])
+    a.append(f"[{r_idx}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=duration={picture_end:.3f},"
+             f"asetpts=PTS-STARTPTS,volume={ROOM_TONE_GAIN},afade=t=out:st={max(0.0, picture_end - 0.02):.3f}:d=0.02[room]")
+    mix.append("[room]")
+
+    events, warnings = plan_sfx_v2(episode, shots, words, tail, settings.cut_whoosh())
+    duck = _between_expr(voiced_windows(timing))
+    by_file = {}
+    for e in events:
+        by_file.setdefault(e["file"], []).append(e)
+    sfx_labels = []
+    for path, evs in by_file.items():
+        i = g.add_input(path, "sfx-synthesized" if "sfx" in path else "sfx", name=evs[0]["name"])
+        outs = [f"[s{i}_{j}]" for j in range(len(evs))]
+        a.append(f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit={len(evs)}{''.join(outs)}")
+        for j, (lab, e) in enumerate(zip(outs, evs)):
+            ms = int(round(e["at"] * 1000))
+            a.append(f"{lab}adelay={ms}|{ms},volume={SFX_GAIN * e['gain']:.4f}[sd{i}_{j}]")
+            sfx_labels.append(f"[sd{i}_{j}]")
+    if sfx_labels:
+        a.append(f"{''.join(sfx_labels)}amix=inputs={len(sfx_labels)}:duration=longest:dropout_transition=0:normalize=0,"
+                 f"volume={10 ** (DUCK_DB / 20):.4f}:enable='{duck}'[sfxbus]")
+        mix.append("[sfxbus]")
+
+    chant_events = []
+    if ctx.get("chant_file"):
+        pts = chant_points_v2(episode, timing, words)
+        c_idx = g.add_input(ctx["chant_file"], "chant")
+        outs = [f"[ch{j}]" for j in range(len(pts))]
+        a.append(f"[{c_idx}:a]aformat=sample_rates=48000:channel_layouts=stereo,asplit={len(pts)}{''.join(outs)}")
+        for j, (label, at) in enumerate(pts):
+            ms = int(round(at * 1000))
+            a.append(f"{outs[j]}adelay={ms}|{ms},volume={CHANT_GAIN}[chd{j}]")
+            mix.append(f"[chd{j}]")
+            chant_events.append({"point": label, "at": round(at, 3)})
+
+    drop = music_drop_window(episode, timing, words) if bed_file else None
+    if bed_file:
+        b_idx = g.add_input(bed_file, "music-bed-user-supplied", ["-stream_loop", "-1"])
+        chain = (f"[{b_idx}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=duration={picture_end:.3f},"
+                 f"asetpts=PTS-STARTPTS,volume={BED_GAIN}")
+        if drop:
+            chain += f",volume=0:enable='between(t,{drop[0]:.3f},{drop[1]:.3f})'"
+        a.append(chain + "[bed]")
+        mix.append("[bed]")
+    a.append(f"{''.join(mix)}amix=inputs={len(mix)}:duration=first:dropout_transition=0:normalize=0[mix]")
+
+    measure = ";".join(a + [f"[mix]loudnorm=I={LOUDNESS_TARGET}:TP={TRUE_PEAK_TARGET}:LRA={LRA_TARGET}:print_format=json[aout]"])
+    proc = _run([_ffmpeg(), "-hide_banner", "-nostats", *g.args, "-filter_complex", measure, "-map", "[aout]",
+                 "-f", "null", "-"], "loudness measure")
+    m = _loudnorm_json(proc.stderr)
+    loudnorm = (f"loudnorm=I={LOUDNESS_TARGET}:TP={TRUE_PEAK_TARGET}:LRA={LRA_TARGET}:measured_I={m['input_i']}:"
+                f"measured_TP={m['input_tp']}:measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:"
+                f"offset={m['target_offset']}:linear=true,aresample=48000")
+    graph = ";".join(g.chains + a + [f"[mix]{loudnorm}[aout]"])
+    final = os.path.join(work_dir, "final.mp4")
+    graph_file = os.path.join(work_dir, "compose_graph.txt")
+    with open(graph_file, "w", encoding="utf-8") as f:
+        f.write(graph.replace(";", ";\n") + "\n")
+    logger.info(f"compose v2: {len(shots)} shots, {len(events)} sfx, {total:.2f}s")
+    _run([_ffmpeg(), "-hide_banner", "-nostats", "-y", *g.args, "-filter_complex_script", graph_file,
+          "-map", "[vout]", "-map", "[aout]", "-t", f"{total:.3f}",
+          "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS),
+          "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-movflags", "+faststart", final], "compose")
+
+    # Measure what we shipped.
+    proc = _run([_ffmpeg(), "-hide_banner", "-nostats", "-i", final, "-af",
+                 f"loudnorm=I={LOUDNESS_TARGET}:TP={TRUE_PEAK_TARGET}:print_format=json", "-f", "null", "-"], "final loudness")
+    fm = _loudnorm_json(proc.stderr)
+    loop_diff = None
+    if episode.get("ending") == "loop":
+        loop_diff = _frame_diff(final, 0.0, total - 1.5 / FPS, work_dir)
+
+    manifest = {
+        "schema": 2, "episode_no": episode["episode_no"], "final": final, "duration": total,
+        "inputs": g.inputs + [{"index": None, "kind": "captions", "path": ass, "via": "subtitles filter"}],
+        "music_inputs": len([i for i in g.inputs if i["kind"] in MUSIC_KINDS]), "bed_file": bed_file,
+        "music_drop": {"window": [round(drop[0], 3), round(drop[1], 3)]} if drop else None,
+        "stat_card": stat, "chant": chant_events,
+        "sfx": [{"name": e["name"], "file": os.path.basename(e["file"]), "at": e["at"], "shot": e["shot"],
+                 "source": e["source"]} for e in events],
+        "cut_whoosh": settings.cut_whoosh(), "duck_db": DUCK_DB, "duck_windows": voiced_windows(timing),
+        "timeline": [{"shot": s["index"], "beat": s["beat"], "start": s["start"], "duration": s["duration"],
+                      "clip": s["clip"], "punch": bool(s.get("punch"))} for s in shots],
+        "tail": tail, "gains": {"narration": NARRATION_GAIN, "sfx": SFX_GAIN, "room_tone": ROOM_TONE_GAIN,
+                                "chant": CHANT_GAIN if chant_events else None, "bed": BED_GAIN if bed_file else None},
+        "loudnorm": {"target_I": LOUDNESS_TARGET, "target_TP": TRUE_PEAK_TARGET, "first_pass": m,
+                     "final_I": float(fm["input_i"]), "final_TP": float(fm["input_tp"])},
+        "loop_last_to_first_diff": loop_diff, "warnings": warnings, "graph_file": graph_file,
+    }
+    manifest_file = os.path.join(work_dir, "compose_manifest.json")
+    with open(manifest_file, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, ensure_ascii=False, indent=2)
+    for w in warnings:
+        logger.warning(w)
+    logger.info(f"final: {final} ({fm['input_i']} LUFS, {fm['input_tp']} dBTP)")
     return {"final_file": final, "compose_manifest": manifest_file}

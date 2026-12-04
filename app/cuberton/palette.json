@@ -1,0 +1,17 @@
+{
+  "grass": "#6CCB5F", "road": "#4A4E5A", "road_line": "#FFD84D", "sidewalk": "#D9D4C7",
+  "bakery_wall": "#F6C9A0", "bakery_trim": "#E85D75", "barber_wall": "#A7D8F0", "barber_trim": "#E8433F",
+  "police_blue": "#3B6FD8", "townhall_wall": "#EDE6D6", "townhall_roof": "#2F6F8F",
+  "narrator_grey": "#9AA0A6", "narrator_roof": "#26282E", "opal_lilac": "#C9B6F2", "willa_yellow": "#FFE29A",
+  "jett_orange": "#FFB38A", "house_mint": "#A8E6CF", "house_pink": "#FFD3E0", "house_sky": "#B5D8FF",
+  "house_cream": "#FFF1C1", "roof_red": "#C4473A", "roof_blue": "#3B5B8C", "leaf_green": "#3FA34D",
+  "wood": "#8B5A3C", "innocent_green": "#48C45C", "sheriff_blue": "#347AEB", "murderer_red": "#EB4034",
+  "button_grey": "#8A8D93", "knife_grey": "#C9CDD2", "handle_brown": "#3A2A20", "wand_brown": "#5C3A21",
+  "gun_orange": "#FF8C1A", "white": "#FFFFFF", "outline_black": "#111111",
+  "_named_additions": "Colors below were added by builds that needed them (Paste 13: add a color only with a name).",
+  "window_dark": "#2B3440", "glass": "#8FC9E8", "trunk": "#6B4A2E", "water": "#7EC8F2", "lamp_bulb": "#FFF4C2",
+  "metal": "#8E949C", "cream": "#F5E6C8", "paper": "#F4F1E8", "clock_face": "#FAFAF7",
+  "sandwich_bread": "#E8C27A", "sandwich_green": "#9DBF5A", "pillow": "#F2EEF8", "book_red": "#B23A3A",
+  "card_table": "#C18B5A", "empty_bubble": "#B9BDC4", "whistle_yellow": "#F5C542", "pie_crust": "#E8A65A",
+  "door_brown": "#7A4A21", "stat_wood": "#5C3A21"
+}

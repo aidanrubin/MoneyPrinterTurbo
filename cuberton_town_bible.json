@@ -8,49 +8,289 @@
   "dog_name": "Dice",
   "dog_name_status": "RENAMED on Dec 3, 2026 at Aidan's direction, because the original working name collided with a reference creator's dog. This field is the ONLY place the dog's name lives: prompts and scripts must read it from here, and the token {DOG_NAME} in identity strings below is substituted from this field at load time.",
   "characters": [
-    {"id": "marla", "name": "Mayor Petra", "role": "Mayor; the town's entire government. Declares every crisis 'officially handled' while changing nothing.", "signature_color": "#7C3AED", "prop": "oversized chunky golden key",
-     "identity_string": "Mayor Petra, tall broad blocky avatar woman, warm brown block head, tall swept-up rectangular royal purple hair block, royal purple rectangular blazer torso with gold trim, charcoal block legs, holding one oversized chunky golden key in her right hand like a scepter, simple dot eyes and a wide flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never without the golden key", "torso never any color but royal purple", "hair never down, never another color or shape", "no realistic skin texture or facial detail", "no fingers", "never holding a second object"]},
-    {"id": "bruno", "name": "Enzo", "role": "Baker, owner of Crumb & Sons. Takes bread personally; has declared carbs a basic human right.", "signature_color": "#E63946", "prop": "giant wooden rolling pin",
-     "identity_string": "Enzo the baker, short wide blocky avatar man with a big round belly block, tan block head, tall puffy white chef hat block, cherry red rectangular torso with a flat white apron panel, brown block legs, holding one giant wooden rolling pin over his right shoulder, simple dot eyes and a proud flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never without the chef hat or the rolling pin", "never thin or normally proportioned", "apron panel never any color but white", "no beard, no mustache", "no flour dust or realistic texture", "no fingers"]},
-    {"id": "brick", "name": "Dozer", "role": "Gym rat and self-appointed town strongman. Attempts to lift one new town object per episode, for exactly one rep.", "signature_color": "#FF7A1A", "prop": "comically oversized grey dumbbell",
-     "identity_string": "Dozer the gym rat, top-heavy blocky avatar man, huge wide trapezoid neon orange torso, tiny short black block legs, small tan block head with a flat black rectangular buzz-cut hair block, holding one comically oversized grey dumbbell in his right hand, simple dot eyes and a determined flat grin, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never without the dumbbell", "dumbbell never in the left hand", "torso always widest at the shoulders", "never wearing sleeves or a shirt over the orange torso", "legs never long", "no fingers"]},
-    {"id": "pearl", "name": "Grandma Opal", "role": "Grandma; the town's true information network. Announces events one episode before they happen; her handbag has never been opened in public.", "signature_color": "#A678E8", "prop": "enormous magenta handbag",
-     "identity_string": "Grandma Opal, tiny hunched blocky avatar grandma, pale peach block head with a perfect light grey cube bun on top, lavender trapezoid dress block, stubby lavender block arms, carrying one enormous magenta handbag on her left arm, simple dot eyes and a knowing flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never without the handbag or the cube bun", "handbag never smaller than half her height", "never standing straight or tall", "dress never any color but lavender", "no glasses, no cane", "no realistic wrinkles or skin texture", "no fingers"]},
-    {"id": "wren", "name": "Officer Rue", "role": "Traffic cop of a town with almost no traffic; directs the Corner with total commitment and issues thousands of tickets.", "signature_color": "#3FA7F5", "prop": "oversized blank red octagon paddle",
-     "identity_string": "Officer Rue, tall skinny blocky avatar traffic cop, deep brown block head, tall sky blue cap block, sky blue narrow rectangular torso with a flat lime green vest panel, sky blue long block legs, holding one oversized blank red octagon paddle sign up high in her right hand, no letters on the paddle, simple dot eyes and a serious flat mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never without the paddle or the cap", "the paddle never has letters, text, or symbols on it", "never heavyset or short", "no sunglasses", "no realistic uniform details", "no fingers"]},
-    {"id": "sal", "name": "Vern", "role": "Barber; keeper of the town's second information network. Gives every customer the exact same haircut and insists it is 'the new one.'", "signature_color": "#12B5A5", "prop": "giant chunky silver scissors",
-     "identity_string": "Vern the barber, medium blocky avatar man, warm tan block head with a very tall flat black rectangular flat-top hair block, teal rectangular barber smock torso with a white front stripe, black block legs, holding one pair of giant chunky silver scissors in his right hand, simple dot eyes and a sly flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["hair never any shape but the tall flat-top block, never another color", "never without the scissors", "scissors never thin or realistic", "smock never any color but teal", "no beard", "no fingers"]},
-    {"id": "pip", "name": "Jett", "role": "The kid; the only resident who notices anything. States the plain truth about each episode's gag early, is ignored, and is always right. Keeps every ticket Rue writes him in his red backpack.", "signature_color": "#FFD23F", "prop": "giant solid-red lollipop",
-     "identity_string": "Jett the kid, half-height blocky avatar kid, oversized square brown block head with a short blue rectangular tuft hair block, bright yellow rectangular hoodie torso, big red backpack block, blue stubby block legs, holding one giant solid red lollipop with a short red stick in his right hand, simple dot eyes and an unimpressed flat mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never adult height or proportions", "head never normally sized", "never without the lollipop or the backpack", "lollipop never swirled, striped, or any color but solid red", "hoodie never any color but bright yellow", "no fingers"]},
-    {"id": "fern", "name": "Willa", "role": "Dog-walker; keeper of every route and shortcut. Finishes every walk early because the dog chooses the route, which always passes the day's disaster — that is how Willa cameos in every episode.", "signature_color": "#2E9E5B", "prop": "black leash and the cube dog",
-     "identity_string": "Willa the dog-walker, tall slim blocky avatar woman, fair block head with a long straight black hair block down her back, forest green rectangular torso, black block legs, holding a black leash attached to {DOG_NAME}, a tiny cube-shaped tan block dog with cube ears and stub legs standing beside her, simple dot eyes and a calm flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never without the dog on the leash", "hair never short, never tied up, never another color", "torso never any color but forest green", "the dog never realistic, fluffy, or larger", "no fingers"]},
-    {"id": "dog", "name": "{DOG_NAME}", "role": "The town's one official dog. A tiny cube-shaped dog. Has never pulled on the leash, because he chooses the route.", "signature_color": "#D9A05B", "prop": "none",
-     "identity_string": "{DOG_NAME}, a tiny cube-shaped tan block dog, cube body, cube head, two small cube ears, four stub legs, short cube tail, simple dot eyes and a small flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never fluffy or realistic", "never any color but tan", "ears never floppy", "never bigger than a breadbox"]},
-    {"id": "narrator_extra", "name": "The Exception", "role": "The narrator's on-screen body when an episode's exception is not a named cast member: an unremarkable resident. His plainness is the design. The exception may also be a named cast member per episode; the narrator VOICE never changes.", "signature_color": "#8A8D93", "prop": "none",
-     "identity_string": "an unremarkable blocky avatar resident, medium build, plain grey hoodie torso, plain dark block legs, plain brown block head with a plain flat brown hair block, no props, simple dot eyes and a flat deadpan mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
-     "never_list": ["never a signature prop", "never a bright signature color", "never a distinctive silhouette", "no fingers"]}
+    {
+      "id": "marla",
+      "name": "Mayor Petra",
+      "role": "Mayor; the town's entire government. Declares every crisis 'officially handled' while changing nothing.",
+      "signature_color": "#7C3AED",
+      "prop": "oversized chunky golden key",
+      "identity_string": "Mayor Petra, tall broad blocky avatar woman, warm brown block head, tall swept-up rectangular royal purple hair block, royal purple rectangular blazer torso with gold trim, charcoal block legs, holding one oversized chunky golden key in her right hand like a scepter, simple dot eyes and a wide flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never without the golden key",
+        "torso never any color but royal purple",
+        "hair never down, never another color or shape",
+        "no realistic skin texture or facial detail",
+        "no fingers",
+        "never holding a second object"
+      ]
+    },
+    {
+      "id": "bruno",
+      "name": "Enzo",
+      "role": "Baker, owner of Crumb & Sons. Takes bread personally; has declared carbs a basic human right.",
+      "signature_color": "#E63946",
+      "prop": "giant wooden rolling pin",
+      "identity_string": "Enzo the baker, short wide blocky avatar man with a big round belly block, tan block head, tall puffy white chef hat block, cherry red rectangular torso with a flat white apron panel, brown block legs, holding one giant wooden rolling pin over his right shoulder, simple dot eyes and a proud flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never without the chef hat or the rolling pin",
+        "never thin or normally proportioned",
+        "apron panel never any color but white",
+        "no beard, no mustache",
+        "no flour dust or realistic texture",
+        "no fingers"
+      ]
+    },
+    {
+      "id": "brick",
+      "name": "Dozer",
+      "role": "Gym rat and self-appointed town strongman. Attempts to lift one new town object per episode, for exactly one rep.",
+      "signature_color": "#FF7A1A",
+      "prop": "comically oversized grey dumbbell",
+      "identity_string": "Dozer the gym rat, top-heavy blocky avatar man, huge wide trapezoid neon orange torso, tiny short black block legs, small tan block head with a flat black rectangular buzz-cut hair block, holding one comically oversized grey dumbbell in his right hand, simple dot eyes and a determined flat grin, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never without the dumbbell",
+        "dumbbell never in the left hand",
+        "torso always widest at the shoulders",
+        "never wearing sleeves or a shirt over the orange torso",
+        "legs never long",
+        "no fingers"
+      ],
+      "note": "Just a regular townsperson."
+    },
+    {
+      "id": "pearl",
+      "name": "Grandma Opal",
+      "role": "Grandma; the town's true information network. Announces events one episode before they happen; her handbag has never been opened in public.",
+      "signature_color": "#A678E8",
+      "prop": "enormous magenta handbag",
+      "identity_string": "Grandma Opal, tiny hunched blocky avatar grandma, pale peach block head with a perfect light grey cube bun on top, lavender trapezoid dress block, stubby lavender block arms, carrying one enormous magenta handbag on her left arm, simple dot eyes and a knowing flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never without the handbag or the cube bun",
+        "handbag never smaller than half her height",
+        "never standing straight or tall",
+        "dress never any color but lavender",
+        "no glasses, no cane",
+        "no realistic wrinkles or skin texture",
+        "no fingers"
+      ]
+    },
+    {
+      "id": "wren",
+      "name": "Officer Rue",
+      "role": "Traffic cop of a town with almost no traffic; directs the Corner with total commitment and issues thousands of tickets.",
+      "signature_color": "#3FA7F5",
+      "prop": "oversized blank red octagon paddle",
+      "identity_string": "Officer Rue, tall skinny blocky avatar traffic cop, deep brown block head, tall sky blue cap block, sky blue narrow rectangular torso with a flat lime green vest panel, sky blue long block legs, holding one oversized blank red octagon paddle sign up high in her right hand, no letters on the paddle, simple dot eyes and a serious flat mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never without the paddle or the cap",
+        "the paddle never has letters, text, or symbols on it",
+        "never heavyset or short",
+        "no sunglasses",
+        "no realistic uniform details",
+        "no fingers"
+      ]
+    },
+    {
+      "id": "sal",
+      "name": "Vern",
+      "role": "Barber; keeper of the town's second information network. Gives every customer the exact same haircut and insists it is 'the new one.'",
+      "signature_color": "#12B5A5",
+      "prop": "giant chunky silver scissors",
+      "identity_string": "Vern the barber, medium blocky avatar man, warm tan block head with a very tall flat black rectangular flat-top hair block, teal rectangular barber smock torso with a white front stripe, black block legs, holding one pair of giant chunky silver scissors in his right hand, simple dot eyes and a sly flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "hair never any shape but the tall flat-top block, never another color",
+        "never without the scissors",
+        "scissors never thin or realistic",
+        "smock never any color but teal",
+        "no beard",
+        "no fingers"
+      ]
+    },
+    {
+      "id": "pip",
+      "name": "Jett",
+      "role": "The kid; the only resident who notices anything. States the plain truth about each episode's gag early, is ignored, and is always right. Keeps every ticket Rue writes him in his red backpack.",
+      "signature_color": "#FFD23F",
+      "prop": "giant solid-red lollipop",
+      "identity_string": "Jett the kid, half-height blocky avatar kid, oversized square brown block head with a short blue rectangular tuft hair block, bright yellow rectangular hoodie torso, big red backpack block, blue stubby block legs, holding one giant solid red lollipop with a short red stick in his right hand, simple dot eyes and an unimpressed flat mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never adult height or proportions",
+        "head never normally sized",
+        "never without the lollipop or the backpack",
+        "lollipop never swirled, striped, or any color but solid red",
+        "hoodie never any color but bright yellow",
+        "no fingers"
+      ]
+    },
+    {
+      "id": "fern",
+      "name": "Willa",
+      "role": "Dog-walker; keeper of every route and shortcut. Finishes every walk early because the dog chooses the route, which always passes the day's disaster — that is how Willa cameos in every episode.",
+      "signature_color": "#2E9E5B",
+      "prop": "black leash and the cube dog",
+      "identity_string": "Willa the dog-walker, tall slim blocky avatar woman, fair block head with a long straight black hair block down her back, forest green rectangular torso, black block legs, holding a black leash attached to {DOG_NAME}, a tiny cube-shaped tan block dog with cube ears and stub legs standing beside her, simple dot eyes and a calm flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never without the dog on the leash",
+        "hair never short, never tied up, never another color",
+        "torso never any color but forest green",
+        "the dog never realistic, fluffy, or larger",
+        "no fingers"
+      ]
+    },
+    {
+      "id": "dog",
+      "name": "{DOG_NAME}",
+      "role": "The town's one official dog. A tiny cube-shaped dog. Has never pulled on the leash, because he chooses the route.",
+      "signature_color": "#D9A05B",
+      "prop": "none",
+      "identity_string": "{DOG_NAME}, a tiny cube-shaped tan block dog, cube body, cube head, two small cube ears, four stub legs, short cube tail, simple dot eyes and a small flat smile, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never fluffy or realistic",
+        "never any color but tan",
+        "ears never floppy",
+        "never bigger than a breadbox"
+      ],
+      "note": "The narrator's dog; lives at the narrator's house. Willa still walks and pets him."
+    },
+    {
+      "id": "narrator_extra",
+      "name": "The Exception",
+      "role": "The narrator's on-screen body when an episode's exception is not a named cast member: an unremarkable resident. His plainness is the design. The exception may also be a named cast member per episode; the narrator VOICE never changes.",
+      "signature_color": "#8A8D93",
+      "prop": "none",
+      "identity_string": "an unremarkable blocky avatar resident, medium build, plain grey hoodie torso, plain dark block legs, plain brown block head with a plain flat brown hair block, no props, simple dot eyes and a flat deadpan mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "never_list": [
+        "never a signature prop",
+        "never a bright signature color",
+        "never a distinctive silhouette",
+        "no fingers"
+      ],
+      "never_named": true,
+      "note": "On-screen townsperson who is NEVER named: not in narration, captions, sidecars or on screen. Narration refers to him only as I, me, my. Dice is his dog and lives at his house."
+    }
   ],
   "locations": [
-    {"id": "corner", "name": "The Corner (Main & 1st)", "plate_prompt": "the corner of Main and 1st in a small blocky town, one traffic light, one crosswalk whose paint stops halfway at a hedge, blocky buildings, bright even daylight, empty of people"},
-    {"id": "bakery", "name": "Crumb & Sons bakery front", "plate_prompt": "a small blocky bakery storefront with a red-and-white striped awning and one big display window, a delivery cart parked beside it at an angle, bright even daylight, empty of people"},
-    {"id": "green", "name": "Cuberton Green", "plate_prompt": "a small blocky town park, one bench, one perfectly cube-trimmed tree, one tiny round pond the size of a bathtub, bright even daylight, empty of people"},
-    {"id": "townhall", "name": "Town Hall Steps", "plate_prompt": "wide blocky town hall steps with one podium on top, and underneath the steps a locked green door, bright even daylight, empty of people"}
+    {
+      "id": "corner",
+      "name": "The Corner (Main & 1st)",
+      "plate_prompt": "the corner of Main and 1st in a small blocky town, one traffic light, one crosswalk whose paint stops halfway at a hedge, blocky buildings, bright even daylight, empty of people"
+    },
+    {
+      "id": "bakery",
+      "name": "Crumb & Sons bakery front",
+      "plate_prompt": "a small blocky bakery storefront with a red-and-white striped awning and one big display window, a delivery cart parked beside it at an angle, bright even daylight, empty of people"
+    },
+    {
+      "id": "green",
+      "name": "Cuberton Green",
+      "plate_prompt": "a small blocky town park, one bench, one perfectly cube-trimmed tree, one tiny round pond the size of a bathtub, bright even daylight, empty of people"
+    },
+    {
+      "id": "townhall",
+      "name": "Town Hall Steps",
+      "plate_prompt": "wide blocky town hall steps with one podium on top, and underneath the steps a locked green door, bright even daylight, empty of people"
+    },
+    {
+      "id": "main_street",
+      "name": "Main Street",
+      "plate_prompt": "a long view down Main Street in a chunky blocky toy town: shopfronts on both sides in pastel colors with blank sign boards and striped awnings, lamp posts, a few parked block cars, Town Hall with a clock tower at the far end, bright even daylight, empty of people"
+    },
+    {
+      "id": "town_wide",
+      "name": "Cuberton from above",
+      "plate_prompt": "a high aerial view of a whole chunky blocky toy town: a grid of about thirty blocks, The Corner at the center, a grey house with a black roof, a lilac house, a bakery and a light blue barbershop, a park with a pond, a water tower with a blank tank, a lake strip with a short pier, a ring of cube trees, empty of people"
+    },
+    {
+      "id": "barbershop",
+      "name": "Vern's barbershop",
+      "plate_prompt": "a light blue blocky barbershop storefront with red trim and a blank sign board, a red-and-white striped barber pole of stacked blocks beside the open door, a red barber chair visible inside, bright even daylight, empty of people"
+    },
+    {
+      "id": "opal_porch",
+      "name": "Grandma Opal's porch",
+      "plate_prompt": "the front of a lilac blocky house with a wooden porch, two white porch posts, a porch roof and a wooden rocking chair, a white picket fence, bright even daylight, empty of people"
+    },
+    {
+      "id": "narrator_house",
+      "name": "My house",
+      "plate_prompt": "the only grey house in town, black roof, a small front yard with a pink doghouse and a small blue bowl, a plain black mailbox with nothing on it, bright even daylight, empty of people"
+    },
+    {
+      "id": "townhall_clock",
+      "name": "Town Hall clock",
+      "plate_prompt": "a close-up of a clock tower face on a cream town hall: white disc, black hour hand at 9 and minute hand at 12, no numerals or text, blue roof, bright even daylight"
+    }
   ],
   "lore_hooks": [
-    {"id": "key_and_door", "name": "The Key That Opens Nothing", "rule": "Petra's golden key fits no known lock. Every few episodes someone thinks they found what it opens; it never fits. The locked green door under the Town Hall steps is the long-arc seed."},
-    {"id": "carb_war", "name": "The Carb War", "rule": "Enzo (bread is a human right) vs Dozer (bread is the enemy), a public cold war. Opal keeps the official score from the bench on the Green. Neither ever wins; both believe they are winning."},
-    {"id": "pearl_knows", "name": "Opal Knows First", "rule": "Opal announces events one episode before they happen. The town now treats her announcements as official, so things happen because she announced them. Her handbag is never opened on screen."},
-    {"id": "same_haircut", "name": "The Same Haircut", "rule": "Everyone who sits in Vern's chair leaves with the tall flat-top. Petra's swept-up purple hair is the last holdout; if she ever sits in the chair, it is a finale."},
-    {"id": "pip_is_right", "name": "Jett Is Always Right", "rule": "Early in an episode Jett states the plain truth about the gag in one flat line; nobody reacts; the episode proves him right; Rue writes him a ticket for disturbing the peace. The ticket count is running lore — track it in the bible under continuity_facts."}
+    {
+      "id": "key_and_door",
+      "name": "The Key That Opens Nothing",
+      "rule": "Petra's golden key fits no known lock. Every few episodes someone thinks they found what it opens; it never fits. The locked green door under the Town Hall steps is the long-arc seed."
+    },
+    {
+      "id": "carb_war",
+      "name": "The Carb War",
+      "rule": "Enzo (bread is a human right) vs Dozer (bread is the enemy), a public cold war. Opal keeps the official score from the bench on the Green. Neither ever wins; both believe they are winning."
+    },
+    {
+      "id": "pearl_knows",
+      "name": "Opal Knows First",
+      "rule": "Opal announces events one episode before they happen. The town now treats her announcements as official, so things happen because she announced them. Her handbag is never opened on screen."
+    },
+    {
+      "id": "same_haircut",
+      "name": "The Same Haircut",
+      "rule": "Everyone who sits in Vern's chair leaves with the tall flat-top. Petra's swept-up purple hair is the last holdout; if she ever sits in the chair, it is a finale."
+    },
+    {
+      "id": "pip_is_right",
+      "name": "Jett Is Always Right",
+      "rule": "Early in an episode Jett states the plain truth about the gag in one flat line; nobody reacts; the episode proves him right; Rue writes him a ticket for disturbing the peace. The ticket count is running lore — track it in the bible under continuity_facts."
+    }
   ],
-  "continuity_facts": []
+  "continuity_facts": [
+    {
+      "id": "narrator_never_named",
+      "fact": "The narrator is an on-screen townsperson who is never named. Only I, me, my.",
+      "since_episode": 6
+    },
+    {
+      "id": "dice_home",
+      "fact": "Dice is the narrator's dog and lives at the narrator's house. Willa still walks and pets him.",
+      "since_episode": 6
+    },
+    {
+      "id": "role_system",
+      "fact": "Every morning at nine, a chance button beside each person's percentage picks INNOCENT, SHERIFF or MURDERER. Whoever gets an item has to use it. Nobody in town knows what the percentages are of.",
+      "since_episode": 6
+    },
+    {
+      "id": "opal_two_percent",
+      "fact": "Grandma Opal has been at 2% for sixty years.",
+      "since_episode": 6
+    },
+    {
+      "id": "dice_hundred",
+      "fact": "Dice is at 100%.",
+      "since_episode": 6
+    },
+    {
+      "id": "wizard_wand",
+      "fact": "A wizard turned his wand into the knife, which is why knife hits behave strangely.",
+      "since_episode": 7,
+      "locked_until_episode": 7
+    }
+  ],
+  "percentages": {
+    "marla": 5,
+    "bruno": 4,
+    "brick": 8,
+    "pearl": 2,
+    "wren": 6,
+    "sal": 7,
+    "pip": 3,
+    "fern": 5,
+    "dog": 100,
+    "narrator_extra": 9
+  }
 }
