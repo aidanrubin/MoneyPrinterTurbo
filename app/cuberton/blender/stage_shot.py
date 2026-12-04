@@ -57,6 +57,16 @@ def add_sky(scene):
     nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
 
 
+# Look target (Aidan, Dec 4): goopie is the primary style. Crisp and saturated: light haze, small bloom,
+# sharp sun shadows, a hint of background blur only on close shots. "drizzle" keeps the softer earlier look.
+LOOKS = {
+    "goopie": {"haze": 0.12, "bloom": 0.15, "sun_angle": 2.0, "exposure": -0.2, "fstop_close": 4.0,
+               "fstop_medium": 8.0, "saturation": 1.18},
+    "drizzle": {"haze": 0.35, "bloom": 0.35, "sun_angle": 6.0, "exposure": -0.35, "fstop_close": 0.9,
+                "fstop_medium": 1.6, "saturation": 1.0},
+}
+LOOK = LOOKS[os.environ.get("CUBERTON_LOOK", "goopie")]
+
 SKY_TOP, SKY_HORIZON = "#3E8BFF", "#A8D8FF"  # viral targets: deep blue overhead, pale at the horizon
 SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
     "day": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.96, 0.88), 5.0),
@@ -107,7 +117,7 @@ def sunny_look(scene, preset="day"):
             o.data.energy = sun_energy
             o.data.color = sun_rgb
             try:
-                o.data.angle = math.radians(6)  # soft shadow edges
+                o.data.angle = math.radians(LOOK["sun_angle"])
             except AttributeError:
                 pass
     if not any(o.type == "LIGHT" and o.data.type == "SUN" for o in scene.objects):
@@ -117,7 +127,7 @@ def sunny_look(scene, preset="day"):
         so.rotation_euler = (math.radians(50), 0.0, math.radians(-25))
         scene.collection.objects.link(so)
     scene.view_settings.view_transform = "Standard"
-    scene.view_settings.exposure = -0.35
+    scene.view_settings.exposure = LOOK["exposure"]
     for attr, val in (("use_gtao", True), ("gtao_distance", 1.5), ("use_shadows", True), ("use_soft_shadows", True),
                       ("shadow_ray_count", 2), ("use_raytracing", False), ("fast_gi_method", "GLOBAL_ILLUMINATION")):
         try:
@@ -146,20 +156,29 @@ def add_post(scene, haze_hex):
         haze.data_type = "RGBA"
         mul = ng.nodes.new("ShaderNodeMath")
         mul.operation = "MULTIPLY"
-        mul.inputs[1].default_value = 0.35
+        mul.inputs[1].default_value = LOOK["haze"]
         ng.links.new(rl.outputs["Mist"], mul.inputs[0])
         ng.links.new(mul.outputs[0], haze.inputs["Factor"])
         ng.links.new(rl.outputs["Image"], haze.inputs[6])
         haze.inputs[7].default_value = C.hex_to_linear(haze_hex)
         glare = ng.nodes.new("CompositorNodeGlare")
         glare.inputs["Type"].default_value = "Bloom"
-        for k, v in (("Threshold", 0.85), ("Strength", 0.35), ("Size", 0.5)):
+        for k, v in (("Threshold", 0.85), ("Strength", LOOK["bloom"]), ("Size", 0.5)):
             try:
                 glare.inputs[k].default_value = v
             except (KeyError, TypeError):
                 pass
         ng.links.new(haze.outputs[2], glare.inputs["Image"])
-        ng.links.new(glare.outputs[0], out.inputs[0])
+        last = glare.outputs[0]
+        if LOOK["saturation"] != 1.0:
+            hs = ng.nodes.new("CompositorNodeHueSat")
+            try:
+                hs.inputs["Saturation"].default_value = LOOK["saturation"]
+            except (KeyError, TypeError):
+                hs.color_saturation = LOOK["saturation"]
+            ng.links.new(last, hs.inputs["Image"])
+            last = hs.outputs[0]
+        ng.links.new(last, out.inputs[0])
         scene.compositing_node_group = ng
         scene.render.use_compositing = True
     except (AttributeError, KeyError, TypeError, RuntimeError) as e:
@@ -521,43 +540,96 @@ def add_shadow_pools(scene, rigs):
 
 
 def add_horizon(scene, seed=11):
-    """Layered background so the horizon is never empty (Drizzle-Style-Specs): a ring of low-poly mountains
-    with snow caps and a ring of pines in front of them. Far away, cheap, no shadows."""
+    """Layered, modeled background (goopie-style, Goopie-Props-Inventory.md): far faceted mountain ranges
+    (jagged low-poly ridges, pale rock with white snow on the upper faces) behind a thick wall of round
+    low-poly trees, so every exterior horizon reads as 3D scenery, never a flat backdrop. Cheap: flat
+    shading, no shadows, a few thousand faces in total."""
+    import bmesh
+
     rnd = random.Random(seed)
     coll = bpy.data.collections.new("FX_horizon")
     scene.collection.children.link(coll)
+    rock = C.material("#AEBBC8", 0.95)
+    rock2 = C.material("#93A3B3", 0.95)
+    snow = C.material("#F6F8FB", 0.85)
 
-    def cone(name, r, h, loc, hexc, verts=7):
-        bpy.ops.mesh.primitive_cone_add(vertices=verts, radius1=r, radius2=0, depth=h, location=loc)
-        o = bpy.context.object
-        o.name = name
-        for c in o.users_collection:
-            c.objects.unlink(o)
+    def link(o):
         coll.objects.link(o)
-        o.data.materials.append(C.material(hexc, 0.9))
-        o.rotation_euler.z = rnd.uniform(0, 3.14)
         try:
             o.visible_shadow = False
         except AttributeError:
             pass
         return o
 
-    for i in range(26):  # mountains
-        a = 2 * math.pi * i / 26 + rnd.uniform(-0.08, 0.08)
-        d = rnd.uniform(240, 300)
-        r = rnd.uniform(45, 75)
-        h = rnd.uniform(55, 95)
-        loc = (d * math.cos(a), d * math.sin(a), h / 2 - 4)
-        cone(f"FX_mtn{i}", r, h, loc, rnd.choice(("#6F9A8A", "#7FA7B5", "#6C8FA6", "#86A894")))
-        cone(f"FX_mtn{i}_snow", r * 0.32, h * 0.32, (loc[0], loc[1], loc[2] + h * 0.34), "#F4F7FA")
-    for i in range(70):  # pine line
-        a = 2 * math.pi * i / 70 + rnd.uniform(-0.03, 0.03)
-        d = rnd.uniform(150, 175)
-        h = rnd.uniform(14, 24)
-        col = rnd.choice(("#2F7A45", "#3A8A4E", "#2B6B3F"))
-        x, y = d * math.cos(a), d * math.sin(a)
-        cone(f"FX_pine{i}", h * 0.32, h, (x, y, h / 2 + 2), col, verts=6)
-        cone(f"FX_pine{i}_top", h * 0.24, h * 0.6, (x, y, h * 0.95 + 2), col, verts=6)
+    # Mountain ranges: each range is a ridge of 6-10 jagged peaks built as one faceted mesh.
+    n_ranges = 14
+    for ri in range(n_ranges):
+        a0 = 2 * math.pi * ri / n_ranges + rnd.uniform(-0.05, 0.05)
+        span = 2 * math.pi / n_ranges * rnd.uniform(1.3, 1.7)
+        dist = rnd.uniform(300, 360)
+        bm = bmesh.new()
+        npk = rnd.randint(3, 5)
+        base_l, base_r, tops = [], [], []
+        for k in range(npk * 2 + 1):
+            f = k / (npk * 2)
+            a = a0 - span / 2 + span * f
+            dirv = Vector((math.cos(a), math.sin(a), 0))
+            side = Vector((-dirv.y, dirv.x, 0))
+            if k % 2 == 1:  # a peak
+                h = rnd.uniform(70, 120) * (0.7 + 0.3 * math.sin(math.pi * f))
+                p = dirv * (dist + rnd.uniform(-12, 12)) + Vector((0, 0, h)) + side * rnd.uniform(-6, 6)
+                tops.append(bm.verts.new(p))
+            else:  # a saddle between peaks
+                h = rnd.uniform(30, 55) * (0.6 + 0.4 * math.sin(math.pi * f)) if 0 < k < npk * 2 else -2
+                tops.append(bm.verts.new(dirv * dist + Vector((0, 0, h))))
+            base_l.append(bm.verts.new(dirv * (dist - rnd.uniform(28, 40)) + Vector((0, 0, -3))))
+            base_r.append(bm.verts.new(dirv * (dist + rnd.uniform(28, 40)) + Vector((0, 0, -3))))
+        for k in range(len(tops) - 1):  # front and back slopes as triangles: faceted look
+            bm.faces.new((base_l[k], base_l[k + 1], tops[k + 1]))
+            bm.faces.new((base_l[k], tops[k + 1], tops[k]))
+            bm.faces.new((base_r[k + 1], base_r[k], tops[k]))
+            bm.faces.new((base_r[k + 1], tops[k], tops[k + 1]))
+        bmesh.ops.subdivide_edges(bm, edges=[ed for ed in bm.edges if ed.calc_length() > 30], cuts=1)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        for v in bm.verts:  # rough up the slopes so faces catch light differently
+            if v.co.z > 2:
+                v.co += Vector((rnd.uniform(-3, 3), rnd.uniform(-3, 3), rnd.uniform(-2.5, 2.5)))
+        me = bpy.data.meshes.new(f"FX_range{ri}")
+        bm.to_mesh(me)
+        bm.free()
+        for m in (rock, rock2, snow):
+            me.materials.append(m)
+        for poly in me.polygons:
+            z = poly.center.z
+            poly.use_smooth = False
+            poly.material_index = 2 if z > rnd.uniform(48, 62) else (0 if rnd.random() < 0.6 else 1)
+        link(bpy.data.objects.new(f"FX_range{ri}", me))
+
+    # Forest wall: 2-3 rows of round low-poly trees, tight enough to read as a solid green band.
+    greens = [C.material(h, 0.9) for h in ("#2E8B3E", "#3A9E48", "#4FB356", "#287A37")]
+    trunk = C.material("#6B4A2E", 0.9)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    ico = bpy.data.meshes.new("FX_tree_ico")
+    bm.to_mesh(ico)
+    bm.free()
+    for poly in ico.polygons:
+        poly.use_smooth = False
+    for row, (d0, d1, n) in enumerate(((150, 165, 150), (168, 185, 130), (190, 210, 110))):
+        for i in range(n):
+            a = 2 * math.pi * i / n + rnd.uniform(-0.012, 0.012)
+            d = rnd.uniform(d0, d1)
+            x, y = d * math.cos(a), d * math.sin(a)
+            r = rnd.uniform(5.0, 8.0) * (1 + row * 0.15)
+            me = ico.copy()
+            me.materials.append(rnd.choice(greens))
+            o = link(bpy.data.objects.new(f"FX_ftree{row}_{i}", me))
+            o.location = (x, y, r * 1.1 + 4)
+            o.scale = (r, r, r * rnd.uniform(0.95, 1.2))
+            o.rotation_euler.z = rnd.uniform(0, 3.14)
+            if row == 0 and i % 3 == 0:
+                tr = C.make_cylinder(f"FX_ftrunk{i}", 0.9, 6, (x, y, 3), trunk, coll, segments=6)
+                tr.visible_shadow = False
 
 
 _BG_SPOTS = {}
@@ -1025,7 +1097,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         # Light background blur, focused on the subject's face (the format's look; not on wides).
         cam_obj.data.dof.use_dof = True
         cam_obj.data.dof.focus_distance = max(0.5, (Vector(loc) - face).length)
-        cam_obj.data.dof.aperture_fstop = 0.9 if shot in ("CLOSE-UP", "REACTION", "INSERT") else 1.6  # strong bg blur
+        cam_obj.data.dof.aperture_fstop = LOOK["fstop_close"] if shot in ("CLOSE-UP", "REACTION", "INSERT") else LOOK["fstop_medium"]
     if moves:
         for f, ml, t, ln in moves:
             cam_obj.location = clear_camera(Vector(ml), Vector(t))
