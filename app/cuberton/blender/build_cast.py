@@ -383,6 +383,86 @@ def build_dog(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0, 0),
     return ch
 
 
+def build_creature(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0, 0), name_prefix=None) -> Character:
+    """The creature mold: Dice's dog rig (Body + Head bones) with a body plan from the spec.
+    spec["body"] = {scale, body [x,y,z], legs (count 0|4), leg [x,y,z], head [x,y,z], head_z, ears block|wedge|none,
+    tail block|thin|none, paws hex}; spec["extras"] = parts {name, shape box|cylinder|sphere, size, color, offset, bone,
+    rotation} placed relative to the body origin before scaling."""
+    name_prefix = name_prefix or spec["id"]
+    ch = Character(name_prefix, collection)
+    b = dict(spec.get("body", {}))
+    sc = float(b.get("scale", 1.0))
+    hexc = spec["colors"]["body"]
+    mat = C.material(hexc, r6["roughness"])
+    o = Vector(origin)
+    bev = 0.02
+    bx, by, bz = b.get("body", (0.85, 0.85, 0.85))
+    lx, ly, lz = b.get("leg", (0.22, 0.22, 0.35))
+    hx, hy, hz = b.get("head", (0.6, 0.6, 0.6))
+    nlegs = int(b.get("legs", 4))
+    body_z = (lz if nlegs else 0) + bz / 2
+    head_z = b.get("head_z", body_z + bz / 2)
+    head_y = -(by / 2) - hy * 0.25
+
+    def block(name, size, loc, bone, color=None, rot=None):
+        m = mat if color is None else C.material(color, r6["roughness"])
+        obj = C.make_block(f"{name_prefix}_{name}", size, o + Vector(loc), m, collection, bev)
+        if rot:
+            obj.rotation_euler = tuple(math.radians(a) for a in rot)
+        ch.add(obj, bone, color or hexc)
+        return obj
+
+    block("body", (bx, by, bz), (0, 0, body_z), "Body")
+    if nlegs:
+        paw = b.get("paws")
+        for i, (x, y) in enumerate(((-1, -1), (1, -1), (-1, 1), (1, 1))):
+            block(f"leg{i}", (lx, ly, lz), (x * (bx / 2 - lx / 2), y * (by / 2 - ly / 2), lz / 2), "Body")
+            if paw:
+                block(f"paw{i}", (lx * 1.05, ly * 1.05, lz * 0.3), (x * (bx / 2 - lx / 2), y * (by / 2 - ly / 2), lz * 0.15),
+                      "Body", paw)
+    block("head", (hx, hy, hz), (0, head_y, head_z), "Head")
+    ears = b.get("ears", "block")
+    if ears == "block":
+        for i, x in enumerate((-hx * 0.3, hx * 0.3)):
+            block(f"ear{i}", (hx * 0.3, hy * 0.3, hz * 0.3), (x, head_y + hy * 0.08, head_z + hz * 0.65), "Head")
+    elif ears == "wedge":  # pointed: a cube turned 45 degrees and half sunk
+        for i, x in enumerate((-hx * 0.3, hx * 0.3)):
+            block(f"ear{i}", (hx * 0.28, hy * 0.12, hx * 0.28), (x, head_y + hy * 0.1, head_z + hz * 0.55), "Head",
+                  rot=(0, 45, 0))
+    tail = b.get("tail", "block")
+    if tail != "none":
+        size = (0.18, 0.18, 0.18) if tail == "block" else (0.08, 0.08, 0.6)
+        block("tail", size, (0, by / 2 + 0.05, body_z + bz * 0.3), "Body", rot=(-35, 0, 0))
+    for part in spec.get("extras", []):
+        off = Vector(part.get("offset", (0, 0, 0)))
+        if part.get("bone", "Body") == "Head":
+            off += Vector((0, head_y, head_z))
+        col = part.get("color", hexc)
+        m = C.material(col, r6["roughness"])
+        shape = part.get("shape", "box")
+        nm = f"{name_prefix}_{part['name']}"
+        if shape == "cylinder":
+            obj = C.make_cylinder(nm, part["size"][0] / 2, part["size"][2], o + off, m, collection,
+                                  segments=part.get("segments", 16))
+        elif shape == "sphere":
+            obj = C.make_sphere(nm, part["size"], o + off, m, collection)
+        else:
+            obj = C.make_block(nm, part["size"], o + off, m, collection, bev)
+        if part.get("rotation"):
+            obj.rotation_euler = tuple(math.radians(a) for a in part["rotation"])
+        ch.add(obj, part.get("bone", "Body"), col)
+    face = C.make_plane(f"{name_prefix}_face", hx * 0.83, hz * 0.47, o + Vector((0, head_y - hy / 2 - 0.01, head_z)),
+                        C.decal_material(f"{name_prefix}_face_decal", face_png), collection,
+                        rotation=(math.radians(90), 0, 0))
+    ch.add(face, "Head", None)
+    ch.bones = {
+        "Body": [o + Vector((0, by * 0.4, body_z)), o + Vector((0, -by * 0.35, body_z)), None],
+        "Head": [o + Vector((0, head_y + hy * 0.25, head_z)), o + Vector((0, head_y - hy * 0.4, head_z)), "Body"],
+    }
+    ch.scale(sc)
+    return ch
+
+
 def build_leash(fern: Character, rig, dog_origin: Vector, prop: dict, r6: dict):
     L = fern.layout
     s = fern.scale_factor
@@ -460,7 +540,13 @@ def build_one(spec: dict, all_specs: dict, r6: dict, out: str, fragments: str):
         raise FileNotFoundError(f"{char_id}: face decal missing: {face_png}")
 
     palette = []
-    if spec.get("kind") == "dog":
+    if spec.get("kind") == "creature":
+        ch = build_creature(spec, r6, coll, face_png)
+        rig = ch.rig(f"RIG_{char_id}")
+        palette = ch.palette
+        face_obj = next(o for o, _ in ch.parts if o.name.endswith("_face"))
+        objects = [o for o, _ in ch.parts]
+    elif spec.get("kind") == "dog":
         ch = build_dog(spec, r6, coll, face_png)
         rig = ch.rig(f"RIG_{char_id}")
         palette = ch.palette

@@ -111,7 +111,13 @@ def parse(text: str) -> dict:
 def design(req: dict) -> tuple[dict, list[str]]:
     """Looks -> a kit_character short spec, picking the signature color and item. Returns (spec, notes)."""
     if isinstance(req.get("spec"), dict):
-        return dict(req["spec"], id=req["id"], name=req["name"]), ["spec given directly"]
+        spec = dict(req["spec"], id=req["id"], name=req["name"])
+        if spec.get("kind") != "creature":  # fill the R6 slots the plan and kit expect
+            for k, v in (("hat", "none"), ("face_extras", []), ("torso", "tshirt"), ("legs", "pants"),
+                         ("accessories", []), ("shirt", "#3B6FD8"), ("pants", "#33333A"), ("big", 1.0)):
+                spec.setdefault(k, v)
+        spec.setdefault("signature_item", spec.get("held") or (spec.get("accessories") or [None])[0])
+        return spec, ["spec given directly"]
     looks = req.get("looks", "")
     w = kit_specs.parts_from_words(looks + " " + req.get("signature item", ""))
     notes = []
@@ -134,8 +140,10 @@ def design(req: dict) -> tuple[dict, list[str]]:
         "face_extras": w["face"], "face_color": "#FFFFFF" if re.search(r"white (beard|moustache)", looks, re.I) else None,
         "torso": w["torso"] or "tshirt", "torso_color": colors.get(w["torso"] or "") or None,
         "legs": w["legs"] or "pants", "accessories": w["accessory"], "accessory_color": "#8B5A3C",
-        "held": w["held"], "big": w["big"], "face": "flat" if re.search(r"nervous|grumpy|serious|deadpan", looks + req.get("personality", ""), re.I) else "smile",
+        "held": w["held"], "big": w["big"], "trim": colors.get("trim"), "height": w.get("height") or 1.0, "face": "flat" if re.search(r"nervous|grumpy|serious|deadpan", looks + req.get("personality", ""), re.I) else "smile",
     }
+    if w["legs"] == "waders":
+        spec["pants"] = colors.get("waders") or colors.get("pants") or "#3FA34D"
     if "mailbag" in w["accessory"]:
         spec["accessory_color"] = "#8B5A3C"
     if any(x in w["face"] for x in ("moustache", "beard_block", "long_beard")):
@@ -157,8 +165,8 @@ def design(req: dict) -> tuple[dict, list[str]]:
 
 
 def silhouette_of(spec: dict) -> set:
-    built = kit_specs.kit_character(spec)
-    big = {p["name"] for p in built["parts"]}
+    built = kit_specs.kit_any(spec)
+    big = {p["name"] for p in built["parts"]} | ({"creature"} if spec.get("kind") == "creature" else set())
     return {n for n in big if not n.startswith(("hair", "spike", "blush", "freckle"))}
 
 
@@ -189,7 +197,7 @@ def build(spec: dict, version: int) -> dict:
     if os.path.exists(blend):
         raise CharacterError(f"{blend} already exists (write-once; a change is a new version)")
     os.makedirs(char_dir, exist_ok=True)
-    built = kit_specs.kit_character(spec)
+    built = kit_specs.kit_any(spec)
     faces.render_face_set(char_dir, built["mouth"])
     faces.render_swap_set(char_dir, built["mouth"])
     build_spec = {"r6": R6, "look": LOOK, "characters": [built], "locations": []}
@@ -200,7 +208,7 @@ def build(spec: dict, version: int) -> dict:
         _run_blender("build_cast.py", ["--spec", spec_file, "--out", root, "--only", cid, "--fragments", frags],
                      f"new character {cid} v{version}")
     previews = [os.path.join(char_dir, f"{v}.png") for v in ("front", "side", "back", "face")]
-    acts = _blender_job({"mode": "act", "blend": blend, "collection": f"CHAR_{cid}", "rig": f"RIG_{cid}",
+    acts = [] if spec.get("kind") == "creature" else _blender_job({"mode": "act", "blend": blend, "collection": f"CHAR_{cid}", "rig": f"RIG_{cid}",
                          "acts": list(ACTS)}, char_dir, f"{cid} action frames")["files"]
     cast_pick = _lineup_cast(spec)
     members = [{"blend": blend, "collection": f"CHAR_{cid}"}] + [
@@ -224,17 +232,24 @@ def _lineup_cast(spec: dict) -> list[str]:
 
 
 def plan_markdown(req: dict, spec: dict, notes: list[str], read: dict, version: int) -> str:
-    built = kit_specs.kit_character(spec)
+    built = kit_specs.kit_any(spec)
+    if spec.get("kind") == "creature":
+        b = spec.get("body", {})
+        part_lines = [f"- Creature mold (Dice's dog rig): scale {b.get('scale', 1.0)}, body {spec.get('body_color')}, "
+                      f"ears {b.get('ears', 'block')}, tail {b.get('tail', 'block')}, paws {b.get('paws') or 'body color'}",
+                      f"- Extras: {', '.join(e['name'] for e in spec.get('extras', [])) or 'none'}; mouth: {built['mouth']}", ""]
+    else:
+        part_lines = [
+            f"- Hat: {spec['hat']}; hair: {spec.get('hair') or 'auto'}; face extras: {', '.join(spec['face_extras']) or 'none'}",
+            f"- Torso: {spec['torso']} ({spec.get('torso_color') or spec['shirt']}); shirt {spec['shirt']}; legs: {spec['legs']} ({spec['pants']})",
+            f"- Accessories: {', '.join(spec['accessories']) or 'none'}" + (f" (x{spec['big']} size)" if spec.get('big', 1) != 1 else ""),
+            f"- Held: {spec.get('held') or 'none'}; mouth: {built['mouth']}", ""]
     return "\n".join([
         f"# Plan: {req['name']} ({req['id']} v{version})", "",
         f"Looks: {req.get('looks', '')}", f"Personality (for writing only, never on screen): {req.get('personality', '-')}",
         f"Lives or works: {req.get('lives or works', '-')}", f"Recurring: {'yes' if req['recurring'] else 'one-off'}",
         f"First episode: {req.get('first episode', 'later')}", "",
-        "## Parts", "",
-        f"- Hat: {spec['hat']}; hair: {spec.get('hair') or 'auto'}; face extras: {', '.join(spec['face_extras']) or 'none'}",
-        f"- Torso: {spec['torso']} ({spec.get('torso_color') or spec['shirt']}); shirt {spec['shirt']}; legs: {spec['legs']} ({spec['pants']})",
-        f"- Accessories: {', '.join(spec['accessories']) or 'none'}" + (f" (x{spec['big']} size)" if spec.get('big', 1) != 1 else ""),
-        f"- Held: {spec.get('held') or 'none'}; mouth: {built['mouth']}", "",
+        "## Parts", ""] + part_lines + [
         "## Why it reads apart from the cast", "",
         f"- Signature color {read['signature_color']}: ΔE {read['delta_e']} from the closest cast member "
         f"({read['closest_cast']}); needs {READABLE_DE}+ -> {'OK' if read['color_ok'] else 'TOO CLOSE'}",

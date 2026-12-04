@@ -317,7 +317,8 @@ def run_request(req: dict, request_file: str | None = None) -> dict:
                            "write the set with the kit there (see STYLE.md), then register it")
     data = registry.load()
     notes, prev = None, None
-    if verb == "change":
+    if verb == "change" or (req.get("change") and registry.latest_version(req["name"], data)):
+        # A 'Change:' line on an existing model edits its latest version, whatever the Type says.
         prev_v = registry.latest_version(req["name"], data)
         if not prev_v:
             raise RequestError(f"nothing to change: {req['name']} is not in the registry")

@@ -81,6 +81,12 @@ def hat_parts(hat: str, c: str) -> list[dict]:
         "helmet": [_p("helmet", "sphere", (1.5, 1.5, 1.1), c, "head_top", H, (0, 0.05, -0.55))],
         "party_hat": [_p("party_hat", "cylinder", (0.7, 0.7, 1.0), c, "head_top", H, segments=4)],
         "hood": [_p("hood", "box", (1.45, 1.45, 1.35), c, "head_top", H, (0, 0.12, -0.95))],
+        "paper_hat": [_p("paper_hat", "box", (1.0, 1.35, 0.45), c, "head_top", H),
+                      _p("paper_hat_ridge", "box", (0.5, 1.35, 0.3), c, "head_top", H, (0, 0, 0.35))],
+        "rain_hat": [_p("hat_brim", "box", (1.75, 2.0, 0.1), c, "head_top", H, (0, 0.15, 0)),
+                     _p("hat_crown", "box", (1.35, 1.35, 0.55), c, "head_top", H, (0, 0, 0.05))],
+        "visor": [_p("visor_band", "box", (1.34, 1.34, 0.18), c, "head_top", H, (0, 0, -0.25)),
+                  _p("visor_brim", "box", (1.2, 0.6, 0.08), c, "head_top", H, (0, -0.85, -0.3))],
         "pointy_hat": [_p("hat_brim", "cylinder", (2.0, 2.0, 0.1), c, "head_top", H),
                        _p("hat_cone", "box", (0.9, 0.9, 1.3), c, "head_top", H, (0, 0, 0.1)),
                        _p("hat_tip", "box", (0.45, 0.45, 0.6), c, "head_top", H, (0, 0, 1.0))],
@@ -130,6 +136,8 @@ def torso_parts(kind: str, c: str, trim: str) -> list[dict]:
         "tshirt": [], "sweater": [], "shirt_collar": [_p("collar", "box", (1.2, 1.05, 0.2), "#FFFFFF", "torso_top_edge", T)],
         "hoodie": [_p("hood_back", "box", (1.5, 0.5, 0.6), c, "torso_back", T, (0, 0, 0.6)),
                    _p("pocket", "box", (1.2, 0.06, 0.45), trim, "torso_front", T, (0, 0, -0.55))],
+        "striped_jacket": [_p("stripe", "box", (2.06, 1.06, 0.22), trim, "torso_top_edge", T, (0, 0, -1.0))] +
+                          [_p(f"lapel{i}", "box", (0.45, 0.06, 1.9), c, "torso_front", T, (x, 0, 0)) for i, x in enumerate((-0.75, 0.75))],
         "jacket": [_p(f"lapel{i}", "box", (0.45, 0.06, 1.9), c, "torso_front", T, (x, 0, 0)) for i, x in enumerate((-0.75, 0.75))],
         "vest": [_p(f"vest{i}", "box", (0.6, 0.06, 1.7), c, "torso_front", T, (x, 0, -0.1)) for i, x in enumerate((-0.65, 0.65))],
         "apron": [_p("apron", "box", (1.7, 0.06, 1.8), c, "torso_front", T, (0, 0, -0.2)),
@@ -153,6 +161,11 @@ def leg_parts(kind: str, c: str, skin: str) -> list[dict]:
         return [_p(f"shorts_{s}", "box", (1.02, 1.02, 0.8), c, f"leg_{s}_top", f"Leg.{s.upper()}") for s in ("r", "l")]
     if kind == "skirt":
         return [_p("skirt", "box", (2.2, 1.2, 0.9), c, "hips", "Torso")]
+    if kind == "waders":  # rubber trousers up to the chest, with straps and boots, all one color
+        return ([_p(f"wader_boot_{x}", "box", (1.1, 1.15, 0.7), c, f"leg_{x}_foot", f"Leg.{x.upper()}") for x in ("r", "l")] +
+                [_p("wader_bib", "box", (1.3, 0.06, 1.0), c, "torso_front", "Torso", (0, 0, -0.45))] +
+                [_p(f"wader_strap{i}", "box", (0.2, 0.06, 1.0), c, "torso_front", "Torso", (x, 0, 0.45))
+                 for i, x in enumerate((-0.45, 0.45))])
     if kind == "boots_block":
         return [_p(f"boot_{s}", "box", (1.1, 1.15, 0.7), "#5C3A21", f"leg_{s}_foot", f"Leg.{s.upper()}") for s in ("r", "l")]
     return []
@@ -193,6 +206,20 @@ HELD_ITEMS = {  # simple held items built as parts on the right hand (Arm.R): th
               "bone": "Arm.R", "offset": [0, 0, 0.6]},
              {"name": "flag", "shape": "box", "size": [0.9, 0.05, 0.6], "color": "#FF8C1A", "anchor": "hand_r",
               "bone": "Arm.R", "offset": [0.45, 0, 1.4]}],
+    "ice_cream_scoop": [{"name": "scoop_handle", "shape": "box", "size": [0.16, 0.16, 0.9], "color": "#C9CDD2",
+                         "anchor": "hand_r", "bone": "Arm.R", "offset": [0, 0, 0.2]},
+                        {"name": "scoop_bowl", "shape": "sphere", "size": [0.5, 0.5, 0.4], "color": "#C9CDD2",
+                         "anchor": "hand_r", "bone": "Arm.R", "offset": [0, 0, 0.75]}],
+    "fishing_rod": [{"name": "rod", "shape": "box", "size": [0.1, 0.1, 3.4], "color": "#5C3A21", "anchor": "hand_r",
+                     "bone": "Arm.R", "offset": [0, -0.6, 1.4], "rotation": [-25, 0, 0]},
+                    {"name": "rod_line", "shape": "box", "size": [0.03, 0.03, 1.6], "color": "#EDEDED",
+                     "anchor": "hand_r", "bone": "Arm.R", "offset": [0, -1.35, 2.2]},
+                    {"name": "rod_float", "shape": "sphere", "size": [0.3, 0.3, 0.3], "color": "#E8433F",
+                     "anchor": "hand_r", "bone": "Arm.R", "offset": [0, -1.35, 1.4]}],
+    "building_block": [{"name": "block", "shape": "box", "size": [0.7, 0.7, 0.7], "color": "#2BB3A3",
+                        "anchor": "hand_r", "bone": "Arm.R", "offset": [0, -0.2, 0.1]},
+                       {"name": "block_stud", "shape": "cylinder", "size": [0.3, 0.3, 0.15], "color": "#2BB3A3",
+                        "anchor": "hand_r", "bone": "Arm.R", "offset": [0, -0.2, 0.52]}],
     "stop_sign": [{"name": "sign_pole", "shape": "box", "size": [0.1, 0.1, 1.8], "color": "#C9CDD2", "anchor": "hand_r",
                    "bone": "Arm.R", "offset": [0, 0, 0.5]},
                   {"name": "sign", "shape": "cylinder", "radius": 0.5, "height": 0.08, "color": "#E8433F",
@@ -201,13 +228,13 @@ HELD_ITEMS = {  # simple held items built as parts on the right hand (Arm.R): th
 
 PART_WORDS = {
     "hat": ["top_hat", "bucket_hat", "hard_hat", "chef_hat", "cowboy_hat", "party_hat", "pointy_hat", "crown",
-            "headband", "helmet", "hood", "beanie", "cap"],
+            "headband", "helmet", "hood", "beanie", "paper_hat", "rain_hat", "visor", "cap"],
     "hair": ["afro_cube", "ponytail", "mohawk", "spiky", "bun", "long", "bob", "bald", "short"],
     "face": ["glasses_round", "glasses_square", "sunglasses", "long_beard", "beard_block", "moustache", "eyepatch",
              "freckles", "blush"],
     "torso": ["lab_coat", "shirt_collar", "overalls", "uniform", "hoodie", "jacket", "sweater", "apron", "dress",
-              "robe", "suit", "vest", "tshirt"],
-    "legs": ["boots_block", "shorts", "skirt", "pants"],
+              "robe", "suit", "vest", "striped_jacket", "tshirt"],
+    "legs": ["waders", "boots_block", "shorts", "skirt", "pants"],
     "accessory": ["tool_belt", "wristwatch", "necklace", "backpack", "mailbag", "bowtie", "scarf", "cape", "bag"],
 }
 WORD_ALIASES = {"chef hat": "chef_hat", "tall chef hat": "chef_hat", "top hat": "top_hat", "pointy hat": "pointy_hat",
@@ -216,7 +243,10 @@ WORD_ALIASES = {"chef hat": "chef_hat", "tall chef hat": "chef_hat", "top hat": 
                 "long white beard": "long_beard", "glasses": "glasses_square", "round glasses": "glasses_round",
                 "tool belt": "tool_belt", "watch": "wristwatch", "boots": "boots_block", "robe": "robe",
                 "spoon": "giant_spoon", "giant spoon": "giant_spoon", "mail bag": "mailbag", "bag": "mailbag",
-                "stop sign": "stop_sign", "afro": "afro_cube", "pony tail": "ponytail"}
+                "stop sign": "stop_sign", "paper hat": "paper_hat", "rain hat": "rain_hat", "satchel": "mailbag",
+                "ice cream scoop": "ice_cream_scoop", "silver ice cream scoop": "ice_cream_scoop", "scoop": "ice_cream_scoop",
+                "fishing rod": "fishing_rod", "long fishing rod": "fishing_rod", "building block": "building_block",
+                "teal building block": "building_block", "afro": "afro_cube", "pony tail": "ponytail"}
 
 
 def parts_from_words(looks: str) -> dict:
@@ -225,7 +255,7 @@ def parts_from_words(looks: str) -> dict:
     for k, v in sorted(WORD_ALIASES.items(), key=lambda kv: -len(kv[0])):
         t = t.replace(f" {k} ", f" {v} ").replace(f" {k},", f" {v},")
     out = {"hat": None, "hair": None, "face": [], "torso": None, "legs": None, "accessory": [], "held": None,
-           "colors": {}, "big": 1.0}
+           "colors": {}, "big": 1.0, "height": None}
     words = t.split()
 
     def color_before(token):
@@ -256,7 +286,14 @@ def parts_from_words(looks: str) -> dict:
     m = re.search(r"\b(\w+)\s+(shirt|tshirt|sweater|hoodie|uniform|robe|dress|suit|jacket|outfit)\b", t)
     if m and color(m.group(1), ""):
         out["colors"]["shirt"] = color(m.group(1), "")
-    m = re.search(r"\b(\w+)\s+(pants|shorts|skirt|jeans)\b", t)
+    if re.search(r"jacket with a (\w+) stripe", t):
+        out["torso"] = "striped_jacket"
+        c = color(re.search(r"jacket with a (\w+) stripe", t).group(1), "")
+        if c:
+            out["colors"]["trim"] = c
+    if re.search(r"\b(kid|child)\b", t):
+        out["height"] = 0.82
+    m = re.search(r"\b(\w+)\s+(pants|shorts|skirt|jeans|waders)\b", t)
     if m and color(m.group(1), ""):
         out["colors"]["pants"] = color(m.group(1), "")
     return out
@@ -301,3 +338,31 @@ def kit_character(spec: dict) -> dict:
     if spec.get("prop") in ("key", "lollipop", "scissors", "handbag", "dumbbell"):
         out["prop"] = {"type": spec["prop"], "bone": "Arm.R", "color": color(spec.get("prop_color"), "#F5C542")}
     return out
+
+
+def kit_creature(spec: dict) -> dict:
+    """Short creature spec -> build_cast BUILD_SPEC entry for the creature mold (Dice's dog rig, re-proportioned).
+
+    spec: {id, name, kind: "creature", body_color, signature_color, face (mouth), body {scale, body, leg, head, legs,
+           ears, tail, paws}, extras [parts]}"""
+    body = color(spec.get("body_color"), "#D9A05B")
+    extras = []
+    for part in spec.get("extras", []):
+        q = dict(part)
+        q["color"] = color(part.get("color"), body)
+        extras.append(q)
+    b = dict(spec.get("body", {}))
+    if b.get("paws"):
+        b["paws"] = color(b["paws"], "#FFFFFF")
+    return {
+        "id": spec["id"], "name": spec.get("name", spec["id"].replace("_", " ").title()),
+        "kind": "creature", "signature_color": color(spec.get("signature_color"), body),
+        "mouth": spec.get("face") if spec.get("face") in MOUTHS else "small_smile",
+        "colors": {"body": body}, "body": b, "extras": extras,
+        "parts": [{"name": e["name"]} for e in extras],
+    }
+
+
+def kit_any(spec: dict) -> dict:
+    """R6 townsperson or creature, by spec["kind"]."""
+    return kit_creature(spec) if spec.get("kind") == "creature" else kit_character(spec)
