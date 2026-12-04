@@ -96,14 +96,51 @@ def render_beats(episode: dict, work_dir: str) -> dict:
             "narration_duration": round(duration, 3), "planned_total": round(t, 3)}
 
 
+# Quick cutting (Aidan, Dec 4: "follow how quick they move through the clips"; the newest hits cut about once a
+# second). A long beat gets extra coverage cuts of the same moment from new angles.
+NO_SPLIT = ("LOOP", "REVEAL HOLD", "PULL-BACK REVEAL", "INSERT", "TOP-DOWN", "DICE LOW")
+COVERAGE = {"WIDE": ("MEDIUM", "CLOSE-UP", "REACTION"), "MEDIUM": ("CLOSE-UP", "REACTION", "OVER-SHOULDER"),
+            "CLOSE-UP": ("REACTION", "MEDIUM", "LOW ANGLE"), "REACTION": ("CLOSE-UP", "MEDIUM", "OVER-SHOULDER"),
+            "LOW ANGLE": ("CLOSE-UP", "MEDIUM", "REACTION"), "HIGH ANGLE": ("MEDIUM", "CLOSE-UP", "REACTION"),
+            "OVER-SHOULDER": ("REACTION", "CLOSE-UP", "MEDIUM")}
+
+
+def paced_shots(beat: dict, length: float, pace: float) -> list[dict]:
+    """The beat's shots, plus coverage cuts so no shot runs much past `pace` seconds. Held beats, hands-only beats
+    and special shots (inserts, reveals, loops) are left alone. Added shots are marked auto_cut."""
+    shots = list(beat["shots"])
+    if pace <= 0 or beat.get("held") or beat.get("hands_only") or any(s.get("dur") for s in shots):
+        return shots
+    want = max(1, round(length / pace))
+    if want <= len(shots):
+        return shots
+    bases = [s for s in shots if s.get("shot") in COVERAGE]
+    if not bases:
+        return shots
+    out = []
+    per = [want // len(shots) + (1 if i < want % len(shots) else 0) for i in range(len(shots))]
+    for s, n in zip(shots, per):
+        out.append(s)
+        if s.get("shot") not in COVERAGE:
+            continue
+        prev = s["shot"]
+        for m in range(n - 1):
+            options = [t for t in COVERAGE[s["shot"]] if t != prev]
+            t = options[m % len(options)]
+            out.append(dict(s, shot=t, auto_cut=True, cut_of=s["shot"]))
+            prev = t
+    return out
+
+
 def shot_times(episode: dict, beat_times: list[dict]) -> list[dict]:
     """Every shot in order with its real start, duration and warnings."""
     out, k = [], 0
     by_id = {b["id"]: b for b in beat_times}
+    pace = settings.cut_pace()
     for beat in episode["beats"]:
         bt = by_id[beat["id"]]
         length = bt["end"] - bt["start"]
-        shots = beat["shots"]
+        shots = paced_shots(beat, length, pace)
         fixed = sum(float(s["dur"]) for s in shots if s.get("dur"))
         free = [s for s in shots if not s.get("dur")]
         share = (length - fixed) / len(free) if free else 0.0

@@ -200,3 +200,24 @@ class NarratorNameTest(unittest.TestCase):
         episode, _ = make.build_episode(fields, 9)
         fails, _ = make.format_checks(episode)
         self.assertFalse([f for f in fails if "named" in f], fails)
+
+
+class CutPaceTest(unittest.TestCase):
+    def test_long_beat_gets_coverage_cuts(self):
+        from app.cuberton import timeline
+
+        beat = {"id": 3, "shots": [{"plate": "green_pond", "shot": "MEDIUM", "cast": ["fern"]}]}
+        shots = timeline.paced_shots(beat, 4.4, 1.1)
+        self.assertEqual(len(shots), 4)
+        self.assertEqual(shots[0]["shot"], "MEDIUM")
+        for a, b in zip(shots, shots[1:]):
+            self.assertNotEqual(a["shot"], b["shot"])
+        self.assertTrue(all(s.get("auto_cut") for s in shots[1:]))
+
+    def test_held_and_inserts_are_left_alone(self):
+        from app.cuberton import timeline
+
+        held = {"id": 1, "held": True, "shots": [{"shot": "REVEAL HOLD"}]}
+        insert = {"id": 2, "shots": [{"shot": "INSERT"}]}
+        self.assertEqual(len(timeline.paced_shots(held, 9.0, 1.1)), 1)
+        self.assertEqual(len(timeline.paced_shots(insert, 4.0, 1.1)), 1)

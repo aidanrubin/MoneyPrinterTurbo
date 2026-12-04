@@ -44,6 +44,8 @@ _DEFAULTS = {
     # Paste 12: finished look
     "caption_y_pct": 58,
     "caption_highlight": "#FFD84D",
+    "caption_chunk": "word",
+    "cut_pace": 1.1,
     "cut_whoosh": "gags",
     "stat_card_y": 300,
     "room_tone_file": "",
@@ -183,6 +185,21 @@ def caption_y_pct() -> float:
 
 def caption_highlight() -> str:
     return str(_get("caption_highlight"))
+
+
+def cut_pace() -> float:
+    """Target seconds per clip; long beats get extra coverage cuts (0 turns it off). The newest hits cut about
+    once a second."""
+    try:
+        return max(0.0, float(_get("cut_pace")))
+    except (TypeError, ValueError):
+        return 1.1
+
+
+def caption_chunk() -> str:
+    """word (default, the Drizzle look): one bubbly yellow word at a time; phrase: 2-4 word chunks."""
+    v = str(_get("caption_chunk")).lower()
+    return v if v in ("word", "phrase") else "word"
 
 
 def cut_whoosh() -> str:

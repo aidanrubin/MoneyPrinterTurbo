@@ -20,7 +20,7 @@ FLOWER_COLORS = ("#E8433F", "#FFD84D", "#FFD3E0", "#7C3AED", "#FFFFFF", "#FF8C1A
 LEAF_COLORS = ("#3FA34D", "#4CB050", "#2F8F3E", "#5BBF4A")
 
 
-def _blob(name, r, loc, hexc, subdiv=2):
+def _blob(name, r, loc, hexc, subdiv=3):
     """A rounded low-poly ball (leaves, bushes, flowers): an icosphere, flat shaded for the toy look."""
     bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdiv, radius=r, location=loc)
     o = bpy.context.object
@@ -29,9 +29,8 @@ def _blob(name, r, loc, hexc, subdiv=2):
         c.objects.unlink(o)
     K._c().objects.link(o)
     o.data.materials.append(K.mat(hexc))
-    if r < 0.4:  # small things (flowers) read better smooth
-        for poly in o.data.polygons:
-            poly.use_smooth = True
+    for poly in o.data.polygons:  # smooth round blobs (Drizzle look), never faceted
+        poly.use_smooth = True
     return o
 
 

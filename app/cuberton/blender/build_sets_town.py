@@ -213,23 +213,31 @@ def build_opal_porch():
     K.kit_road("opal", 80, 10, (0, -16, 0), along="x")
     K.box("STR_opal_path", (3, 8, 0.1), (0, -3, 0.05), P["sidewalk"], bevel=0)
     K.kit_building({"id": "opal_house", "footprint": (16, 10), "storeys": 1, "wall": P["opal_house"],
-                    "roof": "gable", "roof_color": "#3B5B8C", "door": "plain", "door_color": "#8B5A3C",
-                    "window_xs": [-5, 5]}, origin=(0, 8, 0))
-    K.box("BLD_opal_porch_floor", (14, 5, 0.8), (0, 0.6, 0.4), P["wood"])
-    for k, x in enumerate((-6.2, 6.2)):
-        K.box(f"BLD_opal_porch_post{k}", (0.6, 0.6, 7.0), (x, -1.4, 4.3), P["white"])
-    K.box("BLD_opal_porch_roof", (15, 6, 0.5), (0, 0.6, 8.0), "#3B5B8C")
+                    "roof": "gable", "roof_color": "#3B7F94", "door": "plain", "door_color": "#8B5A3C",
+                    "window_xs": [-5, 5], "shutters": "#7E5BC4", "flower_boxes": True, "chimney": True},
+                   origin=(0, 8, 0))
+    K.kit_porch("opal", 15, 5, (0, 0.6, 0), roof_color="#3B7F94")
     # The rocking chair (screen right of the door).
-    K.box("PRP_rocker_seat", (2.0, 2.0, 0.3), (4.0, 0.6, 2.2), P["wood"])
-    K.box("PRP_rocker_back", (2.0, 0.3, 2.4), (4.0, 1.5, 3.4), P["wood"])
+    K.mbox("PRP_rocker_seat", (2.0, 2.0, 0.3), (4.0, 0.6, 2.2), P["wood"])
+    K.mbox("PRP_rocker_back", (2.0, 0.3, 2.4), (4.0, 1.5, 3.4), P["wood"])
     for k, x in enumerate((3.1, 4.9)):
-        K.box(f"PRP_rocker_runner{k}", (0.25, 2.6, 0.25), (x, 0.6, 0.95), P["wood"], rot=(math.radians(8), 0, 0))
-        K.box(f"PRP_rocker_leg{k}", (0.25, 0.25, 1.2), (x, 0.6, 1.5), P["wood"])
-    K.kit_fence("opal", 30, (0, -7, 0))
+        K.mbox(f"PRP_rocker_runner{k}", (0.25, 2.6, 0.25), (x, 0.6, 0.95), P["wood"], rot=(math.radians(8), 0, 0))
+        K.mbox(f"PRP_rocker_leg{k}", (0.25, 0.25, 1.2), (x, 0.6, 1.5), P["wood"])
+    K.kit_fence("opal_l", 13, (-8.5, -7, 0))
+    K.kit_fence("opal_r", 13, (8.5, -7, 0))
     K.kit_flower_bed("opal", (-4.5, -1.5, 0))
     K.kit_building({"id": "opal_nb", "footprint": (14, 10), "storeys": 1, "wall": P["narrator_house"],
-                    "roof": "gable", "roof_color": P["narrator_roof"]}, origin=(-20, 8, 0))
-    K.kit_tree("opal_tree", 1.4, (14, 2, 0))
+                    "roof": "gable", "roof_color": P["narrator_roof"], "shutters": "#5A5F66"}, origin=(-20, 8, 0))
+    K.kit_building({"id": "opal_nb2", "footprint": (14, 10), "storeys": 1, "wall": P["house_cream"],
+                    "roof": "gable", "roof_color": "#E0763A", "flower_boxes": True}, origin=(21, 8, 0))
+    K.kit_tree("opal_tree", 1.3, (12, 1, 0))
+    K.kit_tree("opal_tree2", 1.1, (-11, 1, 0))
+    K.kit_mailbox("opal", (-3, -6.4, 0), "#7E5BC4")
+    K.kit_flower_bed("opal_r", (4.5, -1.5, 0))
+    K.kit_lamp_post("opal_lamp", (-10, -10.2, 0))
+    K.kit_lamp_post("opal_lamp2", (14, -10.2, 0))
+    K.kit_bench("opal_bench", (8, -9.6, 0), rot_z=180)
+    K.kit_hedge("opal_hedge", 6, (-19, -7, 0))
     K.town_backdrop("opal_porch", y_from=22, y_to=150, x_half=80, seed=31)
     return {"wide": ((4, -18, 6), (0, 3, 3), 24), "medium": ((1.5, -9.5, 3.4), (0, 1.0, 3.0), 30)}
 

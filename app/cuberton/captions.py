@@ -212,6 +212,9 @@ CHUNK_MIN, CHUNK_MAX = 1, 2  # the format shows one word at a time, sometimes tw
 LINE_CHARS = 18
 SAFE_FONT_SIZE = 112
 SAFE_OUTLINE, SAFE_SHADOW = 11, 6
+# One-word bubbly captions (reference look): yellow fill, thick dark outline, soft drop shadow.
+WORD_FONT_SIZE, WORD_OUTLINE, WORD_SHADOW = 150, 13, 8
+WORD_OUTLINE_COLOR = "#1E1B2E"
 SAFE_MARGIN_L, SAFE_MARGIN_R = 108, 200
 ROLE_COLORS = {"INNOCENT": "#48C45C", "SHERIFF": "#347AEB", "MURDERER": "#EB4034"}
 ROLE_TITLE_Y_PCT = 65
@@ -281,6 +284,41 @@ def _two_lines(tokens: list[str]) -> list[list[int]]:
     return [list(range(best)), list(range(best, len(tokens)))]
 
 
+def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
+    """One word at a time: Fredoka, yellow fill, thick dark outline, soft drop shadow, a bouncy pop on every word."""
+    cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
+    header = [
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {ASS_WIDTH}", f"PlayResY: {ASS_HEIGHT}", "WrapStyle: 2",
+        "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: Cuberton,{font},{WORD_FONT_SIZE},{_ass_color(fill)},{_ass_color(fill)},"
+        f"{_ass_color(WORD_OUTLINE_COLOR)},&H78000000,-1,0,0,0,100,100,2,0,1,{WORD_OUTLINE},{WORD_SHADOW},5,"
+        f"{SAFE_MARGIN_L},{SAFE_MARGIN_R},0,1",
+        "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+    tokens = display_tokens(words)
+    events, positions = [], []
+    for k, w in enumerate(words):
+        w0 = w["start"]
+        w1 = words[k + 1]["start"] if k + 1 < len(words) and words[k + 1]["start"] - w["end"] < 0.35 else w["end"]
+        if w1 <= w0 or not tokens[k].strip():
+            continue
+        y = ROLE_TITLE_Y_PCT if any(a <= w0 < b for a, b in lowered) else y_pct
+        positions.append(y)
+        tok = _ass_escape(tokens[k])
+        role = re.sub(r"[^A-Z]", "", tok)
+        color = ("{\\c" + _ass_color(ROLE_COLORS[role]).replace("&H00", "&H") + "&}") if role in ROLE_COLORS else ""
+        pos = "{\\pos(%d,%d)}" % (cx, ASS_HEIGHT * y / 100.0)
+        pop = "{\\fscx55\\fscy55\\t(0,80,\\fscx118\\fscy118)\\t(80,150,\\fscx100\\fscy100)}"
+        events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{pop}{color}{tok}")
+    with open(ass_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(header + events) + "\n")
+    return {"events": len(events), "chunks": len(positions), "y_min_pct": min(positions) if positions else None,
+            "y_max_pct": max(positions) if positions else None}
+
+
 def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | None = None,
                     highlight: str | None = None, lowered: list[tuple[float, float]] | None = None) -> dict:
     """Paste 12 captions: 2-4 word chunks, centered y_pct from the top, MarginL 108 /
@@ -290,6 +328,8 @@ def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | 
     y_pct = _s.caption_y_pct() if y_pct is None else y_pct
     highlight = highlight or _s.caption_highlight()
     lowered = lowered or []
+    if _s.caption_chunk() == "word":
+        return _render_ass_words(words, ass_path, font, y_pct, highlight, lowered)
     cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
     header = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {ASS_WIDTH}", f"PlayResY: {ASS_HEIGHT}", "WrapStyle: 2",
