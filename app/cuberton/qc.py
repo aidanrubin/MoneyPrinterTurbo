@@ -63,6 +63,16 @@ def _frame(path: str, t: float, out: str):
                     "-frames:v", "1", out], capture_output=True, check=True)
 
 
+def video_duration(path: str) -> float | None:
+    """The picture's own length (the container duration can include a longer audio tail)."""
+    proc = subprocess.run([setup_check.ffprobe_path(), "-v", "error", "-select_streams", "v:0",
+                           "-show_entries", "stream=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
+    try:
+        return float(proc.stdout.strip())
+    except ValueError:
+        return None
+
+
 def frame_ssim(path: str, t_a: float, t_b: float) -> float:
     with tempfile.TemporaryDirectory(prefix="cuberton_qc_") as tmp:
         a, b = os.path.join(tmp, "a.png"), os.path.join(tmp, "b.png")
@@ -82,6 +92,39 @@ def frame_is_black(path: str, t: float) -> bool:
         _frame(path, t, f)
         with Image.open(f) as im:
             return max(ImageStat.Stat(im.convert("L")).mean) < 8
+
+
+DAY_LIGHTNESS = (105, 135)  # research target for day scenes (mean luma, 0-255)
+DAY_SATURATION = (45, 65)  # percent, mean HSV saturation
+
+
+def frame_look(path: str, t: float) -> tuple[float, float]:
+    """Mean lightness (0-255) and mean saturation (percent) of one frame."""
+    from PIL import Image, ImageStat
+
+    with tempfile.TemporaryDirectory(prefix="cuberton_qc_") as tmp:
+        f = os.path.join(tmp, "f.png")
+        _frame(path, t, f)
+        with Image.open(f) as im:
+            light = ImageStat.Stat(im.convert("L")).mean[0]
+            sat = ImageStat.Stat(im.convert("HSV")).mean[1] / 255 * 100
+    return light, sat
+
+
+def look_warnings(path: str, duration: float) -> list[str]:
+    """Day-scene look check (before the twist, which may change the sky): a warning, never a fail."""
+    out = []
+    try:
+        samples = [frame_look(path, duration * f) for f in (0.1, 0.25, 0.4, 0.55)]
+    except (OSError, subprocess.CalledProcessError):
+        return out
+    light = sum(x[0] for x in samples) / len(samples)
+    sat = sum(x[1] for x in samples) / len(samples)
+    if not DAY_LIGHTNESS[0] <= light <= DAY_LIGHTNESS[1]:
+        out.append(f"day-scene lightness {light:.0f} is outside the {DAY_LIGHTNESS[0]}-{DAY_LIGHTNESS[1]} target")
+    if not DAY_SATURATION[0] <= sat <= DAY_SATURATION[1]:
+        out.append(f"day-scene saturation {sat:.0f}% is outside the {DAY_SATURATION[0]}-{DAY_SATURATION[1]}% target")
+    return out
 
 
 def _scan_for_upload_post(package_dir: str) -> list[str]:
@@ -126,6 +169,7 @@ def run_all(ctx: dict, final: str | None = None, raise_on_fail: bool = True) -> 
     record("duration_window", DURATION_MIN <= duration <= DURATION_MAX, round(duration, 2))
     if not TARGET_MIN <= duration <= TARGET_MAX:
         report["warnings"].append(f"duration {duration:.1f}s is outside the {TARGET_MIN:.0f}-{TARGET_MAX:.0f}s research target")
+    report["warnings"].extend(look_warnings(final, duration))
 
     loud = measure_loudness(final)
     record("loudness", abs(loud["integrated"] - LOUDNESS_TARGET) <= LOUDNESS_TOL and loud["true_peak"] <= TRUE_PEAK_MAX + 0.3,
@@ -153,7 +197,7 @@ def run_all(ctx: dict, final: str | None = None, raise_on_fail: bool = True) -> 
             record("loop_line", True, "schema 2 loop: the picture loops (checked by loop_visual)", skipped=True)
         else:
             record("loop_line", tail_words[-len(pw):] == pw, {"last_words": tail_words[-len(pw):]})
-        last = duration - 0.2
+        last = min(duration, video_duration(final) or duration) - 0.2
         ssim = frame_ssim(final, 0.2, last)
         record("loop_visual", ssim >= SSIM_MIN, {"ssim": round(ssim, 3), "frames": [0.2, round(last, 2)]})
         record("cliffhanger_line", True, "loop ending", skipped=True)
@@ -186,8 +230,8 @@ def run_all(ctx: dict, final: str | None = None, raise_on_fail: bool = True) -> 
     record("no_music", not music and not uploads, {"music_inputs": len(music), "upload_post_imports": uploads})
 
     if schema2:
-        names = script_mod.narrator_name_violations([w["word"] for w in words] + [" ".join(w["word"] for w in words)])
-        record("narrator_never_named", not names, names or "never named")
+        names = script_mod.narrator_name_violations(" ".join(w["word"] for w in words))
+        record("narrator_named_only_in_intro", not names, names or "named only in his intro")
         if not frame_is_black(final, 0.0):
             record("frame0_not_black", True, "frame 0 shows the hook picture")
         else:

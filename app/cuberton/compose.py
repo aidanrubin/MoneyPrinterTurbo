@@ -467,6 +467,14 @@ def chant_points_v2(episode: dict, timing: dict, words: list[dict]) -> list[tupl
                 pts.append((item, float(w["end"])))
         else:
             pts.append((str(item), float(item)))
+    if not pts and any(b.get("huss") for b in episode["beats"]):
+        # The prompt marked HUSS! beats: chant right after that beat's line (x3 = three, 0.6 s apart).
+        by_id = {b["id"]: b for b in timing["beats"]}
+        for b in episode["beats"]:
+            tb = by_id.get(b["id"])
+            if b.get("huss") and tb:
+                t = tb["start"] + tb.get("voiced", 0) + 0.05
+                pts += [(f"beat_{b['id']}", t + 0.6 * k) for k in range(int(b["huss"]))]
     if not pts:
         beats = timing["beats"]
         pts.append(("after_hook", beats[0]["start"] + beats[0]["voiced"] + 0.05))
@@ -544,7 +552,8 @@ def compose_v2(ctx: dict, bed_file: str | None = None) -> dict:
         tail_d = tail["end"] - tail["start"]
         g.chains.append(f"color=c=black:s={WIDTH}x{HEIGHT}:r={FPS}:d={tail_d:.3f},setsar=1[vtail]")
         v.append("[vtail]")
-    g.chains.append(f"{''.join(v)}concat=n={len(v)}:v=1:a=0[vcat]")
+    # Shots round to whole frames and can sum a little short of the sound: hold the last frame (the final -t trims it).
+    g.chains.append(f"{''.join(v)}concat=n={len(v)}:v=1:a=0,tpad=stop_mode=clone:stop_duration=2[vcat]")
     last = "[vcat]"
 
     stat = None

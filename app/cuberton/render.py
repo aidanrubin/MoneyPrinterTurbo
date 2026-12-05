@@ -63,6 +63,14 @@ VERB_TABLE = [
     (r"leans?", "lean_in"),
     (r"claps?|cheers?", "cheer"),
     (r"sits?|rocking|rocks", "sit"),
+    # Paste 11 extras: verbs Ep 8 used that fell back to a frozen idle.
+    (r"whistles?|hums?|sings?|clears? (his|her|their)? ?throat|ahem|coughs?|announces?|reads?|bubble|yells?|"
+     r"shouts?|asks?|answers?|whispers?|calls?", "talk_gesture"),
+    (r"swaps?|swapping|trades?|hands? (over|out)|gives?|passes?|offers?|shows?", "hold_item"),
+    (r"gasps?|shocked|stunned|freezes?|blinks?", "hands_up"),
+    (r"laughs?|celebrates?|dances?|bounces?", "cheer"),
+    (r"waits?|watches?|listens?|stands?|smiles?|thinks?", "idle"),
+    (r"sighs?|droops?|slumps?|deflates?|poofs?|pops?", "look_down"),
 ]
 
 
@@ -140,13 +148,49 @@ def generated_faces(mouth: str = "flat") -> tuple[str, str]:
     return decal, os.path.join(d, "faces")
 
 
-def extra_spec(seed: int) -> dict:
+CROWD_LOOKS = (
+    {"hair": "messy_fringe", "layer": "hoodie", "pants_kind": "denim"},
+    {"hair": "ponytail", "layer": "sweater", "pants_kind": "fabric"},
+    {"hair": "buzz", "layer": "jacket", "pants_kind": "denim"},
+    {"hair": "long_wavy", "layer": "none", "pants_kind": "sweats"},
+    {"hair": "spiky", "layer": "hoodie", "pants_kind": "sweats"},
+    {"hair": "layered_bob", "layer": "jacket", "pants_kind": "fabric"},
+)
+
+
+CROWD_LOOK_WORDS = {"frat": r"\bfrat\b"}
+
+
+def crowd_look(shot: dict) -> str | None:
+    """A themed crowd from what we see: "frat guys" wear pastel polos and backwards caps (Ep 10 extras spec)."""
+    text = (shot.get("action") or "") + " " + (shot.get("crowd_look") or "")
+    return next((k for k, rx in CROWD_LOOK_WORDS.items() if re.search(rx, text, re.I)), None)
+
+
+FRAT_POLOS = ("#F7B6C8", "#9FD3F2", "#A8E6CF", "#FFF1C1")
+
+
+def extra_spec(seed: int, look: str | None = None) -> dict:
+    if look == "frat":
+        rnd = random.Random(seed)
+        polo = FRAT_POLOS[seed % len(FRAT_POLOS)]
+        return {"mouth": rnd.choice(("smile", "small_smile")), "height_scale": rnd.uniform(0.98, 1.08),
+                "colors": {"head": rnd.choice(EXTRA_SKIN), "torso": polo, "arms": polo, "legs": "#D9C9A3"},
+                "r15": {"hair": "buzz", "hair_color": rnd.choice(("#23272E", "#5C3A21", "#E8C27A")), "layer": "none",
+                        "pants_kind": "fabric", "sneakers": "#FFFFFF"},
+                "parts": [{"name": "cap", "shape": "box", "size": [1.3, 1.3, 0.4], "color": "#3B5B8C",
+                           "anchor": "head_top", "bone": "Head"},
+                          {"name": "cap_brim", "shape": "box", "size": [1.1, 0.55, 0.08], "color": "#3B5B8C",
+                           "anchor": "head_top", "offset": [0, 0.85, -0.12], "bone": "Head"}]}
     rnd = random.Random(seed)
     skin = rnd.choice(EXTRA_SKIN)
     shirt = rnd.choice(EXTRA_SHIRT)
     hair = rnd.choice(("#23272E", "#5C3A21", "#8B5A3C", "#E8C27A"))
+    # goopie review: a varied R15 crowd (six looks), never the same box-hair extra twice in a row
+    look = CROWD_LOOKS[seed % len(CROWD_LOOKS)]
+    r15 = dict(look, hair_color=hair, sneakers=rnd.choice(("#FFFFFF", "#26282E", "#EF3E36", "#3B6FD8")))
     return {"mouth": rnd.choice(("smile", "flat", "small_smile")),
-            "height_scale": rnd.uniform(0.9, 1.05),
+            "height_scale": rnd.uniform(0.86, 1.08), "r15": r15,
             "colors": {"head": skin, "torso": shirt, "arms": shirt, "legs": rnd.choice(EXTRA_LEGS)},
             "parts": [{"name": "hair", "shape": "box", "size": [1.25, 1.25, rnd.choice((0.3, 0.5, 0.8))],
                        "color": hair, "anchor": "head_top", "bone": "Head"}]}
@@ -157,16 +201,36 @@ MURDERER_SPEC = {"mouth": "flat", "colors": {"head": "#5A5F66", "torso": "#2A2D3
                             "anchor": "head_top", "offset": [0, 0.1, -0.9], "bone": "Head"}]}
 
 
-def cast_members(cast: list[str], shot_index: int, crowd_size: int, registry_chars: dict) -> list[dict]:
+def cast_members(cast: list[str], shot_index: int, crowd_size: int, registry_chars: dict, look: str | None = None) -> list[dict]:
     members = []
     ids = list(cast)
     if "fern" in ids and "dog" in ids:
         ids.remove("dog")  # Willa's master already walks Dice
+    used_tags = {c.split("#", 1)[1] for c in ids if c.startswith("guest#")}
+    tag_rnd = random.Random(shot_index * 7919 + 11)
     for c in ids:
+        if (c == "guests" or c.startswith("guest#")) and "guest" in registry_chars:
+            # Everyone Is a Guest: one Guest model, instanced; each carries a number tag (or an empty one)
+            n = crowd_size if c == "guests" else 1
+            for j in range(n):
+                m = dict(registry_chars["guest"])
+                if c == "guests":
+                    tag = None
+                    while tag is None or tag in used_tags:
+                        tag = str(tag_rnd.randint(1, 9999) // (10 ** tag_rnd.randint(0, 3)) or 1)
+                    used_tags.add(tag)
+                    m["uid"] = f"guest{j}"
+                else:
+                    tag = c.split("#", 1)[1]
+                    m["uid"] = f"g_{tag or 'empty'}"
+                    tag = "" if tag == "empty" else tag
+                m["tag"] = tag
+                members.append(m)
+            continue
         if c in ("extra", "crowd", "murderer"):
             n = crowd_size if c == "crowd" else 1
             for j in range(n):
-                spec = MURDERER_SPEC if c == "murderer" else extra_spec(shot_index * 101 + j)
+                spec = MURDERER_SPEC if c == "murderer" else extra_spec(shot_index * 101 + j, look if c == "crowd" else None)
                 decal, faces_dir = generated_faces(spec["mouth"])
                 uid = c if c == "murderer" else f"{c}{j}"
                 members.append({"id": c, "uid": uid, "generated": True, "spec": spec, "r6": R6,
@@ -187,6 +251,139 @@ def plate_for(shot: dict) -> str:
     return shot_types.LOCATION_PLATE.get(shot["location"], "corner_wide")
 
 
+BG_CROWD = {"WIDE": 8, "LOOP": 6, "MEDIUM": 5, "LOW ANGLE": 6, "HIGH ANGLE": 6, "REACTION": 3, "CLOSE-UP": 3,
+            "OVER-SHOULDER": 4, "PULL-BACK REVEAL": 8}
+
+
+def background_crowd_size(shot: dict, cast: list) -> int:
+    """How many background townspeople a shot gets; none for inserts, top-downs, the dog's-eye shot, crowd shots,
+    hidden-cast shots, the town-wide aerial, or when the prompt says crowd: 0."""
+    if shot.get("bg_crowd") is not None:
+        return int(shot["bg_crowd"])
+    if "crowd" in cast or shot.get("hands_only") or shot.get("location") in ("town_wide",):
+        return 0
+    return BG_CROWD.get((shot.get("shot") or "").upper(), 0)
+
+
+WOW_WORDS = re.compile(r"\b(reveal|reveals|glow|glows|sparkl\w*|gasp\w*|wow|found|shin\w*|biggest|huge|gold\w*)\b", re.I)
+IMPACT_SFX = re.compile(r"thud|slam|crash|bonk|boom|achoo", re.I)
+
+
+def fx_bursts(shot: dict, actions: list, dur: float) -> list[dict]:
+    """FX kit one-shots for a shot (times from the shot's first visible frame): sparkles on reveals and "wow"
+    beats, an impact puff on falls, drops, jumps and thuds. A shot's own "bursts" list wins."""
+    if shot.get("bursts") is not None:
+        return list(shot["bursts"])
+    out = []
+    kind = (shot.get("shot") or "").upper()
+    if kind == "REVEAL HOLD" or WOW_WORDS.search(shot.get("action") or ""):
+        out.append({"kind": "sparkles", "at": round(min(dur * 0.5, 1.0 if kind == "REVEAL HOLD" else 0.25), 2)})
+    if shot.get("punch_at") is not None:  # review 4: a gag FX loop on the gag (the punch) shot
+        out.append({"kind": "sparkles", "at": round(float(shot["punch_at"]), 2)})
+    hit = next((a for a in actions if a.get("act") in ("fall_over", "drop", "jump")), None)
+    if hit is not None:
+        out.append({"kind": "impact", "at": round(min(dur - 0.3, float(hit.get("start", 0)) + 0.35), 2)})
+    elif any(IMPACT_SFX.search(c.get("file", "")) for c in shot.get("sfx", []) or []):
+        out.append({"kind": "impact", "at": 0.1})
+    return out
+
+
+def sky_preset_for(episode: dict, shot: dict) -> str:
+    """One sky change per episode: sunset from the twist beat on. The LOOP shot goes back to day so the
+    last frame still matches the first. A shot's own sky_preset wins."""
+    if shot.get("sky_preset"):
+        return shot["sky_preset"]
+    if (shot.get("shot") or "").upper() == "LOOP":
+        return "day"
+    twist = next((b for b in episode.get("beats", []) if b.get("twist")), None)
+    if twist is not None and twist.get("id") is not None and shot.get("beat") is not None \
+            and int(shot["beat"]) >= int(twist["id"]):
+        return "sunset"
+    return "day"
+
+
+FIRST_PERSON = re.compile(r"\b(I|I'm|I've|my|me|mine|myself)\b")
+
+
+def _kit_blend(prop_id: str) -> str | None:
+    """The approved registry build of a kit prop, as an absolute .blend path."""
+    from app.cuberton import registry
+
+    hit = registry.resolve(prop_id)
+    if not hit or not hit[1].get("approved"):
+        return None
+    f = hit[1].get("file") or ""
+    path = f if os.path.isabs(f) else os.path.join(os.path.dirname(os.path.dirname(assets.assets_root())), f)
+    if not path.endswith(".blend"):
+        cand = [os.path.join(path, x) for x in os.listdir(path)] if os.path.isdir(path) else []
+        path = next((c for c in cand if c.endswith(".blend")), path)
+    return path if os.path.isfile(path) else None
+
+
+def _cast_mouth(char_id: str) -> str:
+    try:
+        with open(assets.build_spec_path(), encoding="utf-8") as f:
+            spec = json.load(f)
+        chars = spec["characters"]
+        chars = chars if isinstance(chars, list) else list(chars.values())
+        return next((c.get("mouth") for c in chars if c.get("id") == char_id), None) or "flat"
+    except (OSError, KeyError, ValueError):
+        return "flat"
+
+
+def _talk_faces(member: dict, expression: str) -> list[str]:
+    from app.cuberton import faces
+
+    mouth = (member.get("spec") or {}).get("mouth") or _cast_mouth(member["id"])
+    return faces.talk_faces(member["faces_dir"], mouth, expression)
+
+
+def fly_schedule(fps: int) -> dict:
+    """v2 2d fly-through: the per-frame zoom rate (at 30 fps) ramps exponentially 0.2% -> 25%, then cruises at
+    25% until the camera lands. Returns the distance multiplier per 30 fps frame (landing = 1.0) and the
+    seconds where the rate is above 10% (speed lines on)."""
+    # review 4: 0.55 s read as a jump, so the flight is about 1.6 s: a longer exponential ramp, then a cruise
+    ramp = [0.002 * 1.32 ** i for i in range(18)]  # 0.2% -> about 23% per frame
+    rates = [r for r in ramp if r < 0.12] + [0.12] * 24 + [0.08, 0.05, 0.025]  # cruise, then settle onto the subject
+    mult, m = [], 1.0
+    for r in reversed(rates):
+        m *= 1.0 + r
+        mult.append(m)
+    mult = list(reversed(mult)) + [1.0]
+    fast = [i for i, r in enumerate(rates) if r > 0.10]
+    return {"mult": [round(x, 4) for x in mult], "lines": [fast[0] / 30.0, (fast[-1] + 1) / 30.0]}
+
+
+# Everyone Is a Guest: crowd slots per plate, front to back, staggered and at least 3 units apart so arms
+# and number tags never overlap (test render 1: a 2-unit grid crossed arms and stacked tags into "54274").
+GUEST_SLOTS = {
+    "townhall_long": [(x + (0.0 if r % 2 else 1.5) + ((i * 7 + r * 3) % 5 - 2) * 0.15, 4.0 + 3.2 * r)
+                      for r in range(5) for i, x in enumerate((-6.0, -3.0, 0.0, 3.0, 6.0) if r % 2 else (-4.5, -1.5, 1.5, 4.5))],
+    "narrator_house": [(-6.6, 1.0), (1.6, 1.9), (-6.2, -3.0), (5.0, -3.6), (6.8, -1.2), (-0.6, -5.6), (3.2, -6.0)],
+}
+
+
+def guest_layout(members: list[dict], shot: dict) -> list[dict]:
+    """Pin crowd Guests to the plate's slots and named Guests to shot["guest_pos"]; drop extras with no slot."""
+    plate = shot.get("plate", "")
+    slots = list(GUEST_SLOTS.get(plate, []))
+    fixed = shot.get("guest_pos") or {}
+    out, k = [], 0
+    for m in members:
+        if m.get("uid") in fixed:
+            m = dict(m, pos=list(fixed[m["uid"]]))
+            m.pop("background", None)
+        elif m.get("id") == "guest" and not str(m.get("uid", "")).startswith("g_") and slots:
+            if k >= len(slots):
+                continue
+            x, y = slots[k]
+            k += 1
+            m = dict(m, pos=[x, y, 0.0])
+            m.pop("background", None)
+        out.append(m)
+    return out
+
+
 def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overrides: dict, registry_chars: dict) -> dict:
     from app.cuberton.blender.plates import PLATE_CAMERAS
 
@@ -204,20 +401,63 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     warnings = []
     cast = [c for c in shot.get("cast", [])]
     crowd = int(shot.get("crowd", 6))
-    members = cast_members(cast, shot["index"], crowd, registry_chars)
+    # The LOOP shot reuses shot 1's extras so the last frame matches the first.
+    seed_index = 1 if (shot.get("shot") or "").upper() == "LOOP" else shot["index"]
+    members = cast_members(cast, seed_index, crowd, registry_chars, crowd_look(shot))
+    for m in members:  # Everyone Is a Guest: a tag that pops in during the shot (seconds)
+        if m.get("tag") is not None and m["uid"] in (shot.get("tag_pop") or {}):
+            m["tag_pop"] = shot["tag_pop"][m["uid"]]
     actions = shot.get("actions") or derive_actions(shot.get("action", ""), [m["uid"] for m in members], dur, warnings)
+    if shot.get("line_action") and not shot.get("actions"):  # review 5: an action that fits the line
+        named = [m["uid"] for m in members if m["id"] not in ("dog",)]
+        for a in actions:
+            if a["who"] in named[:4] and a["act"] in ("idle", "idle_still", "stare"):
+                a["act"] = shot["line_action"]
     for m in members:
+        if m["id"] == "guest":  # Guests are never frozen: they hop unless the shot says otherwise
+            mine = [a for a in actions if a["who"] == m["uid"]]
+            act = (shot.get("guest_acts") or {}).get(m["uid"], shot.get("guest_act", "hop"))
+            for a in mine:
+                if a["act"] in ("idle", "idle_still", "stare", "talk_gesture"):
+                    a["act"] = act
+            if not mine:
+                actions.append({"who": m["uid"], "act": act, "start": 0, "end": dur})
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
+    # Background townspeople (Drizzle-Style-Specs: 5-15 per wide or medium shot), standing behind the action.
+    n_bg = background_crowd_size(shot, cast)
+    if n_bg:
+        guests = bool(episode.get("everyone_guest"))
+        bg = cast_members(["guests" if guests else "crowd"], shot["index"] * 7 + 3, n_bg, registry_chars)
+        taken = {m.get("tag") for m in members if m.get("tag")}
+        for j, m in enumerate(bg):
+            m["uid"], m["background"] = f"bg{j}", True
+            if m.get("tag") in taken:  # never two of the same number in one shot
+                m["tag"] = str(int(m["tag"]) % 9999 + 1)
+            acts = ("hop", "circle_jump", "hop", "hop", "circle_jump", "hop") if guests else \
+                ("idle", "talk_gesture", "wave", "idle", "nod", "cheer", "idle", "point")
+            act = acts[(shot["index"] + j) % len(acts)]
+            if j % 3 == 1 and not guests:  # goopie review: a walking crowd, passers-by crossing behind the action
+                act = "walk_by"
+                m["yaw"] = 90 if (shot["index"] + j) % 2 else -90
+            actions.append({"who": m["uid"], "act": act, "start": 0.0, "end": dur})
+        members = members + bg
+    if episode.get("everyone_guest"):
+        members = guest_layout(members, shot)
     expressions = dict(shot.get("expressions", {}))
     for a in actions:
         if a["act"] == "sleep":
             expressions.setdefault(a["who"], "sleeping")
-        if a["act"] == "talk":
-            expressions.setdefault(a["who"], "talk")
+        # talkers keep their face; the talk mouth flaps over it in stage_shot (v2 3c)
     props = []
     for p in shot.get("props", []):
         p = {"id": p} if isinstance(p, str) else dict(p)
+        if p.get("kit"):
+            blend = _kit_blend(p["id"])
+            if blend is None:
+                warnings.append(f"kit prop {p['id']} has no approved build; left out")
+                continue
+            p["blend"] = blend
         props.append(p)
     focus = shot.get("focus")
     if shot.get("shot") == "DICE LOW":  # the dog's-eye shot is about Dice when he is in it
@@ -240,6 +480,19 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
 
     focus = _uid(focus) if focus else focus
     other = _uid(other) if other else other
+    camera = shot.get("camera") or "creep"
+    lead = next((a for a in actions if a["who"] == focus), None)
+    if camera in ("locked", "establish") and lead is not None and lead["act"] in ("idle", "idle_still", "stare") \
+            and not str(lead["who"]).startswith(("dog", "bg")):
+        # v2 3a: on a locked camera the subject always has a looping action (Joe talks his line, others gesture)
+        lead["act"] = "talk" if lead["who"] == "narrator_extra" else "talk_gesture"
+    talkers = sorted({a["who"] for a in actions if a["act"] in ("talk", "talk_gesture") and not str(a["who"]).startswith("bg")})
+    if any(m["uid"] == "narrator_extra" for m in members) and FIRST_PERSON.search(shot.get("line") or ""):
+        talkers = sorted(set(talkers) | {"narrator_extra"})  # Joe's own lines: his mouth flaps (v2 3c)
+    talk_faces = {}
+    for m in members:
+        if m["uid"] in talkers and m.get("faces_dir"):
+            talk_faces[m["uid"]] = _talk_faces(m, expressions.get(m["uid"], m.get("expression", "neutral")))
     for p in props:
         if p.get("on"):
             p["on"] = _uid(p["on"])
@@ -253,13 +506,26 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "plate": {"id": plate_id, "loc": cam["loc"], "target": cam["target"], "lens": cam["lens"]},
         "shot": shot.get("shot") or "WIDE", "fps": fps, "frames": frames, "pad_seconds": pad,
         "content_seconds": dur, "cast": members, "focus": focus, "other": other, "actions": actions,
-        "expressions": expressions, "props": props, "hidden": hidden,
+        "expressions": expressions, "props": props, "hidden": hidden, "invisible": list(shot.get("invisible", [])),
         "percentages": bible.raw.get("percentages", {}),
-        "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"),
+        "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"), "snap_zoom": bool(shot.get("snap_zoom")),
+        "camera": camera, "punch_at": shot.get("punch_at"), "talkers": talkers, "talk_faces": talk_faces,
+        # v2: speed lines only while a fly-through is fast (or when a shot asks for them), never on punches
+        "speed_lines": bool(shot.get("speed_lines", camera == "fly")),
+        "bursts": fx_bursts(shot, actions, dur),
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
         "engine": settings.preview_engine() if preview else settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
-        "look": LOOK, "action_lib": ACTION_LIB_VERSION,
+        "look": LOOK, "action_lib": ACTION_LIB_VERSION, "sky_preset": sky_preset_for(episode, shot),
+        # Everyone Is a Guest: all Guests poof at once; Joe's faint empty tag flickers (seconds into the shot)
+        "poof_all_at": shot.get("poof_all_at"), "poof_in_at": shot.get("poof_in_at"),
+        "joe_tag_flicker": (dur + shot["joe_tag_flicker"]) if (shot.get("joe_tag_flicker") or 0) < 0 else shot.get("joe_tag_flicker"),
     }
+    if camera == "fly":
+        job["fly"] = fly_schedule(fps)
+        job["speed_lines_from"], job["speed_lines_seconds"] = job["fly"]["lines"]
+    if job["shot"] == "LOOP":  # the last frame should match the first: frame it like the opening shot
+        first = next((sh for b in episode.get("beats", []) for sh in b.get("shots", [])), {})
+        job["loop_shot"] = first.get("shot") or "WIDE"
     ov = overrides.get(str(shot["index"]), {})
     for k in ("camera_offset", "lens_override", "actions", "focus", "shake_at"):
         if k in ov:
@@ -271,12 +537,66 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     return job
 
 
+PUNCH_PCT, PUNCH_FRAMES = 0.27, 5  # v2 2c (+10-30%); review 4: +27% so it reads, on single faces only
+
+
+def punch_vf(job: dict) -> str:
+    """The punch zoom as a 2D scale in the 30 fps comp (goopie's are flat frame zooms), so it keeps its full
+    5-frame curve even when Blender renders at 15 fps. Empty when the shot has no punch."""
+    if job.get("punch_at") is None:
+        return ""
+    t0 = float(job.get("pad_seconds", 0)) + float(job["punch_at"])
+    span = PUNCH_FRAMES / FPS
+    z = (f"if(lt(t,{t0:.4f}),1,if(lt(t,{t0 + span:.4f}),1+{PUNCH_PCT}*(1-cos(PI*(t-{t0:.4f})/{span:.4f}))/2,"
+         f"{1 + PUNCH_PCT}))")
+    return (f",scale=w='trunc({WIDTH}*({z})/2)*2':h='trunc({HEIGHT}*({z})/2)*2':eval=frame:flags=bicubic,"
+            f"crop={WIDTH}:{HEIGHT}")
+
+
+MOVING_CAMERAS = ("creep", "pull", "track", "fly", "establish")
+
+
+def _to30(job: dict) -> str:
+    """Review 4: 15 fps renders made every camera move stutter (each frame shown twice). Moving-camera shots
+    get motion-compensated in-between frames (ffmpeg minterpolate, on the small render before upscaling)."""
+    if int(job.get("fps", FPS)) >= FPS or job.get("camera") not in MOVING_CAMERAS:
+        return ""
+    return f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+
+
 def encode(job: dict, out_mp4: str) -> str:
     """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
     pattern = os.path.join(job["out_dir"], "f%04d.png")
-    vf = f"scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS},format=yuv420p"
+    vf = f"{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
+    if job.get("speed_lines") or job.get("bursts"):
+        from app.cuberton import fx
+
+        cache = os.path.dirname(job["out_dir"])
+        pad = float(job.get("pad_seconds", 0))
+        inputs, chain, last = [], [f"[0:v]{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)}[v0]"], "v0"
+        if job.get("speed_lines"):
+            sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
+            t0 = pad + float(job.get("speed_lines_from", 0.0))
+            t1 = pad + float(job.get("speed_lines_seconds", 0.4))
+            inputs += ["-stream_loop", "-1", "-framerate", "12", "-i", os.path.join(sl, "sl_%d.png")]
+            k = len(inputs) // 6
+            chain += [f"[{k}:v]fps={FPS},format=rgba[o{k}]",
+                      f"[{last}][o{k}]overlay=0:0:shortest=0:enable='between(t,{t0:.3f},{t1:.3f})'[v{k}]"]
+            last = f"v{k}"
+        for b in job.get("bursts", []):  # FX kit one-shots: sparkles, impact puff
+            bd = fx.burst_dir(b["kind"], WIDTH, HEIGHT, cache)
+            t0 = pad + float(b.get("at", 0.0))
+            inputs += ["-framerate", str(fx.BURST_FPS), "-start_number", "0", "-i", os.path.join(bd, "b_%03d.png")]
+            k = len(inputs) // 6
+            chain += [f"[{k}:v]format=rgba,setpts=PTS-STARTPTS+{t0:.3f}/TB[o{k}]",
+                      f"[{last}][o{k}]overlay=0:0:eof_action=pass[v{k}]"]
+            last = f"v{k}"
+        chain[-1] = chain[-1][: chain[-1].rindex("[")] + ",format=yuv420p[v]"
+        cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, *inputs,
+               "-filter_complex", ";".join(chain), "-map", "[v]", "-t", f"{(job['frames'] - 1) / job['fps']:.3f}",
+               "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RenderError(f"encode failed for shot {job['index']}: {proc.stderr[-600:]}")

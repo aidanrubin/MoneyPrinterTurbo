@@ -106,18 +106,24 @@ NARRATOR_NAME_PATTERNS = (
 )
 
 
-def narrator_name_violations(texts: list[str], bible=None) -> list[str]:
-    """Paste 10: the narrator is never named. Fail on any text that names him.
-    He is only ever I, me, my."""
+NARRATOR_NAME = "Joe"
+NARRATOR_INTRO = "My name is Joe."
+
+
+def narrator_name_violations(texts, bible=None) -> list[str]:
+    """The narrator is Joe (Aidan, Dec 4). Only his own intro "My name is Joe." (right after the rule line in
+    beat 1) may say it. Any other naming or labelling of him fails: other lines, captions or screen text."""
     import re as _re
 
-    names = []
+    if isinstance(texts, str):
+        texts = [texts]
+    names = [NARRATOR_NAME]
     if bible is not None and "narrator_extra" in bible.characters:
         ch = bible.characters["narrator_extra"]
-        names = [n for n in [ch.get("name", "")] + list(ch.get("forbidden_names", [])) if n]
+        names += [n for n in [ch.get("name", "")] + list(ch.get("forbidden_names", [])) if n]
     problems = []
     for text in texts:
-        low = text.lower()
+        low = _re.sub(r"\bmy name is joe\b\.?", " ", text.lower(), count=1)
         for pat in NARRATOR_NAME_PATTERNS:
             if _re.search(pat, low):
                 problems.append(f"narrator named or labelled ({pat.strip(chr(92) + 'b')!r}) in: {text!r}")
@@ -125,7 +131,7 @@ def narrator_name_violations(texts: list[str], bible=None) -> list[str]:
         else:
             for n in names:
                 if _re.search(r"\b" + _re.escape(n.lower()) + r"\b", low):
-                    problems.append(f"narrator named {n!r} in: {text!r}")
+                    problems.append(f"narrator named {n!r} outside his intro in: {text!r}")
                     break
     return problems
 
@@ -152,7 +158,7 @@ def word_count(script: str) -> int:
 
 def validate_script_v2(script: str, episode: dict) -> list[str]:
     """Schema 2: one hook, stated first; the hook-line rule; the word sanity range;
-    the narrator is never named."""
+    the narrator says his name only in his intro."""
     violations = []
     lines = _script_lines(script)
     if not lines:

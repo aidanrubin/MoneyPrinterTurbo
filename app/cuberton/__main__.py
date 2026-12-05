@@ -35,6 +35,10 @@ def build_parser() -> argparse.ArgumentParser:
     action.add_argument("--town-request", metavar="FILE", help="run a TOWN REQUEST (Paste 13)")
     action.add_argument("--new-character", metavar="FILE", help="run a NEW CHARACTER block (Paste 15)")
     action.add_argument("--approve", nargs=2, metavar=("ID", "VERSION"), help="approve a registry model version")
+    action.add_argument("--remodel-characters", nargs="?", const="", metavar="IDS",
+                        help="rebuild the main cast as kits and kit characters on the current molds (new unapproved versions)")
+    action.add_argument("--save-molds", nargs="?", const="", metavar="IDS",
+                        help="save the built set molds as new unapproved kit versions (comma list; empty = all)")
     parser.add_argument("--stop-at", choices=STAGES, default=None,
                         help="stop after this stage (pipeline order: " + " -> ".join(STAGES) + ")")
     parser.add_argument("--from", dest="from_stage", choices=STAGES, default=None,
@@ -111,6 +115,24 @@ def main(argv=None) -> int:
         characters.run_file(args.new_character)
         return 0
 
+    if args.remodel_characters is not None:
+        from app.cuberton import characters, molds
+
+        ids = [i for i in args.remodel_characters.split(",") if i] or None
+        if not ids:
+            for line in molds.save_cast_molds():
+                print(f"saved cast mold {line}")
+        for r in characters.remodel(ids):
+            print(f"remodeled {r['id']} v{r['version']}")
+        return 0
+
+    if args.save_molds is not None:
+        from app.cuberton import molds
+
+        for line in molds.save_set_molds([i for i in args.save_molds.split(",") if i] or None):
+            print(f"saved mold {line}")
+        return 0
+
     if args.approve:
         from app.cuberton import registry
 
@@ -120,7 +142,9 @@ def main(argv=None) -> int:
     if args.make:
         from app.cuberton import make
 
-        return make.make(args.make, from_stage=args.from_stage, stop_at=args.stop_at, extra=_extra(args))
+        result = make.make(args.make, from_stage=args.from_stage, stop_at=args.stop_at, extra=_extra(args))
+        print(f"report: {result.get('report')}" if isinstance(result, dict) else result)
+        return 0
 
     if args.episode < 1:
         parser.error("--episode must be 1 or greater")

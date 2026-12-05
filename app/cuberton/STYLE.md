@@ -58,4 +58,4 @@ Borrow mechanics only.
 - Text: no lettering on clothes or items (no name tags, no logos).
 - Voice: new characters never speak. The narrator is the only voice.
 - Originality: never copy another game's, show's or creator's character, costume or logo; build a generic version.
-- The narrator stays unique: no other character may be all grey with a grey beanie.
+- The narrator stays unique: no other character may wear a plain tan hoodie with brown messy hair.

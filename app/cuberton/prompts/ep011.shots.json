@@ -1,0 +1,831 @@
+{
+ "episode_no": 11,
+ "episode": {
+  "everyone_guest": true
+ },
+ "beats": {
+  "1": [
+   {
+    "plate": "townhall_long",
+    "shot": "MEDIUM",
+    "cast": [
+     "narrator_extra",
+     "dog",
+     "guests"
+    ],
+    "crowd": 6,
+    "focus": "narrator_extra",
+    "camera": "pull",
+    "action": "Joe in center, Guests hopping behind",
+    "props": [],
+    "sfx": [
+     {
+      "file": "poof.wav",
+      "at": "start"
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "WIDE",
+    "cast": [
+     "narrator_extra",
+     "dog",
+     "guests"
+    ],
+    "crowd": 8,
+    "focus": "narrator_extra",
+    "action": "Joe talks, Guests hop",
+    "props": []
+   }
+  ],
+  "2": [
+   {
+    "plate": "townhall_long",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "guest#318"
+    ],
+    "focus": "g_318",
+    "tag_pop": {
+     "g_318": 0.5
+    },
+    "guest_act": "idle_still",
+    "action": "a Guest's plain face",
+    "props": [],
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ],
+    "bg_crowd": 3
+   }
+  ],
+  "3": [
+   {
+    "plate": "townhall_long",
+    "shot": "MEDIUM",
+    "cast": [
+     "guest#4471"
+    ],
+    "focus": "g_4471",
+    "action": "Guest 4471 hops",
+    "props": [],
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "MEDIUM",
+    "cast": [
+     "guest#90"
+    ],
+    "focus": "g_90",
+    "action": "Guest 90 hops",
+    "props": [],
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "MEDIUM",
+    "cast": [
+     "guest#6208"
+    ],
+    "focus": "g_6208",
+    "action": "Guest 6208 hops",
+    "props": [],
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ]
+   }
+  ],
+  "4": [
+   {
+    "plate": "townhall_long",
+    "shot": "LOW ANGLE",
+    "cast": [
+     "guests"
+    ],
+    "crowd": 7,
+    "action": "a row of Guests hopping on the same beat",
+    "props": [],
+    "sfx": [
+     {
+      "file": "boing.wav",
+      "at": "start"
+     }
+    ]
+   }
+  ],
+  "5": [
+   {
+    "plate": "narrator_house",
+    "shot": "MEDIUM",
+    "cast": [
+     "narrator_extra",
+     "guest#802"
+    ],
+    "focus": "narrator_extra",
+    "other": "g_802",
+    "actions": [
+     {
+      "who": "narrator_extra",
+      "act": "wave",
+      "start": 0
+     },
+     {
+      "who": "g_802",
+      "act": "hop",
+      "start": 0
+     }
+    ],
+    "action": "Joe waves to 802",
+    "props": [],
+    "guest_pos": {
+     "narrator_extra": [
+      -3.6,
+      1.2,
+      0.0
+     ],
+     "g_802": [
+      1.8,
+      -4.2,
+      0.0
+     ]
+    }
+   },
+   {
+    "plate": "narrator_house",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "guest#802"
+    ],
+    "focus": "g_802",
+    "action": "802 jumps",
+    "props": [],
+    "sfx": [
+     {
+      "file": "boing.wav",
+      "at": "start"
+     }
+    ],
+    "guest_pos": {
+     "g_802": [
+      1.8,
+      -4.2,
+      0.0
+     ]
+    }
+   }
+  ],
+  "6": [
+   {
+    "plate": "townhall_long",
+    "shot": "OVER-SHOULDER",
+    "cast": [
+     "narrator_extra",
+     "guest#50"
+    ],
+    "focus": "g_50",
+    "other": "narrator_extra",
+    "actions": [
+     {
+      "who": "narrator_extra",
+      "act": "point",
+      "start": 0
+     },
+     {
+      "who": "g_50",
+      "act": "hop",
+      "start": 0
+     }
+    ],
+    "action": "Joe points up the street at 50",
+    "props": []
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "TOP-DOWN",
+    "cast": [
+     "guest#50"
+    ],
+    "focus": "g_50",
+    "guest_act": "circle_jump",
+    "action": "50 jumps in a full circle",
+    "props": [],
+    "sfx": [
+     {
+      "file": "boing.wav",
+      "at": "start"
+     }
+    ]
+   }
+  ],
+  "7": [
+   {
+    "plate": "townhall_long",
+    "shot": "WIDE",
+    "cast": [
+     "guests"
+    ],
+    "crowd": 10,
+    "sky_preset": "night",
+    "poof_all_at": 1.0,
+    "action": "midnight, every Guest poofs",
+    "props": [],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "poof.wav",
+      "at": "start"
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "WIDE",
+    "cast": [
+     "guests"
+    ],
+    "crowd": 8,
+    "poof_in_at": 0.15,
+    "action": "sunrise, new Guests poof in",
+    "props": [],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "poof.wav",
+      "at": "start"
+     }
+    ]
+   }
+  ],
+  "8": [
+   {
+    "plate": "narrator_house",
+    "shot": "PULL-BACK REVEAL",
+    "cast": [
+     "guest#2035",
+     "guests"
+    ],
+    "crowd": 4,
+    "focus": "g_2035",
+    "camera": "pull",
+    "action": "2035 already on Joe's porch",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "sfx": [
+     {
+      "file": "bing.wav",
+      "at": "start"
+     }
+    ],
+    "guest_pos": {
+     "g_2035": [
+      -4.0,
+      1.9,
+      0.0
+     ]
+    }
+   }
+  ],
+  "9": [
+   {
+    "plate": "narrator_house",
+    "shot": "MEDIUM",
+    "cast": [
+     "guest#2035"
+    ],
+    "focus": "g_2035",
+    "action": "2035 on the welcome mat",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ],
+    "guest_pos": {
+     "g_2035": [
+      -4.0,
+      1.9,
+      0.0
+     ]
+    }
+   }
+  ],
+  "10": [
+   {
+    "plate": "narrator_house",
+    "shot": "DICE LOW",
+    "cast": [
+     "dog",
+     "guest#2035",
+     "narrator_extra"
+    ],
+    "focus": "dog",
+    "actions": [
+     {
+      "who": "dog",
+      "act": "jump",
+      "start": 0
+     },
+     {
+      "who": "g_2035",
+      "act": "hop",
+      "start": 0
+     },
+     {
+      "who": "narrator_extra",
+      "act": "idle",
+      "start": 0
+     }
+    ],
+    "action": "2035 jumps, Dice jumps with him",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "g_2035": [
+      -4.0,
+      1.9,
+      0.0
+     ],
+     "dog": [
+      -2.6,
+      1.0,
+      0.0
+     ],
+     "narrator_extra": [
+      -0.6,
+      -1.0,
+      0.0
+     ]
+    }
+   }
+  ],
+  "11": [
+   {
+    "plate": "narrator_house",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "narrator_extra"
+    ],
+    "focus": "narrator_extra",
+    "action": "Joe tells him his name",
+    "props": [],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "narrator_extra": [
+      -1.4,
+      0.4,
+      0.0
+     ]
+    }
+   },
+   {
+    "plate": "narrator_house",
+    "shot": "REACTION",
+    "cast": [
+     "guest#2035"
+    ],
+    "focus": "g_2035",
+    "action": "2035 jumps",
+    "props": [],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "boing.wav",
+      "at": "start"
+     }
+    ],
+    "guest_pos": {
+     "g_2035": [
+      -4.0,
+      1.9,
+      0.0
+     ]
+    }
+   }
+  ],
+  "12": [
+   {
+    "plate": "narrator_house",
+    "shot": "MEDIUM",
+    "cast": [
+     "guest#2035"
+    ],
+    "focus": "g_2035",
+    "action": "the mat is empty",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "wind.wav",
+      "at": "start"
+     }
+    ],
+    "guest_pos": {
+     "g_2035": [
+      -4.0,
+      1.9,
+      0.0
+     ]
+    },
+    "invisible": [
+     "g_2035"
+    ]
+   }
+  ],
+  "13": [
+   {
+    "plate": "townhall_long",
+    "shot": "WIDE",
+    "cast": [
+     "guests"
+    ],
+    "crowd": 8,
+    "action": "the crowd hops; far off, a tiny poof",
+    "props": []
+   }
+  ],
+  "14": [
+   {
+    "plate": "narrator_house",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "narrator_extra"
+    ],
+    "focus": "narrator_extra",
+    "expressions": {
+     "narrator_extra": "deadpan"
+    },
+    "action": "Joe's flat face",
+    "props": [],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "narrator_extra": [
+      -1.4,
+      0.4,
+      0.0
+     ]
+    }
+   }
+  ],
+  "15": [
+   {
+    "plate": "townhall_long",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "guest#9001"
+    ],
+    "focus": "g_9001",
+    "action": "tag 9001",
+    "props": [],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "guest#312"
+    ],
+    "focus": "g_312",
+    "action": "tag 312",
+    "props": [],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "guest#7"
+    ],
+    "focus": "g_7",
+    "action": "tag 7",
+    "props": [],
+    "bg_crowd": 0,
+    "sfx": [
+     {
+      "file": "tick.wav",
+      "at": "start"
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "MEDIUM",
+    "cast": [
+     "narrator_extra",
+     "guests"
+    ],
+    "crowd": 6,
+    "focus": "narrator_extra",
+    "action": "Joe scans a crowd of hopping tags",
+    "props": []
+   }
+  ],
+  "16": [
+   {
+    "plate": "narrator_house",
+    "shot": "DICE LOW",
+    "cast": [
+     "dog"
+    ],
+    "focus": "dog",
+    "actions": [
+     {
+      "who": "dog",
+      "act": "dice_sit",
+      "start": 0
+     }
+    ],
+    "action": "Dice alone on the mat",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "dog": [
+      -4.0,
+      1.9,
+      0.0
+     ]
+    }
+   }
+  ],
+  "17": [
+   {
+    "plate": "narrator_house",
+    "shot": "CLOSE-UP",
+    "cast": [
+     "narrator_extra"
+    ],
+    "focus": "narrator_extra",
+    "action": "Joe looks at the hopping crowd",
+    "props": [],
+    "guest_pos": {
+     "narrator_extra": [
+      -1.4,
+      0.4,
+      0.0
+     ]
+    }
+   }
+  ],
+  "18": [
+   {
+    "plate": "narrator_house",
+    "shot": "WIDE",
+    "cast": [
+     "dog",
+     "guest#empty",
+     "guests"
+    ],
+    "crowd": 4,
+    "focus": "g_empty",
+    "guest_acts": {
+     "g_empty": "sit_still"
+    },
+    "actions": [
+     {
+      "who": "dog",
+      "act": "dice_sit",
+      "start": 0
+     }
+    ],
+    "action": "a still Guest sits next to Dice",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "g_empty": [
+      -4.7,
+      1.9,
+      0.0
+     ],
+     "dog": [
+      -3.1,
+      1.7,
+      0.0
+     ]
+    }
+   }
+  ],
+  "19": [
+   {
+    "plate": "narrator_house",
+    "shot": "MEDIUM",
+    "cast": [
+     "dog",
+     "guest#empty"
+    ],
+    "focus": "g_empty",
+    "guest_acts": {
+     "g_empty": "sit_still"
+    },
+    "actions": [
+     {
+      "who": "dog",
+      "act": "dice_sit",
+      "start": 0
+     }
+    ],
+    "action": "it doesn't jump",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "g_empty": [
+      -4.7,
+      1.9,
+      0.0
+     ],
+     "dog": [
+      -3.1,
+      1.7,
+      0.0
+     ]
+    }
+   },
+   {
+    "plate": "narrator_house",
+    "shot": "INSERT",
+    "cast": [
+     "guest#empty"
+    ],
+    "focus": "g_empty",
+    "guest_acts": {
+     "g_empty": "sit_still"
+    },
+    "action": "push in on its empty tag",
+    "props": [],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "g_empty": [
+      -4.7,
+      1.9,
+      0.0
+     ]
+    }
+   }
+  ],
+  "20": [
+   {
+    "plate": "narrator_house",
+    "shot": "MEDIUM",
+    "cast": [
+     "narrator_extra",
+     "guest#empty",
+     "dog"
+    ],
+    "focus": "g_empty",
+    "other": "narrator_extra",
+    "camera": "locked",
+    "actions": [
+     {
+      "who": "g_empty",
+      "act": "sit_still",
+      "start": 0
+     },
+     {
+      "who": "g_empty",
+      "act": "look_up",
+      "start": 2.0
+     },
+     {
+      "who": "dog",
+      "act": "dice_sit",
+      "start": 0
+     },
+     {
+      "who": "narrator_extra",
+      "act": "idle_still",
+      "start": 0
+     }
+    ],
+    "joe_tag_flicker": -0.4,
+    "action": "the no-number Guest looks up above Joe's head",
+    "props": [
+     {
+      "id": "doormat",
+      "loc": [
+       -4.0,
+       1.9,
+       0.0
+      ],
+      "abs": true
+     }
+    ],
+    "bg_crowd": 0,
+    "guest_pos": {
+     "g_empty": [
+      -4.7,
+      1.9,
+      0.0
+     ],
+     "dog": [
+      -3.1,
+      1.7,
+      0.0
+     ],
+     "narrator_extra": [
+      -1.4,
+      0.4,
+      0.0
+     ]
+    }
+   }
+  ]
+ }
+}

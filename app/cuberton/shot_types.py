@@ -18,6 +18,8 @@ PLATES = {
     "clock_nine": ("townhall_clock", "straight on to the clock face"),
     "townhall_long": ("main_street", "at street level looking down the street, Town Hall at the far end"),
     "green_pond": ("green", "low angle across the pond to the bench"),
+    "gym_bench": ("gym", "at the open front of the gym, looking at the bench press and the mirror wall"),
+    "playground_slide": ("playground", "on the park path looking at the slide tower and the swings"),
 }
 
 # Plates with no set yet: a brief that needs one asks for it as a NEW PLATE.

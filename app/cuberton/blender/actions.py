@@ -19,7 +19,38 @@ R = math.radians
 ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head_right", "look_down", "look_up",
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
-                "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up")
+                "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
+                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still")
+
+
+# Per-character idle poses (review 3: nobody stands in the same stiff pose). Bone: (x, y, z) degrees; the
+# upper-arm y twist swings a bent forearm across the body. Tuned on the R15 masters (pose sheet Dec 4).
+IDLE_STYLES = {
+    "hip": {"Arm.R": (0, -60, 25), "Forearm.R": (-80, 0, 0)},
+    "hips_both": {"Arm.R": (0, -60, 25), "Forearm.R": (-80, 0, 0), "Arm.L": (0, 60, -25), "Forearm.L": (-80, 0, 0)},
+    "crossed": {"Arm.R": (-15, -75, 0), "Forearm.R": (-105, 0, 0), "Arm.L": (-15, 75, 0), "Forearm.L": (-105, 0, 0)},
+    "pocket": {"Arm.R": (-8, -30, -6), "Forearm.R": (-25, 0, 0)},
+    "pocket_left": {"Arm.L": (-8, 30, 6), "Forearm.L": (-25, 0, 0), "Arm.R": (-20, 0, 0), "Forearm.R": (-45, 0, 0)},
+    "bag": {"Arm.R": (-20, -35, 0), "Forearm.R": (-55, 0, 0), "Arm.L": (-20, 35, 0), "Forearm.L": (-55, 0, 0)},
+    "talk": {"Arm.R": (-30, 0, 18), "Forearm.R": (-100, 0, 0)},
+    "pin": {"Arm.R": (-25, 0, 0), "Forearm.R": (-70, 0, 0), "Arm.L": (0, 60, -25), "Forearm.L": (-80, 0, 0)},
+    "sign_up": {"Arm.R": (-160, 0, 8), "Forearm.R": (-10, 0, 0), "Arm.L": (0, 60, -25), "Forearm.L": (-80, 0, 0)},
+}
+CAST_IDLE = {"marla": "hip", "brick": "crossed", "pip": "pocket_left", "pearl": "bag", "narrator_extra": "talk",
+             "wren": "sign_up", "sal": "pocket", "bruno": "pin"}
+EXTRA_IDLES = (None, "pocket", "crossed", "hip", None, "talk")
+
+
+def idle_style(rig):
+    """The rig's idle pose: a custom "idle_style" property wins, then the cast table, then a pick for extras."""
+    if rig.get("idle_style") is not None:
+        return rig["idle_style"] or None
+    cid = rig.name[4:] if rig.name.startswith("RIG_") else rig.name
+    if cid in CAST_IDLE:
+        return CAST_IDLE[cid]
+    if cid.startswith(("extra", "bg", "crowd")):
+        return EXTRA_IDLES[sum(map(ord, cid)) % len(EXTRA_IDLES)]
+    return None
 
 
 def _pb(rig, name):
@@ -75,13 +106,39 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     dog = rig.pose.bones.get("Body") is not None
     rnd = random.Random(seed)
     a = act
+    forward = a == "walk_by"  # a background passer-by: walks the way they face (the rig is turned sideways)
+    if forward:
+        a = "walk_cycle"
     if a in ("idle",):
-        _bob(rig, start, end, fps, 0.035, rnd.uniform(0.9, 1.3), "Body" if dog else "Hips")
+        # Alive, not frozen: a bob, a glance one way then the other, and a small arm sway.
+        _bob(rig, start, end, fps, 0.05, rnd.uniform(0.8, 1.1), "Body" if dog else "Hips")
+        side = rnd.choice((1, -1))
+        span = end - start
+        _key_rot(rig, "Head", start)
+        _key_rot(rig, "Head", start + int(span * 0.3), y=18 * side, x=-4)
+        _key_rot(rig, "Head", start + int(span * 0.7), y=-12 * side, x=3)
+        _key_rot(rig, "Head", end, y=-12 * side, x=3)
+        if not dog:
+            pose = IDLE_STYLES.get(idle_style(rig) or "", {}) if rig.pose.bones.get("Forearm.R") else {}
+            if "Arm.R" not in pose:
+                _loop(rig, "Arm.R", start, end, rnd.uniform(1.4, 1.8), [{"x": -8}, {"x": 6}], fps)
+            if "Arm.L" not in pose:
+                _loop(rig, "Arm.L", start, end, rnd.uniform(1.4, 1.8), [{"x": 6}, {"x": -8}], fps)
+            for bone, (x, y, z) in pose.items():  # held, with a small breathing drift so it never freezes
+                k = 1 if bone.endswith(".R") else -1
+                _loop(rig, bone, start, end, rnd.uniform(1.8, 2.4),
+                      [{"x": x, "y": y, "z": z}, {"x": x - 4 * (1 if "Fore" in bone else 0) + 2, "y": y, "z": z + k}], fps)
+            if pose:  # weight on one hip, head tilted the other way
+                _hold(rig, "Torso", start, end, z=3 * side)
+                _key_rot(rig, "Head", start, z=-6 * side)
+                _key_rot(rig, "Head", start + int(span * 0.3), y=18 * side, x=-4, z=-6 * side)
+                _key_rot(rig, "Head", start + int(span * 0.7), y=-12 * side, x=3, z=-6 * side)
+                _key_rot(rig, "Head", end, y=-12 * side, x=3, z=-6 * side)
     elif a in ("idle_still", "stare"):
         for b in ("Head",):
             _hold(rig, b, start, end)
     elif a in ("walk_cycle", "run"):
-        period = 0.6 if a == "walk_cycle" else 0.36
+        period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
         sw = 30 if a == "walk_cycle" else 45
         _loop(rig, "Leg.L", start, end, period, [{"x": sw}, {"x": -sw}], fps)
         _loop(rig, "Leg.R", start, end, period, [{"x": -sw}, {"x": sw}], fps)
@@ -93,7 +150,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         rig.keyframe_insert("location", frame=start)
         import mathutils
 
-        dirv = rig.matrix_world.to_3x3() @ mathutils.Vector((1, 0, 0))
+        dirv = rig.matrix_world.to_3x3() @ mathutils.Vector((0, -1, 0) if forward else (1, 0, 0))
         rig.location = loc0 + dirv * speed * (end - start) / fps
         rig.keyframe_insert("location", frame=end)
         rig.location = loc0
@@ -110,10 +167,58 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=-22)
         _key_rot(rig, "Head", end, x=-22)
+    elif a in ("hop", "circle_jump") and not dog:
+        # Everyone Is a Guest: the old-game newcomer jump. Crouch 3 f, launch, arms up at the top, land soft.
+        # hop: one hop every ~0.55 s on the spot; circle_jump: hops while turning one full circle per 1.2 s.
+        period = int(round((0.6 if a == "circle_jump" else 0.55) * fps))
+        f = start + rnd.randint(0, period - 1)  # crowds never hop in lockstep
+        turn = 0.0
+        while f <= end:
+            up, top, down = f + max(1, period // 6), f + period // 2, f + period - 1
+            for fr, h, leg, arm in ((f, 0.0, 0, 0), (up, -0.18, -25, 15), (top, 1.4, -12, 150), (down, 0.0, 0, 10)):
+                if fr > end + period:
+                    break
+                _key_loc(rig, "Hips", fr, 0, h, 0)
+                for side, k in (("L", 1), ("R", -1)):
+                    _key_rot(rig, f"Leg.{side}", fr, x=leg)
+                    _key_rot(rig, f"Shin.{side}", fr, x=-2 * leg)
+                    _key_rot(rig, f"Arm.{side}", fr, z=k * arm * 0.35, x=-arm * 0.2)
+                if a == "circle_jump":
+                    _key_rot(rig, "Hips", fr, y=turn + 180.0 * (fr - f) / period)
+            if a == "circle_jump":
+                turn += 180.0
+            f += period
+    elif a == "sit_still":  # the no-number Guest: sits on the mat, perfectly still but for one breath
+        _hold(rig, "Leg.L", start, end, x=-90)
+        _hold(rig, "Leg.R", start, end, x=-90)
+        _hold(rig, "Shin.L", start, end, x=90)
+        _hold(rig, "Shin.R", start, end, x=90)
+        _hold(rig, "Arm.R", start, end, x=-30, y=-20, z=2)
+        _hold(rig, "Arm.L", start, end, x=-30, y=20, z=-2)
+        _key_loc(rig, "Hips", start, 0, -1.25, 0)
+        _key_loc(rig, "Hips", end, 0, -1.25, 0)
     elif a == "point":
         _key_rot(rig, "Arm.R", start)
         _key_rot(rig, "Arm.R", start + int(0.12 * fps), x=-90, z=12)
         _key_rot(rig, "Arm.R", end, x=-90, z=12)
+    elif a == "shrug_loop":  # review 5: a shrug that keeps going ("except me")
+        for side, z in (("Arm.R", 35), ("Arm.L", -35)):
+            _loop(rig, side, start, end, 1.0, [{"x": -30, "z": z}, {"x": -12, "z": z * 0.4}], fps)
+        _loop(rig, "Head", start, end, 1.0, [{"z": 10}, {"z": 2}], fps)
+    elif a == "peek":  # duck down behind something and pop back up, on a loop
+        step = max(1, int(round(0.6 * fps)))
+        f, down = start, False
+        while f <= end:
+            _key_loc(rig, "Hips", f, 0, -1.3 if down else 0.0, 0)
+            f += step
+            down = not down
+        _loop(rig, "Head", start, end, 1.2, [{"x": -6}, {"x": 4}], fps)
+    elif a == "flex":  # both arms up in a double-biceps flex, pulsing
+        for side, z in (("Arm.R", 85), ("Arm.L", -85)):
+            _loop(rig, side, start, end, 0.8, [{"x": -15, "z": z}, {"x": -5, "z": z * 0.9}], fps)
+    elif a == "lift_reps":  # pressing a bar up and down
+        for side in ("Arm.R", "Arm.L"):
+            _loop(rig, side, start, end, 1.0, [{"x": -170}, {"x": -95}], fps)
     elif a == "shrug":
         for side, z in (("Arm.R", 35), ("Arm.L", -35)):
             _key_rot(rig, side, start)
@@ -141,8 +246,13 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     elif a == "sit":
         _hold(rig, "Leg.L", start, end, x=-90)
         _hold(rig, "Leg.R", start, end, x=-90)
-        _key_loc(rig, "Hips", start, 0, -0.9, 0)
-        _key_loc(rig, "Hips", end, 0, -0.9, 0)
+        if rig.pose.bones.get("Shin.L") is None:  # R6: drop the hips; R15 is placed on the seat by the stager
+            _key_loc(rig, "Hips", start, 0, -0.9, 0)
+            _key_loc(rig, "Hips", end, 0, -0.9, 0)
+        else:  # lean back a little, upper arms forward so the hands rest on the lap
+            _hold(rig, "Torso", start, end, x=5)
+            _hold(rig, "Arm.R", start, end, x=-30, y=-20, z=2)  # hands in the lap (review 3)
+            _hold(rig, "Arm.L", start, end, x=-30, y=20, z=-2)
     elif a in ("jump", "cheer", "dice_ears_up"):
         if a == "cheer":
             _hold(rig, "Arm.R", start, end, z=160)
@@ -213,7 +323,61 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _hold(rig, "Arm.L", start, end, z=-165)
     else:
         raise KeyError(a)
+    if not dog and rig.pose.bones.get("Forearm.R") is not None:
+        _joints(rig, a, start, end, fps, rnd)
     _stepped(rig)
+
+
+def _joints(rig, a, start, end, fps, rnd):
+    """R15 elbows and knees: bend the forearms and shins with each action so limbs never move as stiff
+    sticks. Forearm x < 0 bends the hand forward and up; Shin x > 0 bends the foot back."""
+    if a in ("walk_cycle", "run"):
+        period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
+        bend = 40 if a == "walk_cycle" else 70
+        half = max(1, int(round(period * fps / 4)))  # the knee folds as that leg swings back
+        _loop(rig, "Shin.L", start + half, end, period, [{"x": bend}, {"x": 5}], fps)
+        _loop(rig, "Shin.R", start, end, period, [{"x": bend}, {"x": 5}], fps)
+        _loop(rig, "Forearm.L", start, end, period, [{"x": -25}, {"x": -50 if a == "run" else -35}], fps)
+        _loop(rig, "Forearm.R", start, end, period, [{"x": -35 if a == "walk_cycle" else -50}, {"x": -25}], fps)
+    elif a == "idle":
+        pose = IDLE_STYLES.get(idle_style(rig) or "", {})
+        if "Forearm.R" not in pose:
+            _loop(rig, "Forearm.R", start, end, rnd.uniform(1.4, 1.8), [{"x": -8}, {"x": -18}], fps)
+        if "Forearm.L" not in pose:
+            _loop(rig, "Forearm.L", start, end, rnd.uniform(1.4, 1.8), [{"x": -16}, {"x": -6}], fps)
+        _hold(rig, "Shin.L", start, end, x=6 if pose else 3)
+    elif a == "flex":
+        for side in ("Forearm.R", "Forearm.L"):
+            _loop(rig, side, start, end, 0.8, [{"x": -120}, {"x": -100}], fps)
+    elif a == "lift_reps":
+        for side in ("Forearm.R", "Forearm.L"):
+            _loop(rig, side, start, end, 1.0, [{"x": -5}, {"x": -80}], fps)
+    elif a in ("talk_gesture",):
+        _loop(rig, "Forearm.R", start, end, 0.8, [{"x": -35}, {"x": -55, "z": -10}], fps)
+        _hold(rig, "Forearm.L", start, end, x=-12)
+    elif a == "wave":
+        _hold(rig, "Forearm.R", start, end, x=-45)
+    elif a in ("hold_item", "write_ticket", "flip_book", "knit", "snip", "pet"):
+        _hold(rig, "Forearm.R", start, end, x=-30)
+        _hold(rig, "Forearm.L", start, end, x=-30)
+    elif a in ("shrug", "hands_up", "clap"):
+        _hold(rig, "Forearm.R", start, end, x=-40)
+        _hold(rig, "Forearm.L", start, end, x=-40)
+    elif a in ("jump", "cheer"):
+        crouch = int(0.12 * fps)
+        for s in ("Shin.L", "Shin.R"):
+            _key_rot(rig, s, start, x=0)
+            _key_rot(rig, s, start + crouch, x=35)
+            _key_rot(rig, s, start + 2 * crouch, x=0)
+            _key_rot(rig, s, end, x=0)
+        if a == "cheer":
+            _loop(rig, "Forearm.R", start, end, 0.5, [{"x": -10}, {"x": -40}], fps)
+            _loop(rig, "Forearm.L", start, end, 0.5, [{"x": -40}, {"x": -10}], fps)
+    elif a == "sit":
+        _hold(rig, "Shin.L", start, end, x=90)
+        _hold(rig, "Shin.R", start, end, x=90)
+        _hold(rig, "Forearm.R", start, end, x=-40)
+        _hold(rig, "Forearm.L", start, end, x=-40)
 
 
 def _stepped(rig):

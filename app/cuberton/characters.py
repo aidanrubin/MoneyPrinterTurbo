@@ -314,7 +314,11 @@ def run(req: dict, request_file: str | None = None) -> dict:
         if not prev:
             raise CharacterError(f"nothing to change: {req['id']} is not in the registry")
         old = data["models"][req["id"]]["versions"][str(prev)]
-        spec, notes = apply_change(old["spec"], req["change"])
+        if isinstance(req.get("spec"), dict):  # a full Spec: line next to the Change: replaces the spec
+            spec, notes = design(req)
+            notes = [f"respec: {req['change']}"] + notes
+        else:
+            spec, notes = apply_change(old["spec"], req["change"])
         old_file, old_sum = registry._abs(old["file"]), old["checksum"]
     else:
         if prev:
@@ -382,3 +386,26 @@ def new_character_stub(name: str, looks: str, episode, out_dir: str | None = Non
             f.write(f"NEW CHARACTER\nName: {name.strip().title()}\nId: {cid}\nLooks: {looks}\nSignature item:\n"
                     f"Personality:\nLives or works:\nRecurring: yes\nFirst episode: {episode}\n")
     return path
+
+
+def remodel(ids: list[str] | None = None) -> list[dict]:
+    """Dec 4 remodel: rebuild kit characters from their latest spec as a new unapproved version, on the current
+    molds (R15 body for people, rounded glossy-eyed pets for creatures). Nothing else in the spec changes."""
+    from app.cuberton.bible import default_bible
+
+    data = registry.load()
+    cast = set(default_bible().cast_ids())
+    out = []
+    for cid, m in sorted(data["models"].items()):
+        if m["type"] != "character" or cid in cast or (ids and cid not in ids):
+            continue
+        prev = registry.latest_version(cid, data)
+        spec = dict(m["versions"][str(prev)]["spec"])
+        if not spec.get("id"):
+            continue
+        built = build(spec, prev + 1)
+        registry.register(cid, "character", prev + 1, built["blend"], spec, approved=False,
+                          request=m["versions"][str(prev)].get("request"))
+        out.append({"id": cid, "version": prev + 1, "previews": built["previews"]})
+        logger.info(f"{cid} v{prev + 1} remodeled; approve with --approve {cid} {prev + 1}")
+    return out

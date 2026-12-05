@@ -57,6 +57,919 @@ def add_sky(scene):
     nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
 
 
+# Look target (Aidan, Dec 4): goopie is the primary style. Crisp and saturated: light haze, small bloom,
+# sharp sun shadows, a hint of background blur only on close shots. "drizzle" keeps the softer earlier look.
+LOOKS = {
+    "goopie": {"haze": 0.12, "bloom": 0.15, "sun_angle": 2.0, "exposure": -0.2, "fstop_close": 4.0,
+               "fstop_medium": 8.0, "saturation": 1.18, "clouds": "puffs", "skyline": True,
+               "flat_foliage": True},
+    "drizzle": {"haze": 0.35, "bloom": 0.35, "sun_angle": 6.0, "exposure": -0.35, "fstop_close": 0.9,
+                "fstop_medium": 1.6, "saturation": 1.0, "clouds": "painted", "skyline": False,
+                "flat_foliage": False},
+}
+LOOK = LOOKS[os.environ.get("CUBERTON_LOOK", "goopie")]
+
+SKY_TOP, SKY_HORIZON = "#3E8BFF", "#A8D8FF"  # viral targets: deep blue overhead, pale at the horizon
+SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
+    "day": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.96, 0.88), 5.0),
+    "sunset": ("#6B3FA0", "#FF8A3D", 0.8, (1.0, 0.62, 0.35), 3.5),
+    "night": ("#0B1535", "#24376B", 0.35, (0.55, 0.65, 1.0), 0.8),
+}
+
+
+def sunny_look(scene, preset="day"):
+    """The bright, saturated look of the format: gradient sky, warm sun with soft shadows, puffy clouds.
+    Replaces the set's grey Paste 4 world (sets were built for neutral turnaround lighting)."""
+    top, horizon, strength, sun_rgb, sun_energy = SKY_PRESETS.get(preset, SKY_PRESETS["day"])
+    world = bpy.data.worlds.new("CubertonSky")
+    world.use_nodes = True
+    nt = world.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputWorld")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.0
+    ramp.color_ramp.elements[0].color = C.hex_to_linear(horizon)
+    ramp.color_ramp.elements[1].position = 0.45
+    ramp.color_ramp.elements[1].color = C.hex_to_linear(top)
+    sky = nt.nodes.new("ShaderNodeBackground")
+    sky.inputs["Strength"].default_value = strength
+    amb = nt.nodes.new("ShaderNodeBackground")  # what the scene is lit by: a soft sky-tinted fill
+    amb.inputs["Color"].default_value = C.hex_to_linear(horizon)
+    amb.inputs["Strength"].default_value = 0.6 * strength
+    lp = nt.nodes.new("ShaderNodeLightPath")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+    sky_col = ramp.outputs["Color"]
+    if preset != "night" and LOOK["clouds"] == "painted":
+        sky_col = add_sky_clouds(nt, tc, sep, sky_col, preset)
+    nt.links.new(sky_col, sky.inputs["Color"])
+    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs["Fac"])
+    nt.links.new(amb.outputs["Background"], mix.inputs[1])
+    nt.links.new(sky.outputs["Background"], mix.inputs[2])
+    nt.links.new(mix.outputs["Shader"], out.inputs["Surface"])
+    scene.world = world
+    for o in [o for o in scene.objects if o.type == "LIGHT" and o.data.type == "SUN"]:
+        if o.name.startswith("Fill"):
+            o.data.energy = 0.8
+        else:
+            o.data.energy = sun_energy
+            o.data.color = sun_rgb
+            try:
+                o.data.angle = math.radians(LOOK["sun_angle"])
+            except AttributeError:
+                pass
+    if not any(o.type == "LIGHT" and o.data.type == "SUN" for o in scene.objects):
+        sun = bpy.data.lights.new("Sun", type="SUN")
+        sun.energy, sun.color = sun_energy, sun_rgb
+        so = bpy.data.objects.new("Sun", sun)
+        so.rotation_euler = (math.radians(50), 0.0, math.radians(-25))
+        scene.collection.objects.link(so)
+    scene.view_settings.view_transform = "Standard"
+    scene.view_settings.exposure = LOOK["exposure"]
+    for attr, val in (("use_gtao", True), ("gtao_distance", 1.5), ("use_shadows", True), ("use_soft_shadows", True),
+                      ("shadow_ray_count", 2), ("use_raytracing", False), ("fast_gi_method", "GLOBAL_ILLUMINATION")):
+        try:
+            setattr(scene.eevee, attr, val)
+        except (AttributeError, TypeError, ValueError):
+            pass
+    bpy.data.collections.new("CLOUDS")  # sun disk goes here once the camera is set
+    scene.collection.children.link(bpy.data.collections["CLOUDS"])
+    if preset != "night" and LOOK["clouds"] == "puffs":
+        add_cloud_puffs(scene, bpy.data.collections["CLOUDS"])
+    add_horizon(scene)
+    texture_set_materials(scene)
+    add_post(scene, horizon)
+
+
+def add_post(scene, haze_hex):
+    """Compositor: distance haze toward the horizon color (mist pass), then a soft bloom on bright parts.
+    Blender 5 compositor API; anything missing on another version is skipped (the frame still renders)."""
+    try:
+        scene.view_layers[0].use_pass_mist = True
+        ms = scene.world.mist_settings
+        ms.start, ms.depth, ms.falloff = 25.0, 220.0, "QUADRATIC"
+        ng = bpy.data.node_groups.new("CubertonPost", "CompositorNodeTree")
+        ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+        out = ng.nodes.new("NodeGroupOutput")
+        rl = ng.nodes.new("CompositorNodeRLayers")
+        haze = ng.nodes.new("ShaderNodeMix")
+        haze.data_type = "RGBA"
+        mul = ng.nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = LOOK["haze"]
+        ng.links.new(rl.outputs["Mist"], mul.inputs[0])
+        ng.links.new(mul.outputs[0], haze.inputs["Factor"])
+        ng.links.new(rl.outputs["Image"], haze.inputs[6])
+        haze.inputs[7].default_value = C.hex_to_linear(haze_hex)
+        glare = ng.nodes.new("CompositorNodeGlare")
+        glare.inputs["Type"].default_value = "Bloom"
+        for k, v in (("Threshold", 0.85), ("Strength", LOOK["bloom"]), ("Size", 0.5)):
+            try:
+                glare.inputs[k].default_value = v
+            except (KeyError, TypeError):
+                pass
+        ng.links.new(haze.outputs[2], glare.inputs["Image"])
+        last = glare.outputs[0]
+        if LOOK["saturation"] != 1.0:
+            hs = ng.nodes.new("CompositorNodeHueSat")
+            try:
+                hs.inputs["Saturation"].default_value = LOOK["saturation"]
+            except (KeyError, TypeError):
+                hs.color_saturation = LOOK["saturation"]
+            ng.links.new(last, hs.inputs["Image"])
+            last = hs.outputs[0]
+        ng.links.new(last, out.inputs[0])
+        scene.compositing_node_group = ng
+        scene.render.use_compositing = True
+    except (AttributeError, KeyError, TypeError, RuntimeError) as e:
+        C.log(f"post effects skipped: {e}")
+
+
+SURFACE_RULES = (  # (name words, surface): first match wins; everything else gets a soft grain
+    (("window", "glass", "pond", "water"), "glass"),
+    (("awning",), "awning"),
+    (("road", "asphalt", "street_bw", "parking"), "asphalt"),
+    (("sidewalk", "curb", "path", "plaza", "steps", "platform"), "tile"),
+    (("ground", "grass", "lawn", "hedge", "field", "park"), "grass"),
+    (("leaves", "leave", "foliage", "bush", "lea"), "leaves"),
+    (("roof", "_br"), "shingles"),
+    (("trunk", "door", "porch", "deck", "plank", "bench", "fence", "chair", "floor", "board", "podium", "tru",
+      "planter"), "wood"),
+    (("body", "wall", "facade", "storefront", "_bh", "_bd", "house", "shop", "tower", "base"), "wall"),
+)
+
+
+def surface_of(name: str) -> str:
+    n = name.lower()
+    for words, surf in SURFACE_RULES:
+        if any(w in n for w in words):
+            return surf
+    return "grain"
+
+
+def _plane_uv(nt):
+    """World-space (u, v) on any face: walls use (x or y, z), floors use (x, y), so patterns stay square."""
+    N = nt.nodes.new
+    geo = N("ShaderNodeNewGeometry")
+    pos = N("ShaderNodeSeparateXYZ")
+    nrm = N("ShaderNodeSeparateXYZ")
+    nt.links.new(geo.outputs["Position"], pos.inputs[0])
+    nt.links.new(geo.outputs["Normal"], nrm.inputs[0])
+
+    def absgt(sock):
+        a = N("ShaderNodeMath")
+        a.operation = "ABSOLUTE"
+        nt.links.new(sock, a.inputs[0])
+        g = N("ShaderNodeMath")
+        g.operation = "GREATER_THAN"
+        g.inputs[1].default_value = 0.5
+        nt.links.new(a.outputs[0], g.inputs[0])
+        return g.outputs[0]
+
+    ax, az = absgt(nrm.outputs["X"]), absgt(nrm.outputs["Z"])
+
+    def mix(f, a, b):
+        m = N("ShaderNodeMix")
+        m.data_type = "FLOAT"
+        nt.links.new(f, m.inputs["Factor"])
+        nt.links.new(a, m.inputs["A"])
+        nt.links.new(b, m.inputs["B"])
+        return m.outputs["Result"]
+
+    u = mix(ax, pos.outputs["X"], pos.outputs["Y"])
+    v = mix(az, pos.outputs["Z"], pos.outputs["Y"])
+    comb = N("ShaderNodeCombineXYZ")
+    nt.links.new(u, comb.inputs["X"])
+    nt.links.new(v, comb.inputs["Y"])
+    return comb.outputs[0], pos
+
+
+def _shade(base, k):
+    return tuple(max(0.0, min(1.0, c * k)) for c in base[:3]) + (1.0,)
+
+
+def surface_material(src, surf):
+    """A copy of src with an original procedural texture for its surface kind."""
+    m = src.copy()
+    m.name = f"{src.name}~{surf}"
+    nt = m.node_tree
+    bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+    if bsdf is None or bsdf.inputs["Base Color"].is_linked:
+        return m
+    base = tuple(bsdf.inputs["Base Color"].default_value)
+    N = nt.nodes.new
+    uv, pos = _plane_uv(nt)
+    color, height, rough = None, None, None
+    if surf == "glass":
+        bsdf.inputs["Roughness"].default_value = 0.06
+        if "Specular IOR Level" in bsdf.inputs:
+            bsdf.inputs["Specular IOR Level"].default_value = 1.0
+        if "Coat Weight" in bsdf.inputs:
+            bsdf.inputs["Coat Weight"].default_value = 0.6
+        sep = N("ShaderNodeSeparateXYZ")
+        nt.links.new(uv, sep.inputs[0])
+        ramp = N("ShaderNodeValToRGB")  # a fake sky reflection streak
+        ramp.color_ramp.elements[0].color = _shade(base, 0.8)
+        ramp.color_ramp.elements[1].color = (0.75, 0.88, 1.0, 1.0)
+        wave = N("ShaderNodeTexWave")
+        wave.bands_direction = "DIAGONAL"
+        wave.inputs["Scale"].default_value = 0.6
+        nt.links.new(uv, wave.inputs["Vector"])
+        nt.links.new(wave.outputs["Fac"], ramp.inputs["Fac"])
+        nt.links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+        return m
+    if surf in ("wall", "shingles", "tile", "wood"):
+        brick = N("ShaderNodeTexBrick")
+        nt.links.new(uv, brick.inputs["Vector"])
+        brick.inputs["Scale"].default_value = 1.0
+        if surf == "wall":
+            # alternate brick and lap siding by color so neighbours differ
+            if (int(sum(base[:3]) * 100) % 2) == 0:
+                dims = (0.9, 0.32, 0.035, 1.25)
+            else:
+                dims = (40.0, 0.42, 0.03, 0.82)  # long boards = siding
+        elif surf == "shingles":
+            dims = (0.7, 0.3, 0.03, 0.7)
+        elif surf == "tile":
+            dims = (1.6, 1.6, 0.05, 1.25)
+        else:
+            dims = (5.0, 0.32, 0.02, 0.6)
+        bw, rh, mortar, mortar_k = dims
+        brick.inputs["Brick Width"].default_value = bw
+        brick.inputs["Row Height"].default_value = rh
+        brick.inputs["Mortar Size"].default_value = mortar
+        brick.inputs["Color1"].default_value = _shade(base, 1.0)
+        brick.inputs["Color2"].default_value = _shade(base, 0.84)
+        brick.inputs["Mortar"].default_value = _shade(base, mortar_k)
+        brick.offset = 0.5
+        color, height = brick.outputs["Color"], brick.outputs["Fac"]
+        if surf == "wood":
+            grain = N("ShaderNodeTexWave")
+            grain.bands_direction = "X"
+            grain.inputs["Scale"].default_value = 2.0
+            grain.inputs["Distortion"].default_value = 6.0
+            nt.links.new(uv, grain.inputs["Vector"])
+            mx = N("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = 0.25
+            nt.links.new(color, mx.inputs[6])
+            nt.links.new(grain.outputs["Color"], mx.inputs[7])
+            color = mx.outputs[2]
+        rough = 0.8 if surf != "tile" else 0.6
+    elif surf == "awning":
+        sep = N("ShaderNodeSeparateXYZ")
+        nt.links.new(uv, sep.inputs[0])
+        mul = N("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        mul.inputs[1].default_value = 1.4
+        nt.links.new(sep.outputs["X"], mul.inputs[0])
+        fr = N("ShaderNodeMath")
+        fr.operation = "FRACT"
+        nt.links.new(mul.outputs[0], fr.inputs[0])
+        ramp = N("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = "CONSTANT"
+        ramp.color_ramp.elements[0].color = base
+        ramp.color_ramp.elements[1].position = 0.5
+        ramp.color_ramp.elements[1].color = (0.95, 0.95, 0.93, 1.0)
+        nt.links.new(fr.outputs[0], ramp.inputs["Fac"])
+        color = ramp.outputs["Color"]
+    elif surf in ("grass", "leaves") and LOOK.get("flat_foliage"):
+        # goopie review: foliage in two clean flat greens (big soft patches), no mottled fine noise
+        noise = N("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = {"grass": 0.18, "leaves": 0.9}[surf]
+        noise.inputs["Detail"].default_value = 0.0
+        nt.links.new(uv, noise.inputs["Vector"])
+        ramp = N("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = "CONSTANT"
+        ramp.color_ramp.elements[1].position = 0.52
+        ramp.color_ramp.elements[0].color = _shade(base, 0.93)
+        ramp.color_ramp.elements[1].color = _shade(base, 1.05)
+        nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        color = ramp.outputs["Color"]
+        rough = 0.8
+    elif surf in ("asphalt", "grass", "leaves", "grain"):
+        noise = N("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = {"asphalt": 9.0, "grass": 0.35, "leaves": 1.6, "grain": 1.2}[surf]
+        noise.inputs["Detail"].default_value = 8.0
+        nt.links.new(uv, noise.inputs["Vector"])
+        ramp = N("ShaderNodeValToRGB")
+        lo_k, hi_k = {"asphalt": (0.78, 1.15), "grass": (0.78, 1.12), "leaves": (0.7, 1.15), "grain": (0.88, 1.03)}[surf]
+        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.35, 0.65
+        ramp.color_ramp.elements[0].color = _shade(base, lo_k)
+        ramp.color_ramp.elements[1].color = _shade(base, hi_k)
+        nt.links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        color = ramp.outputs["Color"]
+        if surf in ("grass", "leaves", "asphalt"):  # fine detail on top of the big patches
+            fine = N("ShaderNodeTexVoronoi" if surf != "asphalt" else "ShaderNodeTexNoise")
+            fine.inputs["Scale"].default_value = {"grass": 6.0, "leaves": 5.0, "asphalt": 60.0}[surf]
+            nt.links.new(uv, fine.inputs["Vector"])
+            mx = N("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs["Factor"].default_value = {"grass": 0.25, "leaves": 0.35, "asphalt": 0.35}[surf]
+            nt.links.new(color, mx.inputs[6])
+            nt.links.new(fine.outputs["Color"] if surf == "asphalt" else fine.outputs["Distance"], mx.inputs[7])
+            color = mx.outputs[2]
+            if surf == "asphalt":  # light speckles (the Drizzle street look)
+                vor = N("ShaderNodeTexVoronoi")
+                vor.inputs["Scale"].default_value = 7.0
+                nt.links.new(uv, vor.inputs["Vector"])
+                dots = N("ShaderNodeValToRGB")
+                dots.color_ramp.interpolation = "CONSTANT"
+                dots.color_ramp.elements[0].color = (1, 1, 1, 1)
+                dots.color_ramp.elements[1].position = 0.07
+                dots.color_ramp.elements[1].color = (0, 0, 0, 1)
+                nt.links.new(vor.outputs["Distance"], dots.inputs["Fac"])
+                sp = N("ShaderNodeMix")
+                sp.data_type = "RGBA"
+                sp.blend_type = "SCREEN"
+                sp.inputs["Factor"].default_value = 0.35
+                nt.links.new(color, sp.inputs[6])
+                nt.links.new(dots.outputs["Color"], sp.inputs[7])
+                color = sp.outputs[2]
+            height = fine.outputs["Distance"] if surf != "asphalt" else fine.outputs["Fac"]
+        else:
+            height = noise.outputs["Fac"]
+        rough = {"asphalt": 0.9, "grass": 0.85, "leaves": 0.7, "grain": None}[surf]
+    if color is not None:
+        ao = N("ShaderNodeAmbientOcclusion")
+        ao.inputs["Distance"].default_value = 1.0
+        nt.links.new(color, ao.inputs["Color"])
+        nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
+    if height is not None:
+        bump = N("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = {"wall": 0.35, "shingles": 0.5, "tile": 0.3, "wood": 0.35,
+                                                 "leaves": 0.5, "grass": 0.3}.get(surf, 0.15)
+        nt.links.new(height, bump.inputs["Height"])
+        nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if rough is not None:
+        bsdf.inputs["Roughness"].default_value = rough
+    return m
+
+
+def texture_set_materials(scene):
+    """Every set surface gets an original procedural texture for what it is (Town-Look-Specs.md): brick or lap
+    siding walls, shingle roofs, asphalt, tiled sidewalks, patchy grass, leafy trees, wood grain, glossy
+    windows, striped awnings. Characters, faces, effects and the sky are left alone."""
+    made = {}
+    for o in scene.objects:
+        if o.type != "MESH" or o.name.startswith(("FX_", "PRP_word", "PRP_bubble")) or "_face" in o.name:
+            continue
+        if _is_character(o):
+            continue
+        surf = surface_of(o.name)
+        for slot in o.material_slots:
+            m = slot.material
+            if m is None or not m.use_nodes or "emit" in m.name or "~" in m.name:
+                continue
+            key = (m.name, surf)
+            if key not in made:
+                made[key] = surface_material(m, surf)
+            slot.material = made[key]
+
+
+SKIN_HINTS = ("_head", "_hand", "head")
+
+
+def style_characters(scene):
+    """Softer, shaded, textured characters (Aidan: "more animated, it's very blocky; add shades and more
+    textures"). Render-time only: the master .blend files are untouched.
+    - rounder edges: a wider, smoother bevel on every body part
+    - shades: each part darkens toward its bottom (a painted-on ambient shade) plus real ambient occlusion
+    - textures: a fine fabric weave on clothes, a soft grain on skin, a little sheen"""
+    done = set()
+    for o in scene.objects:
+        if o.type != "MESH" or not _is_character(o) or "_face" in o.name or "blink" in o.name.lower():
+            continue
+        dims = [d for d in o.dimensions if d > 1e-4]
+        if dims:
+            bev = next((m for m in o.modifiers if m.type == "BEVEL"), None) or o.modifiers.new("soft", "BEVEL")
+            bev.width = min(0.22, max(bev.width, 0.16 * min(dims)))
+            bev.segments = max(bev.segments, 4)
+            bev.limit_method = "ANGLE"
+            try:
+                bev.harden_normals = False
+            except AttributeError:
+                pass
+        skin = any(h in o.name.lower() for h in SKIN_HINTS)
+        for slot in o.material_slots:
+            m = slot.material
+            if m is None or not m.use_nodes:
+                continue
+            key = (m.name, skin)
+            if key in done:
+                continue
+            done.add(key)
+            nt = m.node_tree
+            bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is None or bsdf.inputs["Base Color"].is_linked:
+                continue
+            base = tuple(bsdf.inputs["Base Color"].default_value)
+            N = nt.nodes.new
+            # shade: object-space height, bottom of each part 30% darker
+            tc = N("ShaderNodeTexCoord")
+            sep = N("ShaderNodeSeparateXYZ")
+            nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+            grad = N("ShaderNodeValToRGB")
+            grad.color_ramp.elements[0].position, grad.color_ramp.elements[1].position = 0.0, 0.75
+            grad.color_ramp.elements[0].color = tuple(c * 0.68 for c in base[:3]) + (1.0,)
+            grad.color_ramp.elements[1].color = tuple(min(1.0, c * 1.06) for c in base[:3]) + (1.0,)
+            nt.links.new(sep.outputs["Z"], grad.inputs["Fac"])
+            # texture: fabric weave on clothes, soft grain on skin
+            tex = N("ShaderNodeTexWave") if not skin else N("ShaderNodeTexNoise")
+            if skin:
+                tex.inputs["Scale"].default_value = 30.0
+            else:
+                tex.inputs["Scale"].default_value = 60.0
+                tex.inputs["Distortion"].default_value = 2.0
+            mix = N("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.blend_type = "MULTIPLY"
+            mix.inputs["Factor"].default_value = 0.10 if skin else 0.22
+            nt.links.new(grad.outputs["Color"], mix.inputs[6])
+            nt.links.new(tex.outputs["Color"], mix.inputs[7])
+            # real ambient occlusion in the creases (armpits, under the head)
+            ao = N("ShaderNodeAmbientOcclusion")
+            ao.inputs["Distance"].default_value = 0.6
+            nt.links.new(mix.outputs[2], ao.inputs["Color"])
+            nt.links.new(ao.outputs["Color"], bsdf.inputs["Base Color"])
+            bump = N("ShaderNodeBump")
+            bump.inputs["Strength"].default_value = 0.05 if skin else 0.15
+            nt.links.new(tex.outputs["Fac"], bump.inputs["Height"])
+            nt.links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+            bsdf.inputs["Roughness"].default_value = 0.45 if skin else 0.6
+            for name, val in (("Sheen Weight", 0.25), ("Specular IOR Level", 0.45)):
+                if name in bsdf.inputs:
+                    bsdf.inputs[name].default_value = val
+
+
+def add_shadow_pools(scene, rigs):
+    """A soft dark pool on the ground under every character (Drizzle look: everyone stands in a contact shadow)."""
+    m = bpy.data.materials.new("FX_pool")
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    grad = nt.nodes.new("ShaderNodeTexGradient")
+    grad.gradient_type = "SPHERICAL"
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Location"].default_value = (0.0, 0.0, 0.0)
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], grad.inputs["Vector"])
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0, 0, 0, 0)
+    ramp.color_ramp.elements[1].position = 0.6
+    ramp.color_ramp.elements[1].color = (0, 0, 0, 0.55)
+    nt.links.new(grad.outputs["Fac"], ramp.inputs["Fac"])
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    dark = nt.nodes.new("ShaderNodeEmission")
+    dark.inputs["Color"].default_value = (0.02, 0.03, 0.04, 1)
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(ramp.outputs["Alpha"], mix.inputs["Fac"])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(dark.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+        try:
+            setattr(m, attr, val)
+        except (AttributeError, TypeError):
+            pass
+    coll = bpy.data.collections.new("FX_pools")
+    scene.collection.children.link(coll)
+    for uid, rig in rigs.items():
+        meshes = [c for c in rig.children_recursive if c.type == "MESH" and not c.hide_render]
+        if not meshes or rig.location.z < -100:
+            continue
+        xs = [ (c.matrix_world @ Vector(v)).x for c in meshes for v in c.bound_box]
+        w = max(1.5, (max(xs) - min(xs)) * 0.9)
+        o = C.make_plane(f"FX_pool_{uid}", w * 1.4, w * 1.1, (rig.location.x, rig.location.y, rig.location.z + 0.04),
+                         m, coll)
+        try:
+            o.visible_shadow = False
+        except AttributeError:
+            pass
+
+
+def add_horizon(scene, seed=11):
+    """Layered, modeled background (goopie-style, Goopie-Props-Inventory.md): far faceted mountain ranges
+    (jagged low-poly ridges, pale rock with white snow on the upper faces) behind a thick wall of round
+    low-poly trees, so every exterior horizon reads as 3D scenery, never a flat backdrop. Cheap: flat
+    shading, no shadows, a few thousand faces in total."""
+    import bmesh
+
+    rnd = random.Random(seed)
+    coll = bpy.data.collections.new("FX_horizon")
+    scene.collection.children.link(coll)
+    rock = C.material("#AEBBC8", 0.95)
+    rock2 = C.material("#93A3B3", 0.95)
+    snow = C.material("#F6F8FB", 0.85)
+
+    def link(o):
+        coll.objects.link(o)
+        try:
+            o.visible_shadow = False
+        except AttributeError:
+            pass
+        return o
+
+    # Mountain ranges: each range is a ridge of 6-10 jagged peaks built as one faceted mesh.
+    n_ranges = 14
+    for ri in range(n_ranges):
+        a0 = 2 * math.pi * ri / n_ranges + rnd.uniform(-0.05, 0.05)
+        span = 2 * math.pi / n_ranges * rnd.uniform(1.3, 1.7)
+        dist = rnd.uniform(300, 360)
+        bm = bmesh.new()
+        npk = rnd.randint(3, 5)
+        base_l, base_r, tops = [], [], []
+        for k in range(npk * 2 + 1):
+            f = k / (npk * 2)
+            a = a0 - span / 2 + span * f
+            dirv = Vector((math.cos(a), math.sin(a), 0))
+            side = Vector((-dirv.y, dirv.x, 0))
+            if k % 2 == 1:  # a peak
+                h = rnd.uniform(70, 120) * (0.7 + 0.3 * math.sin(math.pi * f))
+                p = dirv * (dist + rnd.uniform(-12, 12)) + Vector((0, 0, h)) + side * rnd.uniform(-6, 6)
+                tops.append(bm.verts.new(p))
+            else:  # a saddle between peaks
+                h = rnd.uniform(30, 55) * (0.6 + 0.4 * math.sin(math.pi * f)) if 0 < k < npk * 2 else -2
+                tops.append(bm.verts.new(dirv * dist + Vector((0, 0, h))))
+            base_l.append(bm.verts.new(dirv * (dist - rnd.uniform(28, 40)) + Vector((0, 0, -3))))
+            base_r.append(bm.verts.new(dirv * (dist + rnd.uniform(28, 40)) + Vector((0, 0, -3))))
+        for k in range(len(tops) - 1):  # front and back slopes as triangles: faceted look
+            bm.faces.new((base_l[k], base_l[k + 1], tops[k + 1]))
+            bm.faces.new((base_l[k], tops[k + 1], tops[k]))
+            bm.faces.new((base_r[k + 1], base_r[k], tops[k]))
+            bm.faces.new((base_r[k + 1], tops[k], tops[k + 1]))
+        bmesh.ops.subdivide_edges(bm, edges=[ed for ed in bm.edges if ed.calc_length() > 30], cuts=1)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        for v in bm.verts:  # rough up the slopes so faces catch light differently
+            if v.co.z > 2:
+                v.co += Vector((rnd.uniform(-3, 3), rnd.uniform(-3, 3), rnd.uniform(-2.5, 2.5)))
+        me = bpy.data.meshes.new(f"FX_range{ri}")
+        bm.to_mesh(me)
+        bm.free()
+        for m in (rock, rock2, snow):
+            me.materials.append(m)
+        for poly in me.polygons:
+            z = poly.center.z
+            poly.use_smooth = False
+            poly.material_index = 2 if z > rnd.uniform(48, 62) else (0 if rnd.random() < 0.6 else 1)
+        link(bpy.data.objects.new(f"FX_range{ri}", me))
+
+    if LOOK.get("skyline"):
+        add_skyline(coll, rnd)
+
+    # Forest wall: 2-3 rows of round low-poly trees, tight enough to read as a solid green band.
+    greens = [C.material(h, 0.9) for h in ("#2E8B3E", "#3A9E48", "#4FB356", "#287A37")]
+    trunk = C.material("#6B4A2E", 0.9)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    ico = bpy.data.meshes.new("FX_tree_ico")
+    bm.to_mesh(ico)
+    bm.free()
+    for poly in ico.polygons:
+        poly.use_smooth = False
+    for row, (d0, d1, n) in enumerate(((150, 165, 150), (168, 185, 130), (190, 210, 110))):
+        for i in range(n):
+            a = 2 * math.pi * i / n + rnd.uniform(-0.012, 0.012)
+            d = rnd.uniform(d0, d1)
+            x, y = d * math.cos(a), d * math.sin(a)
+            r = rnd.uniform(5.0, 8.0) * (1 + row * 0.15)
+            me = ico.copy()
+            me.materials.append(rnd.choice(greens))
+            o = link(bpy.data.objects.new(f"FX_ftree{row}_{i}", me))
+            o.location = (x, y, r * 1.1 + 4)
+            o.scale = (r, r, r * rnd.uniform(0.95, 1.2))
+            o.rotation_euler.z = rnd.uniform(0, 3.14)
+            if row == 0 and i % 3 == 0:
+                tr = C.make_cylinder(f"FX_ftrunk{i}", 0.9, 6, (x, y, 3), trunk, coll, segments=6)
+                tr.visible_shadow = False
+
+
+_BG_SPOTS = {}
+
+
+SEAT_WORDS = ("seat", "cushion", "bench", "chair", "stool", "sofa", "couch")
+
+
+def seat_down(rig, reach=10.0):
+    """Move a sitting rig onto the nearest seat top within reach. The sit action drops the hips 0.9, so the
+    rig goes to seat_top - (hip height - 0.9). False when there is no seat (the caller makes it stand)."""
+    hips = rig.pose.bones.get("Hips")
+    if hips is None:
+        return False
+    best = None
+    for o in bpy.context.scene.objects:
+        if o.type != "MESH" or not any(w in o.name.lower() for w in SEAT_WORDS) or "back" in o.name.lower():
+            continue
+        if o.name.startswith(("DRS_", "FX_", "CHR_")):
+            continue
+        top = max((o.matrix_world @ Vector(c)).z for c in o.bound_box)
+        if not 0.6 <= top - rig.location.z <= 2.6:  # a seat on the floor she stands on, not a far bench or a roof
+            continue
+        cen = sum((o.matrix_world @ Vector(c) for c in o.bound_box), Vector()) / 8
+        d = (Vector((cen.x, cen.y)) - Vector((rig.location.x, rig.location.y))).length
+        if d <= reach and (best is None or d < best[0] - 0.6 or (abs(d - best[0]) <= 0.6 and top > best[2])):
+            best = (d, cen, top)  # the nearest seat; on a stack (seat + cushion) the top surface
+    if best is None:
+        return False
+    _d, cen, top = best
+    rig.location = Vector((cen.x, cen.y, rig.location.z))
+    rig["_seat_top"] = top
+    return True
+
+
+def fit_on_seat(rig, seat_top, frame):
+    """In the sitting pose, lower or raise the whole rig so the underside of the thighs rests on the seat."""
+    scene = bpy.context.scene
+    keep = scene.frame_current
+    scene.frame_set(frame)
+    thighs = [o for o in rig.children_recursive if o.type == "MESH" and (o.parent_bone or "").startswith("Leg.")]
+    if not thighs:
+        scene.frame_set(keep)
+        return
+    low = min((o.matrix_world @ Vector(c)).z for o in thighs for c in o.bound_box)
+    rig.location.z += seat_top + 0.02 - low
+    C.log(f"fit_on_seat {rig.name}: thighs {low:.2f} -> seat {seat_top:.2f}")
+    scene.frame_set(keep)
+
+
+def floor_z(x, y, hint=0.0, ignore=()):
+    """Feet on the floor: the highest walkable surface (upward-facing, at most 3 units above the hint)
+    under (x, y). Porches, steps and slabs lift people; nobody stands sunk in a deck again."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    skip = set()
+    for r in ignore:
+        skip.add(r.name)
+        skip.update(c.name for c in r.children_recursive)
+    origin = Vector((x, y, hint + 3.0))
+    for _ in range(6):
+        hit, loc, nrm, _i, obj, _m = bpy.context.scene.ray_cast(dg, origin, Vector((0, 0, -1)))
+        if not hit:
+            return hint
+        if obj.name in skip or nrm.z < 0.7 or obj.name.startswith(("FX_", "CHR_")):
+            origin = loc + Vector((0, 0, -0.01))
+            continue
+        return loc.z if loc.z > hint - 1.5 else hint
+    return hint
+
+
+def background_spot(job, k):
+    """The k-th free ground spot behind the subject, as seen from the plate camera (8-18 units beyond the
+    target, spread sideways). Checked with downward rays so nobody stands inside a wall."""
+    key = job["index"]
+    if key not in _BG_SPOTS:
+        rnd = random.Random(job["index"] * 13 + 5)
+        cam, tgt = Vector(job["plate"]["loc"]), Vector(job["plate"]["target"])
+        fwd = Vector((tgt.x - cam.x, tgt.y - cam.y, 0))
+        fwd = fwd.normalized() if fwd.length > 1e-3 else Vector((0, 1, 0))
+        side = Vector((-fwd.y, fwd.x, 0))
+        dg = bpy.context.evaluated_depsgraph_get()
+        marks = [o.matrix_world.translation for o in bpy.data.objects if o.name.startswith("MARK_")]
+        base = Vector((tgt.x, tgt.y, 0))
+        if marks:
+            base = sum(marks, Vector()) / len(marks)
+            base.z = 0
+        spots = []
+        for _ in range(200):
+            p = base + fwd * rnd.uniform(9.0, 22.0) + side * rnd.uniform(-12.0, 12.0)
+            hit, loc, nrm, _i, _o, _m = bpy.context.scene.ray_cast(dg, p + Vector((0, 0, 30)), Vector((0, 0, -1)))
+            if hit and (loc.z > 0.6 or nrm.z < 0.7):
+                continue
+            if any((p - q).length < 2.6 for q in spots) or any((p - Vector((m.x, m.y, 0))).length < 3.5 for m in marks):
+                continue
+            spots.append(p)
+        spots.sort(key=lambda q: (q - base).length)
+        _BG_SPOTS[key] = spots
+    spots = _BG_SPOTS[key]
+    if k < len(spots):
+        return spots[k].copy()
+    return Vector((0, 0, -500))  # no room: parked out of sight
+
+
+CLOUD_TINTS = {"day": ("#FFFFFF", "#B9C6DA"), "sunset": ("#FFE2C4", "#A8789A")}
+
+
+def add_cloud_puffs(scene, coll, seed=5):
+    """Goopie-style sky: small chunky low-poly cloud puffs (3-5 flat-shaded white lumps on a flat base),
+    scattered in a dome at mid distance so every outdoor shot has a few in frame."""
+    import bmesh
+
+    rnd = random.Random(seed)
+    top = C.material("#FFFFFF", 0.8, emissive=0.45)
+    base = C.material("#E6EEF8", 0.85, emissive=0.3)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    ico = bpy.data.meshes.new("FX_puff_ico")
+    bm.to_mesh(ico)
+    bm.free()
+    for poly in ico.polygons:
+        poly.use_smooth = False
+    for i in range(46):
+        a = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(110, 230)
+        c = Vector((math.cos(a) * d, math.sin(a) * d, rnd.uniform(38, 85)))
+        w = rnd.uniform(9, 17)
+        side = Vector((-math.sin(a), math.cos(a), 0))  # long axis faces the town center
+        n = rnd.randint(3, 5)
+        for k in range(n):
+            f = (k / (n - 1)) - 0.5
+            r = w * (0.55 - abs(f) * 0.45) * rnd.uniform(0.9, 1.15)
+            me = ico.copy()
+            me.materials.append(top)
+            o = bpy.data.objects.new(f"FX_puff{i}_{k}", me)
+            coll.objects.link(o)
+            o.location = c + side * f * w * 1.6 + Vector((0, 0, r * 0.25))
+            o.scale = (r, r, r * 0.85)
+            o.rotation_euler = (rnd.uniform(0, 3), rnd.uniform(0, 3), rnd.uniform(0, 3))
+            o.visible_shadow = False
+        me = ico.copy()
+        me.materials.append(base)
+        o = bpy.data.objects.new(f"FX_puff{i}_base", me)
+        coll.objects.link(o)
+        o.location = c - Vector((0, 0, w * 0.12))
+        o.rotation_euler.z = a + math.pi / 2
+        o.scale = (w * 0.45, w * 1.05, w * 0.22)
+        o.visible_shadow = False
+
+
+def add_skyline(coll, rnd):
+    """A far city skyline of simple glass towers between the forest wall and the mountains (goopie's
+    towns sit in front of a city). Pale blue-grey so haze keeps it in the background."""
+    glass = [C.material(h, 0.35) for h in ("#BFD6EA", "#A9C4DE", "#CFE0EE", "#9DB8D2")]
+    bands = C.material("#E8EEF4", 0.6)
+    for s in range(3):  # three clusters, never a full ring
+        a0 = rnd.uniform(0, 2 * math.pi)
+        for i in range(rnd.randint(9, 14)):
+            a = a0 + rnd.uniform(-0.25, 0.25)
+            d = rnd.uniform(230, 270)
+            w, h = rnd.uniform(9, 16), rnd.uniform(25, 70)
+            x, y = math.cos(a) * d, math.sin(a) * d
+            o = C.make_block(f"FX_tower{s}_{i}", (w, w * rnd.uniform(0.7, 1.0), h), (x, y, h / 2), rnd.choice(glass), coll, bevel=0.3)
+            o.rotation_euler.z = a
+            o.visible_shadow = False
+            for b in range(int(h // 9)):  # floor bands catch light like window rows
+                bb = C.make_block(f"FX_tower{s}_{i}_b{b}", (w + 0.3, w * 0.75, 0.6), (x, y, 6 + b * 9), bands, coll, bevel=0)
+                bb.rotation_euler.z = a
+                bb.visible_shadow = False
+
+
+def add_sky_clouds(nt, tc, sep, sky_col, preset="day"):
+    """Painted cumulus in the sky dome, like the reference shorts' skies: big soft clouds with white tops
+    and blue-grey bellies, thick toward the horizon, thinning overhead. The view direction is projected
+    onto a cloud plane (x/z, y/z) so clouds shrink and bunch up near the horizon like real ones."""
+    light, dark = CLOUD_TINTS.get(preset, CLOUD_TINTS["day"])
+    N = nt.nodes
+
+    def math_node(op, a, b=None, clamp=False):
+        n = N.new("ShaderNodeMath")
+        n.operation = op
+        n.use_clamp = clamp
+        for i, v in enumerate((a, b)):
+            if v is None:
+                continue
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                nt.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    z = math_node("ADD", math_node("MAXIMUM", sep.outputs["Z"], 0.0), 0.28)  # soft dome: big clouds near the horizon too
+    u = math_node("DIVIDE", sep.outputs["X"], z)
+    v = math_node("DIVIDE", sep.outputs["Y"], z)
+    comb = N.new("ShaderNodeCombineXYZ")
+    nt.links.new(u, comb.inputs["X"])
+    nt.links.new(v, comb.inputs["Y"])
+    comb.inputs["Z"].default_value = 0.37
+    noise = N.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = 1.1
+    noise.inputs["Detail"].default_value = 7.0
+    noise.inputs["Roughness"].default_value = 0.5
+    nt.links.new(comb.outputs["Vector"], noise.inputs["Vector"])
+    big = N.new("ShaderNodeTexNoise")  # low-frequency clumping: clear blue gaps between cloud banks
+    big.inputs["Scale"].default_value = 0.45
+    big.inputs["Detail"].default_value = 1.0
+    nt.links.new(comb.outputs["Vector"], big.inputs["Vector"])
+    dens = math_node("ADD", noise.outputs["Fac"], math_node("MULTIPLY", math_node("SUBTRACT", big.outputs["Fac"], 0.5), 0.55))
+    mask_r = N.new("ShaderNodeMapRange")
+    mask_r.inputs["From Min"].default_value = 0.5
+    mask_r.inputs["From Max"].default_value = 0.54
+    nt.links.new(dens, mask_r.inputs["Value"])
+    # Fade out right at the horizon (the hills and haze sit there) and thin out overhead.
+    hfade = N.new("ShaderNodeMapRange")
+    hfade.inputs["From Min"].default_value = 0.0
+    hfade.inputs["From Max"].default_value = 0.08
+    nt.links.new(sep.outputs["Z"], hfade.inputs["Value"])
+    top = N.new("ShaderNodeMapRange")
+    top.inputs["From Min"].default_value = 0.95
+    top.inputs["From Max"].default_value = 0.6
+    nt.links.new(sep.outputs["Z"], top.inputs["Value"])
+    mask = math_node("MULTIPLY", math_node("MULTIPLY", mask_r.outputs["Result"], hfade.outputs["Result"]),
+                     math_node("ADD", math_node("MULTIPLY", top.outputs["Result"], 0.5), 0.5), clamp=True)
+    shade_r = N.new("ShaderNodeMapRange")  # dense centers lit white, thin edges and bellies blue-grey
+    shade_r.inputs["From Min"].default_value = 0.5
+    shade_r.inputs["From Max"].default_value = 0.6
+    nt.links.new(dens, shade_r.inputs["Value"])
+    ccol = N.new("ShaderNodeMix")
+    ccol.data_type = "RGBA"
+    nt.links.new(shade_r.outputs["Result"], ccol.inputs["Factor"])
+    ccol.inputs[6].default_value = C.hex_to_linear(dark)
+    ccol.inputs[7].default_value = C.hex_to_linear(light)
+    out = N.new("ShaderNodeMix")
+    out.data_type = "RGBA"
+    nt.links.new(mask, out.inputs["Factor"])
+    nt.links.new(sky_col, out.inputs[6])
+    nt.links.new(ccol.outputs[2], out.inputs[7])
+    return out.outputs[2]
+
+
+def add_clouds(scene, seed=7):
+    """Puffy cartoon clouds (flat-bottomed lobe clusters) in two rings, so every outdoor angle sees sky
+    with clouds in it, plus a visible sun disk with a soft halo placed in the camera's upper sky."""
+    rnd = random.Random(seed)
+    mat = C.material("#FFFFFF", 0.9, emissive=0.35)
+    shade = C.material("#E4ECF7", 0.95, emissive=0.25)  # soft blue-grey cloud bellies
+    coll = bpy.data.collections.new("CLOUDS")
+    scene.collection.children.link(coll)
+    rings = ((18, 150, 200, 48, 80, 1.0), (12, 95, 140, 32, 52, 0.6))
+    i = 0
+    for n, r0, r1, z0, z1, s in rings:
+        for _ in range(n):
+            a = i / 30 * 2 * math.pi + rnd.uniform(-0.12, 0.12)
+            r = rnd.uniform(r0, r1)
+            c = Vector((math.cos(a) * r, math.sin(a) * r, rnd.uniform(z0, z1)))
+            w = rnd.uniform(26, 42) * s
+            for k in range(rnd.randint(5, 8)):  # top lobes, biggest in the middle
+                t_ = rnd.uniform(-0.5, 0.5)
+                sz = (1.0 - abs(t_)) * w * rnd.uniform(0.45, 0.6)
+                off = Vector((t_ * w * 1.1, rnd.uniform(-3, 3) * s, sz * 0.35))
+                o = C.make_sphere(f"FX_cloud{i}_{k}", (sz * 1.2, sz, sz), c + off, mat, coll)
+                o.visible_shadow = False
+            o = C.make_sphere(f"FX_cloud{i}_belly", (w * 1.05, w * 0.4, w * 0.18), c, shade, coll)
+            o.visible_shadow = False
+            i += 1
+
+
+def add_face_fill(scene, cam, preset="day"):
+    """A soft shadowless fill from the camera's side (review 3: faces under caps and brims went dark).
+    Parented to the camera so it follows every move; it lights what we look at, the way a bounce card does."""
+    light = bpy.data.lights.new("FX_face_fill", type="SUN")
+    light.energy = {"night": 0.25, "sunset": 0.55}.get(preset, 0.8)
+    light.color = (1.0, 0.97, 0.92)
+    try:
+        light.use_shadow = False
+        light.angle = math.radians(30)
+    except AttributeError:
+        pass
+    obj = bpy.data.objects.new("FX_face_fill", light)
+    scene.collection.objects.link(obj)
+    obj.parent = cam
+    obj.rotation_euler = (math.radians(-12), math.radians(8), 0)  # from a little above and to the side
+    return obj
+
+
+def add_sun_disk(scene, coll):
+    """A visible cartoon sun: a bright disk with a soft halo, up and to one side of where the camera
+    looks, far behind everything, so wide and low shots show a sun in the sky."""
+    cam = scene.camera
+    if cam is None:
+        return
+    fwd = cam.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+    flat = Vector((fwd.x, fwd.y, 0))
+    if flat.length < 1e-3 or fwd.z < -0.6:  # looking straight down: no sky in frame
+        return
+    flat.normalize()
+    right = Vector((flat.y, -flat.x, 0))
+    pitch = math.asin(max(-1.0, min(1.0, fwd.z)))
+    vfov = getattr(cam.data, "angle_y", 0.9) or 0.9
+    elev = pitch + vfov * 0.36
+    d = 320.0
+    hz = math.cos(elev) * d
+    pos = cam.location + flat * hz + right * hz * 0.18 + Vector((0, 0, math.sin(elev) * d))
+    disk = C.material("#FFF3B0", 0.5, emissive=6.0)
+    halo = C.material("#FFE9A0", 0.5, emissive=1.2)
+    o = C.make_sphere("FX_sun_disk", (14, 14, 14), pos, disk, coll)
+    o.visible_shadow = False
+    h = C.make_sphere("FX_sun_halo", (24, 24, 24), pos + (cam.location - pos).normalized() * 30, halo, coll)
+    h.visible_shadow = False
+    try:
+        h.active_material.blend_method = "BLEND"
+        h.active_material.surface_render_method = "BLENDED"
+    except AttributeError:
+        pass
+    for n in h.active_material.node_tree.nodes:
+        if n.type == "BSDF_PRINCIPLED":
+            n.inputs["Alpha"].default_value = 0.35
+
+
 def add_backdrop(job):
     coll = bpy.data.collections.new("TOWN_BACKDROP")
     bpy.context.scene.collection.children.link(coll)
@@ -88,13 +1001,16 @@ def append_character(member: dict):
 
 
 def build_generated(member: dict):
-    """Extras, the hidden murderer and new characters: R6 from the kit spec (same bones as the cast)."""
+    """Extras, the hidden murderer and new characters: the R15 body (same bones as the cast). Nobody in a
+    render is on the old R6 body any more (goopie review: one body style everywhere)."""
     import build_cast as BC
 
     coll = bpy.data.collections.new(f"CHAR_{member['uid']}")
     bpy.context.scene.collection.children.link(coll)
     spec = dict(member["spec"], id=member["uid"])
-    ch = BC.build_r6(spec, member["r6"], coll, member["face_png"])
+    cols = spec.get("colors", {})
+    spec.setdefault("signature_color", cols.get("torso", "#FFFFFF"))
+    ch = BC.build_r15(spec, member["r6"], coll, member["face_png"])
     rig = ch.rig(f"RIG_{member['uid']}")
     for o in coll.objects:
         if o.name == f"{member['uid']}_face":
@@ -122,12 +1038,58 @@ def set_face(face_obj, png):
         tex.image = bpy.data.images.load(png, check_existing=True)
 
 
+def face_track(face_obj, png, spans, proud=0.003):
+    """A hard face swap (no blend) shown only during spans [(f0, f1), ...]: a copy of the face decal with that
+    face, set a hair in front of the base face (and its blinks) so it covers them while shown."""
+    if not spans or not png or not os.path.isfile(png):
+        return None
+    ov = face_obj.copy()
+    ov.animation_data_clear()  # a copy shares the base face's action: keying one toggled both (faces blinked out)
+    ov.data = face_obj.data.copy()
+    ov.name = face_obj.name + "_" + os.path.splitext(os.path.basename(png))[0]
+    for c in face_obj.users_collection:
+        c.objects.link(ov)
+    set_face(ov, png)
+    ov.matrix_parent_inverse = face_obj.matrix_parent_inverse.copy()
+    if ov.data.polygons:
+        n = ov.data.polygons[0].normal.copy()
+        for v in ov.data.vertices:
+            v.co += n * proud
+    ov.hide_render = True
+    ov.keyframe_insert("hide_render", frame=1)
+    for f0, f1 in spans:
+        ov.hide_render = False
+        ov.keyframe_insert("hide_render", frame=max(1, f0))
+        ov.hide_render = True
+        ov.keyframe_insert("hide_render", frame=max(f0 + 1, f1))
+    return ov
+
+
+def face_gaps(colls: dict, frames: int) -> list:
+    """(face, frame) pairs where the base face, its blink and every swap layer are all hidden."""
+    scene, out = bpy.context.scene, []
+    layers = {}
+    for coll in colls.values():
+        for fo in face_objects(coll):
+            layers[fo.name] = [o for o in coll.all_objects if o.name == fo.name or o.name.startswith(fo.name + "_")]
+    seen = {name: [] for name in layers}
+    for f in range(1, frames + 1):
+        scene.frame_set(f)
+        for name, objs in layers.items():
+            seen[name].append(any(not o.hide_render for o in objs))
+    scene.frame_set(1)
+    for name, vis in seen.items():
+        if any(vis):  # a face hidden on purpose for the whole shot (hands-only shots) is not a gap
+            out += [(name, f + 1) for f, v in enumerate(vis) if not v]
+    return out
+
+
 def add_blinks(face_obj, blink_png, frames, fps, seed, sleeping=False):
     """Every visible character blinks every 2-4 s (randomized) unless sleeping."""
     if sleeping or not blink_png or not os.path.isfile(blink_png):
         return 0
     blink = face_obj.copy()
-    blink.data = face_obj.data
+    blink.data = face_obj.data.copy()  # own mesh: the material slot lives on the mesh, so sharing it closed every eye
     blink.name = face_obj.name + "_blink"
     for c in face_obj.users_collection:
         c.objects.link(blink)
@@ -161,6 +1123,27 @@ def head_point(rig, top=False):
     return rig.matrix_world @ (pb.tail if top else (pb.head + pb.tail) / 2)
 
 
+def _is_crowd_rig(rig) -> bool:
+    n = rig.name.lower()
+    return n.startswith(("rig_crowd", "rig_extra"))
+
+
+def rig_bounds(rig) -> tuple[float, float]:
+    """Lowest and highest world z of the meshes the rig carries (body, hair, hat), as posed now."""
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    zs = []
+    for o in rig.children_recursive:
+        if o.type != "MESH" or o.name.startswith("FX_") or o.hide_render:
+            continue
+        ev = o.evaluated_get(dg)
+        zs += [(ev.matrix_world @ Vector(c)).z for c in ev.bound_box]
+    if not zs:
+        h = head_point(rig, top=True).z
+        return rig.matrix_world.translation.z, h
+    return min(zs), max(zs)
+
+
 def hand_point(rig, side="R"):
     pb = rig.pose.bones.get(f"Arm.{side}")
     if pb is None:
@@ -175,6 +1158,8 @@ def face_camera(rig, cam_loc):
 
 def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig):
     """Start from the plate's position and look-at point, then apply the shot type."""
+    if shot == "LOOP" and job.get("loop_shot") not in (None, "LOOP"):
+        shot = job["loop_shot"]
     P, T = Vector(job["plate"]["loc"]), Vector(job["plate"]["target"])
     lens = job["plate"].get("lens", 24)
     flat = Vector((P.x - T.x, P.y - T.y, 0))
@@ -193,15 +1178,76 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     else:
         face = T
         chest = T
+    if focus_rig is not None:
+        base_z, top_z = rig_bounds(focus_rig)
+        body_s = max(0.2, (top_z - base_z) / 5.6)  # 1.0 for a full-size R6 with hair (feet to hair top about 5.6)
+        top_z += 0.1 * body_s
+        if os.environ.get("CUBERTON_CAM_DEBUG"):
+            C.log(f"frame {focus_rig.name}: base {base_z:.2f} top {top_z:.2f} scale {body_s:.2f} face {face.z:.2f}")
+
+    group = [r for r in (subjects or []) if r is not None and hasattr(r, "pose")
+             and not r.name.startswith("RIG_bg")]
+
+    def span_frame(flat, lo_z, hi_z, lens, look_down=-0.05, min_span=0.5):
+        """Fit the vertical span lo_z..hi_z into the portrait frame (the sensor's 36 mm maps to the height),
+        so heads are never cut off at the top. min_span keeps small characters (kids, pets) in their world."""
+        fov = 2 * math.atan(18.0 / lens)
+        if hi_z - lo_z < min_span:
+            lo_z = max(base_z - 0.2, hi_z - min_span)
+            hi_z = lo_z + min_span
+        span = max(0.5, hi_z - lo_z) * 1.08
+        d = (span / 2) / math.tan(fov / 2)
+        mid = (lo_z + hi_z) / 2
+        tgt = Vector((face.x, face.y, mid))
+        return tgt + flat * d + Vector((0, 0, d * look_down)), tgt
+
     def frame_for(flat):
         lens = job["plate"].get("lens", 24)
         moves = []
         if shot in ("WIDE", "LOOP"):
-            loc, tgt = P, T
+            # a far plate target (townhall_long looks 150 units up the street) made clear_camera walk the
+            # camera back from the far end into a shop wall; aim at a point 24 units ahead instead
+            d_pt = T - P
+            loc, tgt = P, (P + d_pt.normalized() * min(d_pt.length, 24.0)) if d_pt.length > 1e-3 else T
+            if job.get("wide_target"):
+                tgt = Vector(job["wide_target"])
+            if job.get("wide_loc"):
+                loc = Vector(job["wide_loc"])
+        elif shot == "MEDIUM" and focus_rig is not None and len(group) >= 2 and _is_crowd_rig(focus_rig):
+            # review 5: a group of townsfolk, mid-thigh up, slightly low, every head in frame
+            lens = 32
+            g_lo = min(rig_bounds(r)[0] for r in group)
+            g_hi = max(rig_bounds(r)[1] for r in group)
+            xs = [r.matrix_world.translation for r in group]
+            ctr = sum(xs, Vector()) / len(xs)
+            side = Vector((-flat.y, flat.x, 0))
+            width = max(abs((x - ctr).dot(side)) for x in xs) * 2 + 3.0
+            fov = 2 * math.atan(18.0 / lens)
+            fov_w = 2 * math.atan(math.tan(fov / 2) * 9 / 16)
+            lo, hi = g_lo + 1.6 * body_s, g_hi + 0.6 * body_s
+            d = max(((hi - lo) * 1.1 / 2) / math.tan(fov / 2), (width / 2) / math.tan(fov_w / 2))
+            tgt = Vector((ctr.x, ctr.y, (lo + hi) / 2))
+            loc = tgt + flat * d + Vector((0, 0, -0.06 * d))
+        elif shot == "MEDIUM" and focus_rig is not None:
+            # goopie review: the subject fills 40-55% of the frame width, with set around them
+            lens = 28
+            loc, tgt = span_frame(flat, base_z - 1.4 * body_s, top_z + 1.8 * body_s, lens, min_span=9.0)
         elif shot == "MEDIUM":
             loc, tgt, lens = chest + flat * 8.0 + Vector((0, 0, 0.8)), chest + Vector((0, 0, 0.4)), 35
+        elif shot == "REACTION" and focus_rig is not None:
+            # A REACTION must not look like the CLOSE-UP beside it: swing about 35 degrees to the other
+            # side, tighter on the face, from a touch lower (head height, tilted up).
+            lens = 45
+            ang = math.radians(28 if (job.get("index", 0) % 2) else -28)
+            rot = Vector((flat.x * math.cos(ang) - flat.y * math.sin(ang),
+                          flat.x * math.sin(ang) + flat.y * math.cos(ang), 0)).normalized()
+            loc, tgt = span_frame(rot, base_z + 2.5 * body_s, top_z + 0.4 * body_s, lens, look_down=0.02,
+                                  min_span=3.0)  # review 5: eye level, not up under the chin
+        elif shot == "CLOSE-UP" and focus_rig is not None:
+            # Head and shoulders, with headroom: chest line to just above the hat.
+            lens = 40
+            loc, tgt = span_frame(flat, base_z + 2.1 * body_s, top_z + 0.45 * body_s, lens, min_span=3.4)
         elif shot in ("CLOSE-UP", "REACTION"):
-            # Head and shoulders: the head about 45% of the frame width, eyes near a third down.
             loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
         elif shot == "INSERT":
             prop = job.get("_insert_point")
@@ -247,34 +1293,61 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     loc, tgt, lens, moves = frame_for(flat)
     if shot not in ("WIDE", "LOOP", "TOP-DOWN") and focus_rig is not None:
         # Try a few angles around the subject; take the first with nothing between camera and subject.
-        found = False
-        for lift in (0.0, 2.5, 5.0):  # if every side is blocked, look down over the crowd
-            for ang in (0, 25, -25, 45, -45, 70, -70):
-                r = math.radians(ang)
-                f2 = Vector((flat.x * math.cos(r) - flat.y * math.sin(r), flat.x * math.sin(r) + flat.y * math.cos(r), 0))
-                cand = list(frame_for(f2))
-                cand[0] = Vector(cand[0]) + Vector((0, 0, lift))
-                if cand[3]:
-                    cand[3] = [(f, Vector(cl) + Vector((0, 0, lift)), t, ln) for f, cl, t, ln in cand[3]]
-                prop_only = shot == "INSERT" and bool(job.get("_insert_point"))
-                free = line_is_free(Vector(cand[0]), Vector(cand[1]), focus_rig, prop_only,
-                                    job.get("_prop_names", ()))
-                if os.environ.get("CUBERTON_CAM_DEBUG"):
-                    C.log(f"cam try {ang} lift {lift}: {tuple(round(x, 1) for x in cand[0])} free={free}")
-                if free:
-                    loc, tgt, lens, moves = cand
-                    found = True
-                    break
-            if found:
+        paths = rig_paths(frames)
+        # Pass 1: from the front half, nobody between us and the subject AND nobody big in the foreground.
+        # Pass 2 (as before): any side, only the line to the subject must be clear.
+        passes = [(lift, ang, True) for lift in (0.0, 2.5) for ang in (0, 25, -25, 45, -45)] + \
+                 [(lift, ang, False) for lift in (0.0, 2.5, 5.0) for ang in (0, 25, -25, 45, -45, 70, -70)]
+        for lift, ang, strict in passes:
+            r = math.radians(ang)
+            f2 = Vector((flat.x * math.cos(r) - flat.y * math.sin(r), flat.x * math.sin(r) + flat.y * math.cos(r), 0))
+            cand = list(frame_for(f2))
+            cand[0] = Vector(cand[0]) + Vector((0, 0, lift))
+            if cand[3]:
+                cand[3] = [(f, Vector(cl) + Vector((0, 0, lift)), t, ln) for f, cl, t, ln in cand[3]]
+            prop_only = shot == "INSERT" and bool(job.get("_insert_point"))
+            free = line_is_free(Vector(cand[0]), Vector(cand[1]), focus_rig, prop_only,
+                                job.get("_prop_names", ())) and \
+                (not strict or nobody_in_front(Vector(cand[0]), Vector(cand[1]), cand[2], focus_rig, paths))
+            if os.environ.get("CUBERTON_CAM_DEBUG"):
+                C.log(f"cam try {ang} lift {lift}: {tuple(round(x, 1) for x in cand[0])} free={free}")
+            if free:
+                loc, tgt, lens, moves = cand
                 break
+    if shot in ("WIDE", "LOOP", "TOP-DOWN"):
+        # A plate camera can sit inside a character standing on a mark: hide that one (else the frame is the
+        # inside of a head). Measured at the first frame.
+        for rig in [o for o in bpy.data.objects if o.type == "ARMATURE"]:
+            for ch in rig.children_recursive:
+                if ch.type != "MESH" or ch.hide_render:
+                    continue
+                pts = [ch.matrix_world @ Vector(c) for c in ch.bound_box]
+                lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+                hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+                if all(lo[i] - 1.0 <= loc[i] <= hi[i] + 1.0 for i in range(3)):
+                    C.log(f"plate camera is inside {rig.name}; hiding it for this shot")
+                    for m in rig.children_recursive:
+                        m.hide_render = True
+                    break
     want = (Vector(loc) - Vector(tgt)).length
     loc = clear_camera(Vector(loc), Vector(tgt))
     got = (Vector(loc) - Vector(tgt)).length
     if want > 1e-3 and got < want * 0.9:  # pushed in by a wall: widen the lens to keep the framing
         lens = max(16.0, lens * got / want)
     cam_obj.location = loc
+    if os.environ.get("CUBERTON_CAM_DEBUG"):
+        dg = bpy.context.evaluated_depsgraph_get()
+        for dz in (0.0, 5.0, 15.0):
+            d = (Vector(tgt) + Vector((0, 0, dz)) - Vector(loc)).normalized()
+            hit = bpy.context.scene.ray_cast(dg, Vector(loc), d)
+            C.log(f"cam ray dz {dz}: hit {hit[0]} {hit[4].name if hit[0] else ''} at {tuple(round(x, 1) for x in hit[1])}")
     C.look_at(cam_obj, tgt)
     cam_obj.data.lens = lens
+    if focus_rig is not None and shot not in ("WIDE", "LOOP", "TOP-DOWN", "HIGH ANGLE"):
+        # Light background blur, focused on the subject's face (the format's look; not on wides).
+        cam_obj.data.dof.use_dof = True
+        cam_obj.data.dof.focus_distance = max(0.5, (Vector(loc) - face).length)
+        cam_obj.data.dof.aperture_fstop = LOOK["fstop_close"] if shot in ("CLOSE-UP", "REACTION", "INSERT") else LOOK["fstop_medium"]
     if moves:
         for f, ml, t, ln in moves:
             cam_obj.location = clear_camera(Vector(ml), Vector(t))
@@ -287,12 +1360,242 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             for kp in fc.keyframe_points:
                 kp.interpolation = "SINE"
     else:
-        # A slow 4% push-in so nothing is perfectly static.
-        start = cam_obj.location.copy()
-        cam_obj.keyframe_insert("location", frame=1)
-        cam_obj.location = start + (Vector(tgt) - start) * 0.04
-        cam_obj.keyframe_insert("location", frame=max(2, frames))
+        move_camera(job, cam_obj, Vector(tgt), frames, fps, focus_rig)
     return {"loc": [round(x, 2) for x in loc], "target": [round(x, 2) for x in tgt], "lens": lens}
+
+
+# ---------------------------------------------------------------- camera moves (Goopie-Motion-Specs v2, section 2)
+
+CREEP_PER_S = 0.05  # 2b: linear 4-6% scale per second, no easing
+PULL_PER_S = 0.06
+PUNCH_PCT, PUNCH_F30, PUNCH_HOLD_F30 = 0.18, 5, 4  # 2c: +10-30% over 4-7 f (sine bell), then a dead hold
+
+
+def _key_cam(cam_obj, f, rot=False):
+    cam_obj.keyframe_insert("location", frame=f)
+    cam_obj.data.keyframe_insert("lens", frame=f)
+    if rot:
+        cam_obj.keyframe_insert("rotation_euler", frame=f)
+
+
+def _interp(cam_obj, kind="LINEAR", easing=None):
+    for fc in _fcurves(cam_obj) + _fcurves(cam_obj.data):
+        for kp in fc.keyframe_points:
+            kp.interpolation = kind
+            if easing:
+                kp.easing = easing
+
+
+
+# ---------------------------------------------------------------- Everyone Is a Guest: number tags and poofs
+
+TAG_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "resource", "fonts", "cuberton",
+                        "Fredoka-Bold.ttf")
+TAG_HEIGHT = 0.95  # above the top of the head
+
+
+def _tag_text(name, body, coll, mat, offset=0.0, z=0.0):
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = body
+    if os.path.isfile(TAG_FONT):
+        cu.font = bpy.data.fonts.load(TAG_FONT, check_existing=True)
+    cu.size, cu.align_x, cu.align_y = 0.62, "CENTER", "CENTER"
+    cu.extrude, cu.offset = 0.015, offset
+    ob = bpy.data.objects.new(name, cu)
+    ob.data.materials.append(mat)
+    ob.location.z = z
+    coll.objects.link(ob)
+    return ob
+
+
+def _tag_frame(name, coll, mat, bevel, z=0.0):
+    """The EMPTY tag: a rounded pill outline where the number would be."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", bevel, 2
+    sp = cu.splines.new("POLY")
+    w, h = 0.55, 0.3
+    pts = [(-w, -h), (w, -h), (w, h), (-w, h)]
+    sp.points.add(len(pts) - 1)
+    for p_, (x, y) in zip(sp.points, pts):
+        p_.co = (x, y, 0, 1)
+    sp.use_cyclic_u = True
+    ob = bpy.data.objects.new(name, cu)
+    ob.data.materials.append(mat)
+    ob.location.z = z
+    coll.objects.link(ob)
+    return ob
+
+
+def make_tag(uid, rig, value, cam, coll):
+    """A floating number tag over a Guest's head that always faces the camera. value '' = the EMPTY tag."""
+    white, black = C.material("#FFFFFF", 0.5, emissive=0.6), C.material("#111214", 0.6)
+    root = bpy.data.objects.new(f"TAG_{uid}", None)
+    coll.objects.link(root)
+    c = root.constraints.new("COPY_LOCATION")
+    c.target, c.subtarget, c.head_tail, c.use_offset = rig, "Head", 1.0, True
+    root.location = (0, 0, TAG_HEIGHT)
+    r = root.constraints.new("COPY_ROTATION")
+    r.target = cam
+    parts = [_tag_frame(f"TAG_{uid}_out", coll, black, 0.07, -0.02), _tag_frame(f"TAG_{uid}_in", coll, white, 0.035)] \
+        if value == "" else [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.055, -0.02),
+                             _tag_text(f"TAG_{uid}_in", value, coll, white)]
+    for o in parts:
+        o.parent = root
+    return root, parts
+
+
+def _hide_all(objs, frame, hidden):
+    for o in objs:
+        o.hide_render = hidden
+        o.keyframe_insert("hide_render", frame=frame)
+
+
+def guest_extras(job, rigs, colls, cam, frames, fps, pad):
+    gone = set(job.get("invisible") or [])  # framed like the shot before, but not there (beat 12: the empty mat)
+    for uid in gone:
+        for o in colls.get(uid).all_objects if uid in colls else []:
+            o.hide_render = True
+    members = [m for m in job["cast"] if m.get("tag") is not None and m.get("uid", m["id"]) not in gone]
+    flick = job.get("joe_tag_flicker")
+    if not members and flick is None and job.get("poof_all_at") is None:
+        return
+    coll = bpy.data.collections.new("GUEST_FX")
+    bpy.context.scene.collection.children.link(coll)
+    to_f = lambda t: 1 + int(round((t + pad) * fps))  # noqa: E731
+    for m in members:
+        uid = m.get("uid", m["id"])
+        rig = rigs.get(uid)
+        if rig is None:
+            continue
+        root, parts = make_tag(uid, rig, str(m["tag"]), cam, coll)
+        body = [o for o in colls[uid].all_objects] + parts
+        if job.get("poof_in_at") is not None:  # new Guests poof in, tag pops with them
+            f = to_f(job["poof_in_at"]) + (hash(uid) % 4)
+            _hide_all(body, 1, True)
+            _hide_all(body, f, False)
+            PL.make_poof(coll, rig.matrix_world.translation + Vector((0, 0, 2.5)), frame_start=f, fps=fps, scale=0.8)
+            PL.pop_in(root, f, fps=fps)
+        elif m.get("tag_pop") is not None:
+            PL.pop_in(root, to_f(m["tag_pop"]), fps=fps)
+        if job.get("poof_all_at") is not None:  # midnight: every Guest goes poof at once (a few frames apart)
+            f = to_f(job["poof_all_at"]) + (hash(uid) % 5)
+            PL.make_poof(coll, rig.matrix_world.translation + Vector((0, 0, 2.5)), frame_start=f, fps=fps, scale=0.9)
+            _hide_all(body, f - 1, False)
+            _hide_all(body, f + 2, True)
+    if flick is not None and "narrator_extra" in rigs:  # beat 20: a faint empty tag over Joe, 3 frames
+        root, parts = make_tag("joe", rigs["narrator_extra"], "", cam, coll)
+        faint = C.material("#FFFFFF", 0.5, emissive=0.15)
+        for o in parts:
+            o.data.materials[0] = faint
+        f = to_f(flick)
+        _hide_all(parts, 1, True)
+        _hide_all(parts, f, False)
+        _hide_all(parts, f + 3, True)
+
+def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
+    """One camera state per shot: locked (dead still), creep (linear push), pull (linear lens widen), track
+    (follows the subject's travel), establish (an 8% kick over 9 f, then the creep) or fly (one accelerating
+    flight that lands on the framing). A punch zoom (sine bell, then a dead hold to the cut) can sit on a
+    locked or creeping shot."""
+    mode = job.get("camera") or "creep"
+    pad = float(job.get("pad_seconds", 0))
+    end_f = max(2, frames)
+    start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
+    off = start - tgt
+    punch_f = None
+    if job.get("punch_at") is not None and mode in ("locked", "creep"):
+        punch_f = 1 + int(round((pad + float(job["punch_at"])) * fps))
+        if punch_f >= end_f - 1:
+            punch_f = None
+
+    total_s = (end_f - 1) / fps
+
+    def creep_loc(f):  # linear 5%/s push that ENDS on the planned framing (starts a touch wider: heads never crop)
+        return tgt + off * (1.0 + CREEP_PER_S * total_s) / (1.0 + CREEP_PER_S * (f - 1) / fps)
+
+    if mode == "fly" and job.get("fly"):
+        cam_obj.data.dof.use_dof = False  # focus would smear the whole town on the way down
+        mult = job["fly"]["mult"]
+        d_end = off.length
+        v_end = off.normalized()
+        v_high = (v_end + Vector((0, 0, 1.6))).normalized()
+        m_max = mult[0]
+        f0 = 1 + int(round(pad * fps))
+        for f in range(1, end_f + 1):
+            i30 = max(0.0, (f - f0) * 30.0 / fps)
+            k = int(i30)
+            m = mult[min(k, len(mult) - 1)]
+            if k + 1 < len(mult):
+                m = m + (mult[k + 1] - m) * (i30 - k)
+            if i30 >= len(mult) - 1:  # landed: the slow creep takes over
+                m = 1.0 / (1.0 + CREEP_PER_S * (i30 - len(mult) + 1) / 30.0)
+            u = max(0.0, min(1.0, (m - 1.0) / (m_max - 1.0)))
+            d = (v_end * (1 - u) + v_high * u).normalized()
+            cam_obj.location = tgt + d * d_end * m
+            C.look_at(cam_obj, tgt)
+            _key_cam(cam_obj, f, rot=True)
+        _interp(cam_obj)
+        return
+    if mode == "track" and focus_rig is not None:
+        scene = bpy.context.scene
+        base = None
+        for f in list(range(1, end_f + 1, 2)) + [end_f]:
+            scene.frame_set(f)
+            p = focus_rig.matrix_world.translation.copy()
+            base = base or p
+            cam_obj.location = start + (p - base)
+            _key_cam(cam_obj, f)
+        scene.frame_set(1)
+        _interp(cam_obj)
+        return
+    if mode == "pull":  # opens on the planned framing (no cropped heads) and widens linearly from there
+        _key_cam(cam_obj, 1)
+        cam_obj.data.lens = lens0 / (1.0 + PULL_PER_S * (end_f - 1) / fps)
+        _key_cam(cam_obj, end_f)
+        _interp(cam_obj)
+        return
+    if mode == "establish":
+        kick = max(2, int(round(9 * fps / 30)))
+        cam_obj.location = tgt + off * 1.08
+        _key_cam(cam_obj, 1)
+        cam_obj.location = tgt + off
+        _key_cam(cam_obj, kick)
+        cam_obj.location = tgt + off / (1.0 + CREEP_PER_S * (end_f - kick) / fps)
+        _key_cam(cam_obj, end_f)
+        _interp(cam_obj)
+        for fc in _fcurves(cam_obj):
+            fc.keyframe_points[0].interpolation = "SINE"
+            fc.keyframe_points[0].easing = "EASE_OUT"
+        return
+    # locked / creep, with an optional punch
+    stop = punch_f if punch_f else end_f
+    cam_obj.location = creep_loc(1) if mode == "creep" else start
+    _key_cam(cam_obj, 1)
+    if mode == "creep":
+        cam_obj.location = creep_loc(stop)
+        _key_cam(cam_obj, stop)
+    if punch_f:
+        held = cam_obj.location.copy()
+        if mode != "creep":
+            _key_cam(cam_obj, punch_f)
+        n = max(2, int(round(PUNCH_F30 * fps / 30)))
+        pf1 = min(end_f, punch_f + n)
+        cam_obj.location = held
+        # the zoom itself is a 2D scale in the 30 fps comp (render.punch_vf); here the camera just stops dead
+        cam_obj.data.lens = lens0 * (1.0 + (0.0 if job.get("punch_comp", True) else PUNCH_PCT))
+        _key_cam(cam_obj, pf1)
+        _key_cam(cam_obj, end_f)  # dead hold to the cut: no drift after a punch
+    elif mode == "locked":
+        _key_cam(cam_obj, end_f)
+    _interp(cam_obj)
+    if punch_f:
+        for fc in _fcurves(cam_obj.data):
+            for kp in fc.keyframe_points:
+                if abs(kp.co.x - punch_f) < 0.5:
+                    kp.interpolation, kp.easing = "SINE", "EASE_IN_OUT"
+                elif kp.co.x > punch_f:
+                    kp.interpolation = "CONSTANT"
+    job["_punch_frame"] = punch_f
 
 
 def _fcurves(idblock):
@@ -364,6 +1667,45 @@ def _ray_free(dg, scene, loc: Vector, target: Vector, focus_rig, ignore=()) -> b
     return True
 
 
+def rig_paths(frames: int) -> dict:
+    """Where every character is at the start, middle and end of the shot (walkers move)."""
+    scene = bpy.context.scene
+    keep = scene.frame_current
+    rigs = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+    out = {r.name: [] for r in rigs}
+    for f in sorted({1, max(1, frames // 2), max(1, frames)}):
+        scene.frame_set(f)
+        for r in rigs:
+            out[r.name].append(r.matrix_world.translation.copy())
+    scene.frame_set(keep)
+    return out
+
+
+def nobody_in_front(loc: Vector, target: Vector, lens: float, focus_rig, paths=None) -> bool:
+    """False when another character stands between the camera and the subject inside the frame (they would
+    fill a third of the shot as a blurry wall, review 2 shot 20)."""
+    look = target - loc
+    dist = look.length
+    if dist < 1e-3:
+        return True
+    look.normalize()
+    hfov = 2 * math.atan(math.tan(math.atan(18.0 / lens)) * 9 / 16)
+    for rig in [o for o in bpy.data.objects if o.type == "ARMATURE" and o is not focus_rig]:
+        if rig.parent is focus_rig or focus_rig.parent is rig or rig.hide_render:
+            continue
+        for p in (paths or {}).get(rig.name) or [rig.matrix_world.translation]:
+            v = p + Vector((0, 0, 2.0)) - loc
+            depth = v.dot(look)
+            if depth <= 0 or depth > dist - 1.5:  # level with the subject reads as a two-shot, not a wall
+                continue
+            side = (v - look * depth).length - 2.0  # half a body's width with arms and a hoodie, plus margin
+            if os.environ.get("CUBERTON_CAM_DEBUG"):
+                C.log(f"  front? {rig.name} depth {depth:.1f}/{dist:.1f} side {side:.1f} lim {depth * math.tan(hfov / 2):.1f}")
+            if side / depth < math.tan(hfov / 2):
+                return False
+    return True
+
+
 def line_is_free(loc: Vector, target: Vector, focus_rig, prop_only=False, ignore=()) -> bool:
     """True when nothing but the subject itself (and effects) sits between the camera and the subject's
     head, face and the aim point. A prop INSERT only needs the prop itself in view."""
@@ -391,7 +1733,11 @@ def clear_camera(loc: Vector, target: Vector) -> Vector:
         hit, pos, _n, _i, obj, _m = scene.ray_cast(dg, start, n, distance=max(0.01, dist - travelled))
         if not hit or obj is None:
             return loc
-        if obj.name.startswith(("FX_", "PRP_")) or "_face" in obj.name or _is_character(obj):
+        # goopie review: low things (fences, rails, planters, benches) are foreground framing,
+        # not walls, so they never push the camera in
+        low = (obj.type == "MESH" and obj.dimensions.z < 2.2
+                                and max(obj.dimensions.x, obj.dimensions.y) < 12)
+        if obj.name.startswith(("FX_", "PRP_")) or "_face" in obj.name or _is_character(obj) or low:
             step = (pos - start).length + 0.05
             start, travelled = pos + n * 0.05, travelled + step
             continue
@@ -410,7 +1756,10 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
     kw = {k: spec[k] for k in ("value", "state", "role") if k in spec}
     if pid == "pct_tag" and "value" not in kw:
         kw["value"] = job.get("percentages", {}).get(on, 7)
-    obj = PL.BUILDERS[pid](coll=coll, loc=(0, 0, 0), **kw)
+    if spec.get("blend"):  # an approved kit prop (Town Request build)
+        obj = PL.load_kit_prop(spec["blend"], pid, coll)
+    else:
+        obj = PL.BUILDERS[pid](coll=coll, loc=(0, 0, 0), **kw)
     stack = spec.get("stack", 0)
     if rig is not None and pid in HEAD_SLOT_PROPS:
         top = head_point(rig, top=True)
@@ -423,7 +1772,7 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
         face = obj.location
         obj.rotation_euler = (0, 0, rig.rotation_euler.z)
         _ = face
-    elif rig is not None and pid in HAND_SLOT_PROPS:
+    elif rig is not None and (pid in HAND_SLOT_PROPS or (spec.get("blend") and spec.get("hand"))):
         bpy.context.view_layer.update()
         side = spec.get("hand", "R")
         hand = hand_point(rig, side)
@@ -434,7 +1783,7 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
         world.translation = hand + Vector((0, -0.45, -0.05))
         obj.matrix_world = world
     else:
-        anchor = Vector(job.get("_center", (0, 0, 0)))
+        anchor = Vector((0, 0, 0)) if spec.get("abs") else Vector(job.get("_center", (0, 0, 0)))
         obj.location = anchor + loc
     t_off = pad
     if spec.get("pop") is not None:
@@ -495,8 +1844,15 @@ def render_job(job: dict) -> dict:
     pad = job.get("pad_seconds", 0.0)
     scene.render.fps = fps
     scene.frame_start, scene.frame_end = 1, frames
-    if job.get("sky", True):
-        add_sky(scene)
+    if job.get("engine") == "workbench":
+        if job.get("sky", True):
+            add_sky(scene)
+    else:
+        if job.get("dress", True):
+            import dressing
+
+            dressing.dress(scene, job)
+        sunny_look(scene, job.get("sky_preset", "day"))
     if job.get("backdrop"):
         add_backdrop(job)
     coll = bpy.data.collections.new("SHOT")
@@ -515,6 +1871,14 @@ def render_job(job: dict) -> dict:
         else:
             mcoll, rig = append_character(member)
         uid = member.get("uid", member["id"])
+        bones = rig.data.bones
+        if bones.get("Arm.R") is not None and bones.get("Forearm.R") is None:
+            # goopie review: one body style everywhere. A humanoid without elbows is the old R6 body.
+            msg = f"{uid} is on the old R6 body ({member.get('blend', 'generated')}); rebuild it on R15"
+            report.setdefault("old_bodies", []).append(uid)
+            if os.environ.get("CUBERTON_REQUIRE_R15", "1") != "0":
+                raise RuntimeError(msg)
+            C.log("WARNING " + msg)
         rigs[uid] = rig
         colls[uid] = mcoll
         if "dog" not in rigs:  # Willa's master walks Dice: his rig answers to "dog" too
@@ -522,7 +1886,9 @@ def render_job(job: dict) -> dict:
                 if member.get("rig") else None
             if pup is not None:
                 rigs["dog"] = pup
-        if member.get("pos"):
+        if member.get("background"):
+            rig.location = background_spot(job, len([u for u in rigs if u.startswith("bg")]) - 1)
+        elif member.get("pos"):
             rig.location = Vector(member["pos"])
         elif placed < len(marks):
             rig.location = marks[placed].location.copy()
@@ -531,7 +1897,8 @@ def render_job(job: dict) -> dict:
             base = marks[0].location if marks else Vector((0, 0, 0))
             rig.location = base + Vector((-3.0 + (behind % 4) * 2.0, 2.0 + 2.0 * (behind // 4), 0))
             behind += 1
-        rig.location.z = (marks[0].location.z if marks else 0.0) + member.get("z", 0.0)
+        hint = marks[0].location.z if marks else 0.0
+        rig.location.z = floor_z(rig.location.x, rig.location.y, hint, list(rigs.values())) + member.get("z", 0.0)
         if member.get("scale"):
             rig.scale = (member["scale"],) * 3
         face_camera(rig, member.get("face_toward") or cam_hint)
@@ -541,14 +1908,21 @@ def render_job(job: dict) -> dict:
     center = sum((r.location for r in rigs.values()), Vector()) / max(1, len(rigs)) if rigs else Vector(job["plate"]["target"])
     job["_center"] = tuple(center)
 
-    # Actions (toy-like keys) and faces.
+    # Actions (toy-like keys) and faces. A sitter goes to the nearest seat; with no seat nearby she stands
+    # (idle) instead of sitting on air.
     for act in job.get("actions", []):
         rig = rigs.get(act["who"])
         if rig is None:
             continue
-        A.apply(rig, act["act"], start=1 + int(round((act.get("start", 0) + pad) * fps)),
+        if act["act"] == "sit" and rig.pose.bones.get("Body") is None:
+            if not seat_down(rig):
+                act = dict(act, act="idle")
+        f_start = 1 + int(round((act.get("start", 0) + pad) * fps))
+        A.apply(rig, act["act"], start=f_start,
                 end=1 + int(round((act.get("end", job["content_seconds"]) + pad) * fps)), fps=fps,
                 seed=job["index"] * 31 + len(act["who"]))
+        if act["act"] == "sit" and "_seat_top" in rig:
+            fit_on_seat(rig, rig["_seat_top"], f_start + 1)
     for member in job["cast"]:
         uid = member.get("uid", member["id"])
         expr = job.get("expressions", {}).get(uid, member.get("expression", "neutral"))
@@ -556,8 +1930,43 @@ def render_job(job: dict) -> dict:
         for fo in face_objects(colls[uid]):
             if faces_dir:
                 set_face(fo, os.path.join(faces_dir, f"swap_{expr}.png"))
-                report["blinks"] += add_blinks(fo, os.path.join(faces_dir, "swap_blink.png"), frames, fps,
-                                               seed=job["index"] * 7 + len(uid), sleeping=expr == "sleeping")
+                tracks, blink_until = [], frames
+                talk = job.get("talk_faces", {}).get(uid) or []
+                if uid in job.get("talkers", []) and len(talk) >= 2:
+                    # v2 3c lip flap: open, mid, closed (own face), mid ... a swap every ~3 f at 30 fps; eyes stay
+                    step = max(1, int(round(3 * fps / 30)))
+                    cyc = [0, 1, None, 1]
+                    spans = {0: [], 1: []}
+                    for k, f in enumerate(range(1, frames + 1, step)):
+                        if cyc[k % 4] is not None:
+                            spans[cyc[k % 4]].append((f, f + step))
+                    tracks += [(talk[0], spans[0]), (talk[1], spans[1])]
+                    blink_until = 0  # the mouth is swapping already; a blink here would flash the other mouth
+                if uid == job.get("focus") and job.get("punch_at") is not None:  # v2 3d: shocked on the punch
+                    pf = 1 + int(round((pad + float(job["punch_at"])) * fps))
+                    if pf < frames:
+                        tracks = [(n, [(a, min(b, pf)) for a, b in r if a < pf]) for n, r in tracks]
+                        tracks.append((os.path.join(faces_dir, "swap_surprised.png"), [(pf, frames + 1)]))
+                        blink_until = min(blink_until, pf - 3)
+                if blink_until > 3:
+                    report["blinks"] += add_blinks(fo, os.path.join(faces_dir, "swap_blink.png"), blink_until, fps,
+                                                   seed=job["index"] * 7 + len(uid), sleeping=expr == "sleeping")
+                spans_all = []
+                for n, (name, spans) in enumerate(tracks):
+                    if face_track(fo, name, spans, proud=0.003 * (n + 1)):
+                        spans_all += spans
+                if spans_all:  # hard swap: the base face is off while another face is on (no double mouths)
+                    fo.hide_render = False
+                    fo.keyframe_insert("hide_render", frame=1)
+                    for f0, f1 in sorted(spans_all):
+                        fo.hide_render = True
+                        fo.keyframe_insert("hide_render", frame=max(1, f0))
+                        fo.hide_render = False
+                        fo.keyframe_insert("hide_render", frame=max(f0 + 1, f1))
+
+    gaps = face_gaps(colls, frames)
+    if gaps:  # Aidan: "the faces are cutting in and out" - never render a frame where a face has no layer on
+        raise RuntimeError(f"faces with no visible layer: {gaps[:6]}")
 
     # Props.
     insert_point, built = None, []
@@ -612,6 +2021,12 @@ def render_job(job: dict) -> dict:
         cam.location = base
         cam.keyframe_insert("location", frame=f + 1)
     scene.camera = cam
+    clouds = bpy.data.collections.get("CLOUDS")
+    if clouds is not None and job.get("sky_preset", "day") != "night":
+        scene.frame_set(1)
+        add_sun_disk(scene, clouds)
+    add_face_fill(scene, cam, job.get("sky_preset", "day"))
+    guest_extras(job, rigs, colls, cam, frames, fps, pad)
 
     # Projected heads: faces 20-60% from the top, hidden heads outside the frame.
     scene.frame_set(1 + int(frames / 2))
@@ -664,6 +2079,9 @@ def render_job(job: dict) -> dict:
             scene.eevee.taa_render_samples = job.get("samples", 16)
         except AttributeError:
             pass
+    if job.get("engine") != "workbench":
+        style_characters(scene)
+        add_shadow_pools(scene, rigs)
     os.makedirs(job["out_dir"], exist_ok=True)
     step = job.get("frame_step", 1)
     for f in range(1, frames + 1, step):

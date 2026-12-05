@@ -1068,6 +1068,2462 @@
         "The narrator spent his last word answering her. Do not explain this in the next episode."
       ],
       "source_prompt": true
+    },
+    {
+      "episode_no": 9,
+      "schema": 2,
+      "title": "One Best Friend",
+      "hook": "In this town, you get one best friend. Ever.",
+      "pace": "town",
+      "slow_open": "In this town,",
+      "chant": false,
+      "beats": [
+        {
+          "id": 1,
+          "t_start": 0.0,
+          "t_end": 3.0,
+          "line": "In this town, you get one best friend. Ever.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [],
+              "action": "two townsfolk shake hands",
+              "focus": null,
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [],
+              "action": "a blocky friendship bracelet clicks onto both",
+              "focus": null,
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "t_start": 3.0,
+          "t_end": 6.0,
+          "line": "You pick once. No take-backs.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "INSERT",
+              "cast": [],
+              "action": "the bracelet locks shut",
+              "focus": null,
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [],
+              "action": "the bracelet locks shut",
+              "focus": null,
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "t_start": 6.0,
+          "t_end": 10.0,
+          "line": "Everybody picked years ago. Everyone except Willa.",
+          "location": "town_wide",
+          "held": false,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "WIDE",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "pairs everywhere with matching bracelets",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "chime.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 8
+            },
+            {
+              "plate": "overhead",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "pairs everywhere with matching bracelets",
+              "focus": "fern",
+              "props": [],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "t_start": 10.0,
+          "t_end": 14.0,
+          "line": "Willa has four hundred best friend requests.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "INSERT",
+              "cast": [
+                "fern"
+              ],
+              "action": "a mountain of blank envelopes at Willa's door",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "paper.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "fern"
+              ],
+              "action": "a mountain of blank envelopes at Willa's door",
+              "focus": "fern",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "t_start": 14.0,
+          "t_end": 19.0,
+          "line": "Mayor Petra made posters. They just say vote Petra. Wrong posters.",
+          "location": "townhall",
+          "held": false,
+          "shots": [
+            {
+              "plate": "steps_lineup",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra holding a poster of her own smiling face",
+              "focus": "marla",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "paper.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "REACTION",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra holding a poster of her own smiling face",
+              "focus": "marla",
+              "props": []
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra holding a poster of her own smiling face",
+              "focus": "marla",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "t_start": 19.0,
+          "t_end": 23.0,
+          "line": "Enzo sends her bread every morning. Warm bread.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "MEDIUM",
+              "cast": [
+                "bruno",
+                "fern"
+              ],
+              "action": "Enzo hands Willa a loaf, smiling hopefully",
+              "focus": "bruno",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "ding.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "bruno",
+                "fern"
+              ],
+              "action": "Enzo hands Willa a loaf, smiling hopefully",
+              "focus": "bruno",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "t_start": 23.0,
+          "t_end": 27.0,
+          "line": "Vern offered a free haircut. She said no. He cut it anyway.",
+          "location": "barbershop",
+          "held": false,
+          "shots": [
+            {
+              "plate": "barber_chair",
+              "shot": "MEDIUM",
+              "cast": [
+                "sal"
+              ],
+              "action": "Vern offers a free haircut, scissors ready",
+              "focus": "sal",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "snip.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "barber_chair",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "sal"
+              ],
+              "action": "Vern offers a free haircut, scissors ready",
+              "focus": "sal",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "t_start": 27.0,
+          "t_end": 32.0,
+          "line": "Jett offered his bike. Then he took it back. Then he offered it again.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "MEDIUM",
+              "cast": [
+                "pip"
+              ],
+              "action": "Jett offers his bike, then pulls it back",
+              "focus": "pip",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "jingle.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [
+                "pip"
+              ],
+              "action": "Jett offers his bike, then pulls it back",
+              "focus": "pip",
+              "props": []
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pip"
+              ],
+              "action": "Jett offers his bike, then pulls it back",
+              "focus": "pip",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "t_start": 32.0,
+          "t_end": 36.0,
+          "line": "Officer Rue checked. Asking too much is not a crime. Yet.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "MEDIUM",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue flipping through a thick rule book",
+              "focus": "wren",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "paper.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue flipping through a thick rule book",
+              "focus": "wren",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "t_start": 36.0,
+          "t_end": 40.0,
+          "line": "Grandma Opal picked in 1941. She won't say who.",
+          "location": "opal_porch",
+          "held": false,
+          "shots": [
+            {
+              "plate": "opal_porch",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal's wrist with an ancient, faded bracelet",
+              "focus": "pearl",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "creak.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "opal_porch",
+              "shot": "REACTION",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal's wrist with an ancient, faded bracelet",
+              "focus": "pearl",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "t_start": 40.0,
+          "t_end": 45.0,
+          "line": "Then we found out Dozer sent all four hundred. With different handwriting.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "HIGH ANGLE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer behind a mailbox, holding a pen and a stack of envelopes",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "scratch.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer behind a mailbox, holding a pen and a stack of envelopes",
+              "focus": "brick",
+              "props": []
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer behind a mailbox, holding a pen and a stack of envelopes",
+              "focus": "brick",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "t_start": 45.0,
+          "t_end": 49.0,
+          "line": "He wanted good odds.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer shrugs, sheepish",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer shrugs, sheepish",
+              "focus": "brick",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "t_start": 49.0,
+          "t_end": 53.0,
+          "line": "Today, Willa picked. The whole town came to watch.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "MEDIUM",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "the whole town gathers in a circle around Willa",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd",
+                "fern"
+              ],
+              "action": "the whole town gathers in a circle around Willa",
+              "focus": "fern",
+              "props": [],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "t_start": 53.0,
+          "t_end": 62.0,
+          "line": "She walked past everybody. She picked Dice.",
+          "location": "green",
+          "held": true,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "REVEAL HOLD",
+              "cast": [
+                "fern",
+                "crowd",
+                "dog"
+              ],
+              "action": "Willa walks past everyone and kneels in front of Dice",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "gasp.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4
+            }
+          ],
+          "twist": true
+        },
+        {
+          "id": 15,
+          "t_start": 62.0,
+          "t_end": 66.0,
+          "line": "Dice already has a bracelet.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog"
+              ],
+              "action": "Dice lifts a paw",
+              "focus": "dog",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [
+                "dog"
+              ],
+              "action": "his bracelet is already on it",
+              "focus": "dog",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "t_start": 66.0,
+          "t_end": 71.0,
+          "line": "Dice picked me. In the first week. I didn't know it worked for dogs.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "the matching bracelet on my grey wrist",
+              "focus": "narrator_extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "jingle.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "OVER-SHOULDER",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "the matching bracelet on my grey wrist",
+              "focus": "narrator_extra",
+              "props": []
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "the matching bracelet on my grey wrist",
+              "focus": "narrator_extra",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "t_start": 71.0,
+          "t_end": 75.0,
+          "line": "Willa asked if I was taken. I said I'd ask Dice.",
+          "location": "green",
+          "held": false,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "REACTION",
+              "cast": [
+                "fern",
+                "narrator_extra"
+              ],
+              "action": "Willa slowly looks at me",
+              "focus": "fern",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "wind.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "green_pond",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "fern",
+                "narrator_extra"
+              ],
+              "action": "Willa slowly looks at me",
+              "focus": "fern",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "t_start": 75.0,
+          "t_end": 78.0,
+          "line": "",
+          "location": "green",
+          "held": true,
+          "shots": [
+            {
+              "plate": "green_pond",
+              "shot": "LOOP",
+              "cast": [],
+              "action": "two townsfolk shake hands",
+              "focus": null,
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ending": "loop",
+      "cover_text": "One best friend. Ever.",
+      "post_caption": "Who would you pick? You only get one.",
+      "lore_added": [
+        "In Cuberton, you get one best friend ever, sealed with a bracelet.",
+        "Dice picked the narrator as his best friend in the first week.",
+        "Dozer sent Willa all 400 requests.",
+        "Grandma Opal picked in 1941 and won't say who."
+      ],
+      "source_prompt": true
+    },
+    {
+      "episode_no": 10,
+      "schema": 2,
+      "title": "Everyone Does Bag",
+      "hook": "In this town, everyone does bag. Except me.",
+      "pace": "town",
+      "slow_open": "In this town,",
+      "chant": false,
+      "beats": [
+        {
+          "id": 1,
+          "t_start": 0.0,
+          "t_end": 3.0,
+          "line": "In this town, everyone does bag. Except me. My name is Joe.",
+          "location": "town_wide",
+          "held": false,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "WIDE",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the town at morning",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 8,
+              "camera": "establish",
+              "dur": 1.5,
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "overhead",
+              "shot": "INSERT",
+              "cast": [
+                "crowd"
+              ],
+              "action": "INSERT a tiny clear baggy of white specks on a bench",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "crowd": 4,
+              "camera": "fly",
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "overhead",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "action": "Joe shrugs",
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "t_start": 3.0,
+          "t_end": 7.0,
+          "line": "The frat guys do it behind the mailbox. Every hour. On the hour.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "crowd"
+              ],
+              "action": "frat guys in backwards caps duck behind the mailbox and pop back up wide-eyed",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "mailbox",
+                  "loc": [
+                    0.0,
+                    -1.3,
+                    0
+                  ]
+                },
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "crowd": 4,
+              "line_action": "peek"
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "REACTION",
+              "cast": [
+                "crowd"
+              ],
+              "action": "frat guys in backwards caps duck behind the mailbox and pop back up wide-eyed",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "mailbox",
+                  "loc": [
+                    0.0,
+                    -1.3,
+                    0
+                  ]
+                },
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "crowd": 4,
+              "line_action": "peek",
+              "punch": true
+            }
+          ],
+          "huss": 3
+        },
+        {
+          "id": 3,
+          "t_start": 7.0,
+          "t_end": 11.0,
+          "line": "I go to the gym. With Dozer. We are locked in.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "MEDIUM",
+              "cast": [
+                "narrator_extra",
+                "brick"
+              ],
+              "action": "me and Dozer at the bench press, both very serious",
+              "focus": "narrator_extra",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "lift_reps"
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra",
+                "brick"
+              ],
+              "action": "me and Dozer at the bench press, both very serious",
+              "focus": "brick",
+              "props": [],
+              "line_action": "lift_reps",
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "t_start": 11.0,
+          "t_end": 15.0,
+          "line": "Enzo sells powdered donuts. Business has never been better. He doesn't ask.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "MEDIUM",
+              "cast": [
+                "bruno"
+              ],
+              "action": "Enzo dusting powdered donuts",
+              "focus": "bruno",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "ding.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "INSERT",
+              "cast": [
+                "crowd"
+              ],
+              "action": "a long line out the door, everyone twitchy",
+              "focus": "crowd",
+              "props": [],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "t_start": 15.0,
+          "t_end": 19.0,
+          "line": "Vern did a bump at nine. He cut forty heads by ten.",
+          "location": "barbershop",
+          "held": false,
+          "shots": [
+            {
+              "plate": "barber_chair",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "sal"
+              ],
+              "action": "Vern ducks under the counter, pops up, then a haircut blur",
+              "focus": "sal",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "snip.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "barber_chair",
+              "shot": "REACTION",
+              "cast": [
+                "sal"
+              ],
+              "action": "a pile of hair",
+              "focus": "sal",
+              "props": [],
+              "line_action": "hold_item",
+              "punch": true
+            }
+          ],
+          "huss": 3
+        },
+        {
+          "id": 6,
+          "t_start": 19.0,
+          "t_end": 23.0,
+          "line": "Mayor Petra gave a two-hour speech in four minutes. She was re-elected.",
+          "location": "townhall",
+          "held": false,
+          "shots": [
+            {
+              "plate": "steps_lineup",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "marla"
+              ],
+              "action": "Petra at the podium talking in fast-forward",
+              "focus": "marla",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "steps_lineup",
+              "shot": "REACTION",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the crowd's hair blown back",
+              "focus": "crowd",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4,
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "t_start": 23.0,
+          "t_end": 27.0,
+          "line": "Dozer doesn't do bag. He does reps. He got bigger.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer finishing a rep",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "lift_reps"
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "his shirt a little tight",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
+              "line_action": "lift_reps",
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "t_start": 27.0,
+          "t_end": 31.0,
+          "line": "Grandma Opal does one bump a year. She knit the town a scarf.",
+          "location": "opal_porch",
+          "held": false,
+          "shots": [
+            {
+              "plate": "opal_porch",
+              "shot": "MEDIUM",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal ducks behind her rocker, pops up, and knits a whole scarf in fast-forward",
+              "focus": "pearl",
+              "props": [
+                {
+                  "id": "sweater",
+                  "on": "pearl"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "creak.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "opal_porch",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "pearl"
+              ],
+              "action": "Opal ducks behind her rocker, pops up, and knits a whole scarf in fast-forward",
+              "focus": "pearl",
+              "props": [
+                {
+                  "id": "sweater",
+                  "on": "pearl"
+                }
+              ],
+              "line_action": "hold_item",
+              "punch": true
+            }
+          ],
+          "huss": 3
+        },
+        {
+          "id": 9,
+          "t_start": 31.0,
+          "t_end": 35.0,
+          "line": "Dozer got bigger. The bench got smaller.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer bigger",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "creak.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "lift_reps"
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "REACTION",
+              "cast": [
+                "brick"
+              ],
+              "action": "the bench bending under him",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "lift_reps",
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "t_start": 35.0,
+          "t_end": 39.0,
+          "line": "Willa did bag and told me my own secrets.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "shot": "MEDIUM",
+              "cast": [
+                "fern",
+                "narrator_extra"
+              ],
+              "action": "Willa whispering at high speed into my ear",
+              "focus": "fern",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "fern"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "corner_wide",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "action": "me blank",
+              "focus": "narrator_extra",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "narrator_extra"
+                }
+              ],
+              "line_action": "hold_item",
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "t_start": 39.0,
+          "t_end": 43.0,
+          "line": "The frat guys saw Dozer. They put down their bags. They looked at their arms.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "WIDE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer walking down main street",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "thud.wav",
+                  "at": 0.25
+                }
+              ],
+              "line_action": "flex"
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "REACTION",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the frat guys freeze and slowly look at their own skinny arms",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "thud.wav",
+                  "at": 0.25
+                }
+              ],
+              "crowd": 4,
+              "line_action": "flex",
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "t_start": 43.0,
+          "t_end": 46.0,
+          "line": "Dice got into Enzo's flour. He sneezed until Tuesday.",
+          "location": "bakery",
+          "held": false,
+          "shots": [
+            {
+              "plate": "bakery_counter",
+              "shot": "INSERT",
+              "cast": [
+                "dog",
+                "bruno"
+              ],
+              "action": "Dice nose-first in Enzo's flour sack",
+              "focus": "dog",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "sniff.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "bakery_counter",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog",
+                "bruno"
+              ],
+              "action": "a white cloud",
+              "focus": "dog",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "t_start": 46.0,
+          "t_end": 50.0,
+          "line": "Dozer started doing red light. Now he glows. He's very calm.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "HIGH ANGLE",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer in red sauna light, steam, huge and calm",
+              "focus": "brick",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "hum.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "card x4",
+              "focus": "brick",
+              "props": [],
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "t_start": 50.0,
+          "t_end": 54.0,
+          "line": "Officer Rue said nobody gets that big without bag. She searched his gym bag.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "MEDIUM",
+              "cast": [
+                "wren",
+                "crowd"
+              ],
+              "action": "Rue bursts in with her whistle, the town behind her",
+              "focus": "wren",
+              "props": [
+                {
+                  "id": "whistle",
+                  "hand": "R",
+                  "on": "wren"
+                },
+                {
+                  "id": "gym_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "wren"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "slam.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4,
+              "line_action": "lift_reps"
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "brick"
+              ],
+              "action": "she unzips Dozer's gym bag",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "gym_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "whistle.wav",
+                  "at": "start"
+                },
+                {
+                  "file": "zipper.wav",
+                  "at": "start"
+                }
+              ],
+              "line_action": "lift_reps",
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "t_start": 54.0,
+          "t_end": 62.0,
+          "line": "She found the biggest bag in town. It was creatine. Dozer does one scoop. Every morning.",
+          "location": "gym",
+          "held": true,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "REVEAL HOLD",
+              "cast": [
+                "wren"
+              ],
+              "action": "Rue slowly lifts out the biggest bag in town, a huge zip bag of white powder",
+              "focus": "wren",
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "wren"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "gasp.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "INSERT",
+              "cast": [
+                "brick"
+              ],
+              "action": "Dozer calmly takes it and drops one scoop into his shaker",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                },
+                {
+                  "id": "shaker",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ]
+            }
+          ],
+          "huss": 3,
+          "twist": true
+        },
+        {
+          "id": 16,
+          "t_start": 62.0,
+          "t_end": 67.0,
+          "line": "Now the whole town does creatine. Except me. I just carry Dozer's bag.",
+          "location": "gym",
+          "held": false,
+          "shots": [
+            {
+              "plate": "gym_bench",
+              "shot": "WIDE",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the whole town now at the gym doing push-ups",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "click.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 8,
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the frat guys shaking shakers",
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                },
+                {
+                  "id": "shaker",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "murmur.wav",
+                  "at": "start"
+                }
+              ],
+              "crowd": 4,
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "gym_bench",
+              "shot": "REACTION",
+              "cast": [
+                "narrator_extra",
+                "brick"
+              ],
+              "action": "me holding Dozer's bag",
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "narrator_extra"
+                }
+              ],
+              "line_action": "shrug_loop",
+              "punch": true
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "t_start": 67.0,
+          "t_end": 70.0,
+          "line": "",
+          "location": "town_wide",
+          "held": true,
+          "shots": [
+            {
+              "plate": "overhead",
+              "shot": "LOOP",
+              "cast": [
+                "crowd"
+              ],
+              "action": "the town at morning",
+              "focus": "crowd",
+              "sfx": [
+                {
+                  "file": "whoosh.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "ending": "loop",
+      "cover_text": "Everyone does bag except me",
+      "post_caption": "He just carries the bag. (Caption and hashtags never say the drug's name.)",
+      "lore_added": [
+        "Joe is the only person in Cuberton who doesn't do bag. He goes to the gym with Dozer.",
+        "Dozer's size is all reps and one scoop of creatine a day.",
+        "Cuberton has a gym now. Since this episode, the whole town goes."
+      ],
+      "source_prompt": true
+    },
+    {
+      "episode_no": 11,
+      "schema": 2,
+      "title": "Everyone Is a Guest",
+      "hook": "In this town, everyone is a Guest. Except me.",
+      "pace": "town",
+      "slow_open": "In this town,",
+      "chant": false,
+      "beats": [
+        {
+          "id": 1,
+          "t_start": 0.0,
+          "t_end": 4.0,
+          "line": "In this town, everyone is a Guest. Except me. My name is Joe.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "narrator_extra",
+                "dog",
+                "guests"
+              ],
+              "crowd": 6,
+              "focus": "narrator_extra",
+              "camera": "pull",
+              "action": "Joe in center, Guests hopping behind",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "poof.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "WIDE",
+              "cast": [
+                "narrator_extra",
+                "dog",
+                "guests"
+              ],
+              "crowd": 8,
+              "focus": "narrator_extra",
+              "action": "Joe talks, Guests hop",
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "t_start": 4.0,
+          "t_end": 6.0,
+          "line": "Guests don't get names. They get numbers.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "guest#318"
+              ],
+              "focus": "g_318",
+              "tag_pop": {
+                "g_318": 0.5
+              },
+              "guest_act": "idle_still",
+              "action": "a Guest's plain face",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ],
+              "bg_crowd": 3
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "t_start": 6.0,
+          "t_end": 10.0,
+          "line": "Four thousand four hundred seventy one. Ninety. Six thousand two hundred and eight.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "guest#4471"
+              ],
+              "focus": "g_4471",
+              "action": "Guest 4471 hops",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "guest#90"
+              ],
+              "focus": "g_90",
+              "action": "Guest 90 hops",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "guest#6208"
+              ],
+              "focus": "g_6208",
+              "action": "Guest 6208 hops",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "t_start": 10.0,
+          "t_end": 15.0,
+          "line": "They show up every morning. Grey shirt. Grey head. They don't talk. They jump.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "LOW ANGLE",
+              "cast": [
+                "guests"
+              ],
+              "crowd": 7,
+              "action": "a row of Guests hopping on the same beat",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "boing.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "t_start": 15.0,
+          "t_end": 18.0,
+          "line": "I said good morning to eight hundred and two. He jumped.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "MEDIUM",
+              "cast": [
+                "narrator_extra",
+                "guest#802"
+              ],
+              "focus": "narrator_extra",
+              "other": "g_802",
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "wave",
+                  "start": 0
+                },
+                {
+                  "who": "g_802",
+                  "act": "hop",
+                  "start": 0
+                }
+              ],
+              "action": "Joe waves to 802",
+              "props": []
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "guest#802"
+              ],
+              "focus": "g_802",
+              "action": "802 jumps",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "boing.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "t_start": 18.0,
+          "t_end": 22.0,
+          "line": "I asked fifty for directions. She jumped in a circle. That was the directions.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "OVER-SHOULDER",
+              "cast": [
+                "narrator_extra",
+                "guest#50"
+              ],
+              "focus": "g_50",
+              "other": "narrator_extra",
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "point",
+                  "start": 0
+                },
+                {
+                  "who": "g_50",
+                  "act": "hop",
+                  "start": 0
+                }
+              ],
+              "action": "Joe points up the street at 50",
+              "props": []
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "TOP-DOWN",
+              "cast": [
+                "guest#50"
+              ],
+              "focus": "g_50",
+              "guest_act": "circle_jump",
+              "action": "50 jumps in a full circle",
+              "props": [],
+              "sfx": [
+                {
+                  "file": "boing.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "t_start": 22.0,
+          "t_end": 25.0,
+          "line": "At midnight, they all go poof. Next morning, all new numbers.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "WIDE",
+              "cast": [
+                "guests"
+              ],
+              "crowd": 10,
+              "sky_preset": "night",
+              "poof_all_at": 1.0,
+              "action": "midnight, every Guest poofs",
+              "props": [],
+              "bg_crowd": 0,
+              "sfx": [
+                {
+                  "file": "poof.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "WIDE",
+              "cast": [
+                "guests"
+              ],
+              "crowd": 8,
+              "poof_in_at": 0.15,
+              "action": "sunrise, new Guests poof in",
+              "props": [],
+              "bg_crowd": 0,
+              "sfx": [
+                {
+                  "file": "poof.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "t_start": 25.0,
+          "t_end": 28.0,
+          "line": "Except one. Two thousand and thirty five.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "PULL-BACK REVEAL",
+              "cast": [
+                "guest#2035",
+                "guests"
+              ],
+              "crowd": 4,
+              "focus": "g_2035",
+              "camera": "pull",
+              "action": "2035 already on Joe's porch",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "sfx": [
+                {
+                  "file": "bing.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "t_start": 28.0,
+          "t_end": 32.0,
+          "line": "He came back every morning. Same number. Same spot on my welcome mat.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "MEDIUM",
+              "cast": [
+                "guest#2035"
+              ],
+              "focus": "g_2035",
+              "action": "2035 on the welcome mat",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0,
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "t_start": 32.0,
+          "t_end": 35.0,
+          "line": "He jumped when I got home. Dice jumped with him.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog",
+                "guest#2035",
+                "narrator_extra"
+              ],
+              "focus": "dog",
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "jump",
+                  "start": 0
+                },
+                {
+                  "who": "g_2035",
+                  "act": "hop",
+                  "start": 0
+                },
+                {
+                  "who": "narrator_extra",
+                  "act": "idle",
+                  "start": 0
+                }
+              ],
+              "action": "2035 jumps, Dice jumps with him",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "t_start": 35.0,
+          "t_end": 38.0,
+          "line": "I told him my name every day. He jumped at that too.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "action": "Joe tells him his name",
+              "props": [],
+              "bg_crowd": 0
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "REACTION",
+              "cast": [
+                "guest#2035"
+              ],
+              "focus": "g_2035",
+              "action": "2035 jumps",
+              "props": [],
+              "bg_crowd": 0,
+              "sfx": [
+                {
+                  "file": "boing.wav",
+                  "at": "start"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "t_start": 38.0,
+          "t_end": 40.0,
+          "line": "Then one day, he was gone.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "MEDIUM",
+              "cast": [],
+              "action": "the mat is empty",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "t_start": 40.0,
+          "t_end": 44.0,
+          "line": "Nobody saw him leave. I just heard the poof.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "WIDE",
+              "cast": [
+                "guests"
+              ],
+              "crowd": 8,
+              "action": "the crowd hops; far off, a tiny poof",
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "t_start": 44.0,
+          "t_end": 46.0,
+          "line": "He never came back.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "expressions": {
+                "narrator_extra": "deadpan"
+              },
+              "action": "Joe's flat face",
+              "props": [],
+              "bg_crowd": 0
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "t_start": 46.0,
+          "t_end": 54.0,
+          "line": "Now I read every number. Nine thousand and one. Three hundred and twelve. Seven. No two thousand and thirty five.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "guest#9001"
+              ],
+              "focus": "g_9001",
+              "action": "tag 9001",
+              "props": [],
+              "bg_crowd": 0,
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "guest#312"
+              ],
+              "focus": "g_312",
+              "action": "tag 312",
+              "props": [],
+              "bg_crowd": 0,
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "guest#7"
+              ],
+              "focus": "g_7",
+              "action": "tag 7",
+              "props": [],
+              "bg_crowd": 0,
+              "sfx": [
+                {
+                  "file": "tick.wav",
+                  "at": "start"
+                }
+              ]
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "narrator_extra",
+                "guests"
+              ],
+              "crowd": 6,
+              "focus": "narrator_extra",
+              "action": "Joe scans a crowd of hopping tags",
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "t_start": 54.0,
+          "t_end": 57.0,
+          "line": "Dice still sits on the mat.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog"
+              ],
+              "focus": "dog",
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                }
+              ],
+              "action": "Dice alone on the mat",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "t_start": 57.0,
+          "t_end": 61.0,
+          "line": "Nobody knows why they poof. Or why I don't.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "action": "Joe looks at the hopping crowd",
+              "props": []
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "t_start": 61.0,
+          "t_end": 64.0,
+          "line": "This morning, a Guest was sitting next to him.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "WIDE",
+              "cast": [
+                "dog",
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 4,
+              "focus": "g_empty",
+              "guest_acts": {
+                "g_empty": "sit_still"
+              },
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                }
+              ],
+              "action": "a still Guest sits next to Dice",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0
+            }
+          ],
+          "silence": true
+        },
+        {
+          "id": 19,
+          "t_start": 64.0,
+          "t_end": 68.0,
+          "line": "It didn't jump. It had no number.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "MEDIUM",
+              "cast": [
+                "dog",
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "guest_acts": {
+                "g_empty": "sit_still"
+              },
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                }
+              ],
+              "action": "it doesn't jump",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "INSERT",
+              "cast": [
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "guest_acts": {
+                "g_empty": "sit_still"
+              },
+              "action": "push in on its empty tag",
+              "props": [],
+              "bg_crowd": 0
+            }
+          ],
+          "silence": true
+        },
+        {
+          "id": 20,
+          "t_start": 68.0,
+          "t_end": 78.0,
+          "line": "It just looked up. Right above my head.",
+          "location": "narrator_house",
+          "held": true,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "MEDIUM",
+              "cast": [
+                "narrator_extra",
+                "guest#empty",
+                "dog"
+              ],
+              "focus": "g_empty",
+              "other": "narrator_extra",
+              "camera": "locked",
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "sit_still",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "look_up",
+                  "start": 2.0
+                },
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                },
+                {
+                  "who": "narrator_extra",
+                  "act": "idle_still",
+                  "start": 0
+                }
+              ],
+              "joe_tag_flicker": 3.6,
+              "action": "the no-number Guest looks up above Joe's head",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    0.0,
+                    -0.6,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0
+            }
+          ],
+          "twist": true
+        }
+      ],
+      "ending": "cliffhanger",
+      "bridge_line": "It just looked up. Right above my head.",
+      "cut_on_word": "head",
+      "tail_seconds": 2.0,
+      "tail_sfx": "tick.wav",
+      "cover_text": "He never came back.",
+      "post_caption": "Why doesn't Joe poof? 👇",
+      "part": "1 (cliffhanger; part 2 answers WHY: why Guests poof, why Joe doesn't, and what is above his head)",
+      "lore_added": [
+        "Before any named neighbors moved in, everyone in town was a Guest except Joe (and Dice). Guests get numbers, not names. They show up every morning, can't talk, jump, and poof at midnight; the next day's numbers are all new.",
+        "Guest 2035 was the only one who came back every morning with the same number. He sat on Joe's welcome mat and jumped with Dice. Nobody saw him leave; Joe only heard the poof. He never came back.",
+        "Joe reads every number, looking for 2035. Dice still sits on the mat.",
+        "Nobody knows why Guests poof, or why Joe doesn't.",
+        "A Guest with no number sat down next to Dice. It didn't jump. It looked at the space above Joe's head, where an empty tag flickered for a moment."
+      ],
+      "source_prompt": true,
+      "everyone_guest": true
     }
   ]
 }
