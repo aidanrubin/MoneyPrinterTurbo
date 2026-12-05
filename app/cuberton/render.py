@@ -382,7 +382,21 @@ GUEST_SLOTS = {
 }
 
 
-GUEST_ACTS = ("hop", "circle_jump", "sit_still", "slow_look_up", "stand_still")
+GUEST_ACTS = ("hop", "circle_jump", "sit_still", "slow_look_up", "stand_still", "hop_travel", "wander")
+# Aidan (Dec 5): "do it so they move around as well, not just all hopping in place". Crowd Guests that would hop
+# take turns from this mix; the movers turn sideways so they cross the frame (stage_shot keeps them apart, L31).
+CROWD_MIX = ("hop_travel", "wander", "hop", "hop_travel", "circle_jump", "wander")
+
+
+def crowd_motion(m: dict, act: str, j: int, shot_index: int) -> str:
+    """A crowd Guest's act from the moving mix, and its sideways yaw when it travels."""
+    if act != "hop":
+        return act
+    act = CROWD_MIX[(shot_index * 5 + j) % len(CROWD_MIX)]
+    if act in ("hop_travel", "wander"):
+        side = 1 if (shot_index + j) % 2 else -1
+        m["yaw"] = side * (60 + (shot_index * 13 + j * 29) % 31)
+    return act
 
 
 def guest_layout(members: list[dict], shot: dict) -> list[dict]:
@@ -436,12 +450,14 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         for a in actions:
             if a["who"] in named[:4] and a["act"] in ("idle", "idle_still", "stare"):
                 a["act"] = shot["line_action"]
-    for m in members:
+    for j, m in enumerate(members):
         if m["id"] == "guest":  # Guests are never frozen: they hop unless the shot says otherwise
             mine = [a for a in actions if a["who"] == m["uid"]]
             act = (shot.get("guest_acts") or {}).get(m["uid"], shot.get("guest_act", "hop"))
+            if not str(m["uid"]).startswith("g_") and m["uid"] != shot.get("focus"):
+                act = crowd_motion(m, act, j, shot["index"])
             for a in mine:  # L7/L1: a Guest only ever hops, circle-jumps or sits (a derived "jump" keyed hips only)
-                if a["act"] not in GUEST_ACTS:
+                if a["act"] not in GUEST_ACTS or (a["act"] == "hop" and act in ("hop_travel", "wander")):
                     a["act"] = act
             if not mine:
                 actions.append({"who": m["uid"], "act": act, "start": 0, "end": dur})
@@ -464,6 +480,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
             acts = ("hop", "circle_jump", "hop", "hop", "circle_jump", "hop") if guests else \
                 ("idle", "talk_gesture", "wave", "idle", "nod", "cheer", "idle", "point")
             act = acts[(shot["index"] + j) % len(acts)]
+            if guests:
+                act = crowd_motion(m, act, j + 20, shot["index"])
             if j % 3 == 1 and not guests:  # goopie review: a walking crowd, passers-by crossing behind the action
                 act = "walk_by"
                 m["yaw"] = 90 if (shot["index"] + j) % 2 else -90
@@ -602,7 +620,7 @@ def punch_vf(job: dict) -> str:
 MOVING_CAMERAS = ("creep", "pull", "track", "fly", "establish")
 
 
-FAST_ACTS = ("hop", "circle_jump", "jump", "run", "walk_by", "walk_cycle", "dice_jump", "cheer")
+FAST_ACTS = ("hop", "circle_jump", "jump", "run", "walk_by", "walk_cycle", "dice_jump", "cheer", "hop_travel", "wander")
 
 
 def fast_motion(job: dict) -> bool:

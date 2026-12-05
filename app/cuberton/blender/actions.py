@@ -20,7 +20,8 @@ ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
                 "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
-                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still", "slow_look_up", "stand_still")
+                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still", "slow_look_up", "stand_still",
+                "hop_travel", "wander")
 
 
 # Per-character idle poses (review 3: nobody stands in the same stiff pose). Bone: (x, y, z) degrees; the
@@ -106,9 +107,12 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     dog = rig.pose.bones.get("Body") is not None
     rnd = random.Random(seed)
     a = act
-    forward = a == "walk_by"  # a background passer-by: walks the way they face (the rig is turned sideways)
+    forward = a in ("walk_by", "wander")  # walks the way they face (the rig is turned sideways)
     if forward:
         a = "walk_cycle"
+    travel = a == "hop_travel"  # Aidan: Guests move around the town, not only hop in place
+    if travel:
+        a = "hop"
     if a in ("idle",):
         # Alive, not frozen: a bob, a glance one way then the other, and a small arm sway.
         _bob(rig, start, end, fps, 0.05, rnd.uniform(0.8, 1.1), "Body" if dog else "Hips")
@@ -202,6 +206,14 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
             if a == "circle_jump":
                 turn += 180.0
             f += period
+        if travel:  # hops forward the way the Guest faces, about 1.2 units a second
+            import mathutils
+
+            loc0 = rig.location.copy()
+            rig.keyframe_insert("location", frame=start)
+            rig.location = loc0 + rig.matrix_world.to_3x3() @ mathutils.Vector((0, -1, 0)) * 1.2 * (end - start) / fps
+            rig.keyframe_insert("location", frame=end)
+            rig.location = loc0
     elif a == "sit_still":  # the no-number Guest: sits on the mat, perfectly still but for one breath
         _hold(rig, "Leg.L", start, end, x=-90)
         _hold(rig, "Leg.R", start, end, x=-90)

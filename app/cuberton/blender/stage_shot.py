@@ -1652,7 +1652,8 @@ def preflight(job, scene, cam, rigs, frames, report):
         for uid, rig in rigs.items():
             if rig.pose.bones.get("Forearm.L") is None or rig.pose.bones.get("Arm.L") is None:
                 continue
-            inv = rig.matrix_world.inverted()
+            hb = rig.pose.bones.get("Hips")  # the body's own frame: a circle_jump turns the hips, not the rig
+            inv = (rig.matrix_world @ hb.matrix).inverted() if hb is not None else rig.matrix_world.inverted()
             lx = (inv @ (rig.matrix_world @ rig.pose.bones["Forearm.L"].tail)).x
             rx = (inv @ (rig.matrix_world @ rig.pose.bones["Forearm.R"].tail)).x
             l0 = (inv @ (rig.matrix_world @ rig.pose.bones["Arm.L"].head)).x
@@ -1722,6 +1723,17 @@ def preflight(job, scene, cam, rigs, frames, report):
         if facing > 0.6 and y1 - y0 > 0.03 and 0 <= x0 and x1 <= 1 and 0 <= y0 and y1 <= 1 and min(p.z for p in pts) > 0:
             report["face_boxes"].append({"uid": uid, "frame": fmid, "facing": round(facing, 2),
                                          "box": [round(v, 4) for v in (x0, y0, x1, y1)]})
+    # L31: a travelling Guest never walks through another character (or a wall, checked in plan_travel)
+    movers = {u for u, r in rigs.items() if any(fc.data_path == "location" for fc in _fcurves(r))}
+    if movers:
+        for f in samples:
+            scene.frame_set(f)
+            pos = {u: r.matrix_world.translation.copy() for u, r in rigs.items()}
+            for u in movers:
+                for v, q in pos.items():
+                    if v != u and (pos[u].xy - q.xy).length < TRAVEL_GAP - 0.4:
+                        errs.append(f"L31 frame {f}: {u} walks into {v} ({(pos[u].xy - q.xy).length:.1f} apart)")
+        scene.frame_set(1 + frames // 2)
     # L21 (gate A9): tag glyphs are clean: the black outline hugs the white digits, no stray stroke outside it
     dg = bpy.context.evaluated_depsgraph_get()
     for t in tags:
@@ -1891,6 +1903,73 @@ def _fcurves(idblock):
             for bag in strip.channelbags:
                 out += list(bag.fcurves)
     return out
+
+
+TRAVEL_SPEED = {"hop_travel": 1.2, "wander": 1.6}  # units per second, as actions.py keys them
+TRAVEL_GAP = 1.8  # L31: two characters' centres never come closer than this while one of them travels
+
+
+def _path_blocked(a: Vector, b: Vector) -> bool:
+    """A wall, fence, house or prop between a and b at waist height (characters and tags don't count)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    d = b - a
+    dist, o = d.length, a.copy()
+    if dist < 1e-3:
+        return False
+    d.normalize()
+    for _ in range(8):
+        hit, loc, _n, _i, obj, _m = bpy.context.scene.ray_cast(dg, o, d, distance=dist - (o - a).length + 0.6)
+        if not hit:
+            return False
+        if obj is None or _is_character(obj) or obj.name.startswith(("TAG_", "FX_", "CLOUD", "grass")):
+            o = loc + d * 0.05
+            continue
+        return True
+    return False
+
+
+def plan_travel(job, rigs, pad, fps):
+    """Crowd Guests that move around (hop_travel, wander) get a clear straight path: no wall in the way and no
+    other character within TRAVEL_GAP at any moment. A blocked mover turns round; if that is blocked too it
+    hops in place. Runs before the actions are keyed, so the keys follow the final facing."""
+    tracks = []  # (start xy, end xy, t0, t1) of accepted movers; everyone else stands where placed
+    movers = [a for a in job.get("actions", []) if a["act"] in TRAVEL_SPEED and a["who"] in rigs]
+    still = [r.location.copy() for u, r in rigs.items() if u not in {a["who"] for a in movers}]
+    for act in movers:
+        rig = rigs[act["who"]]
+        t0, t1 = float(act.get("start", 0)) + pad, float(act.get("end", job["content_seconds"])) + pad
+        ok = False
+        for turn in (0.0, math.pi):
+            rig.rotation_euler.z += turn
+            bpy.context.view_layer.update()
+            fwd = rig.matrix_world.to_3x3() @ Vector((0, -1, 0))
+            fwd.z = 0
+            if fwd.length < 1e-3:
+                continue
+            fwd.normalize()
+            a = rig.location.copy()
+            b = a + fwd * TRAVEL_SPEED[act["act"]] * (t1 - t0)
+            clear = not _path_blocked(a + Vector((0, 0, 1.0)), b + Vector((0, 0, 1.0)))
+            for k in range(11):
+                if not clear:
+                    break
+                p = a.lerp(b, k / 10)
+                t = t0 + (t1 - t0) * k / 10
+                if any((p.xy - q.xy).length < TRAVEL_GAP for q in still):
+                    clear = False
+                for (sa, sb, u0, u1) in tracks:
+                    tt = min(1.0, max(0.0, (t - u0) / max(1e-3, u1 - u0)))
+                    if (p.xy - sa.lerp(sb, tt).xy).length < TRAVEL_GAP:
+                        clear = False
+            if clear:
+                tracks.append((a, b, t0, t1))
+                ok = True
+                break
+            rig.rotation_euler.z -= turn
+        if not ok:
+            act["act"] = "hop"
+            still.append(rig.location.copy())
+    bpy.context.view_layer.update()
 
 
 def _is_character(obj) -> bool:
@@ -2188,6 +2267,7 @@ def render_job(job: dict) -> dict:
     center = sum((r.location for r in rigs.values()), Vector()) / max(1, len(rigs)) if rigs else Vector(job["plate"]["target"])
     job["_center"] = tuple(center)
 
+    plan_travel(job, rigs, pad, fps)
     # Actions (toy-like keys) and faces. A sitter goes to the nearest seat; with no seat nearby she stands
     # (idle) instead of sitting on air.
     for act in job.get("actions", []):
