@@ -356,10 +356,28 @@ def fly_schedule(fps: int) -> dict:
 
 # Everyone Is a Guest: crowd slots per plate, front to back, staggered and at least 3 units apart so arms
 # and number tags never overlap (test render 1: a 2-unit grid crossed arms and stacked tags into "54274").
+def _scatter(xr, yr, n, seed, min_d=3.0, avoid=()):
+    """Dispersed spots (Aidan, Dec 5: Guests "all over the town ... dispersed"), in a shuffled order so even a
+    small crowd spreads out instead of filling the front row first."""
+    rnd = random.Random(seed)
+    pts, tries = [], 0
+    while len(pts) < n and tries < 4000:
+        tries += 1
+        p = (round(rnd.uniform(*xr), 2), round(rnd.uniform(*yr), 2))
+        if all((p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 >= min_d ** 2 for q in pts + list(avoid)):
+            pts.append(p)
+    return pts
+
+
+# Everyone Is a Guest: crowd slots per plate, at least 3 units apart so arms and number tags never overlap
+# (test render 1: a 2-unit grid crossed arms and stacked tags into "54274"). main_street: the whole street
+# between the shop fronts (x +-12) up to 45 units out; narrator_house: the yard, the neighbours' yards and
+# the sidewalk ends, clear of the door, the mat and the doghouse.
 GUEST_SLOTS = {
-    "townhall_long": [(x + (0.0 if r % 2 else 1.5) + ((i * 7 + r * 3) % 5 - 2) * 0.15, 4.0 + 3.2 * r)
-                      for r in range(5) for i, x in enumerate((-6.0, -3.0, 0.0, 3.0, 6.0) if r % 2 else (-4.5, -1.5, 1.5, 4.5))],
-    "narrator_house": [(-6.6, 1.0), (1.6, 1.9), (-6.2, -3.0), (5.0, -3.6), (6.8, -1.2), (-0.6, -5.6), (3.2, -6.0)],
+    "townhall_long": _scatter((-9.5, 9.5), (3.5, 45.0), 40, 11),
+    "narrator_house": [(-7.4, -0.8), (5.6, -2.4), (-6.4, -4.2), (2.6, -5.6), (9.2, 1.2), (-9.6, 2.0),
+                       (-15.5, 0.5), (16.0, 0.0), (-19.5, -2.0), (20.0, -2.5), (-11.0, -9.5), (11.5, -9.8),
+                       (-17.0, -8.5), (17.5, -9.0)],
 }
 
 

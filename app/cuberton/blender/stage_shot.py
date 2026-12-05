@@ -1394,13 +1394,15 @@ TAG_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", 
 TAG_HEIGHT = 0.95  # above the top of the head
 
 
-def _tag_text(name, body, coll, mat, offset=0.0, z=0.0):
+def _tag_text(name, body, coll, mat, offset=0.0, z=0.0, bevel=0.0):
     cu = bpy.data.curves.new(name, "FONT")
     cu.body = body
     if os.path.isfile(TAG_FONT):
         cu.font = bpy.data.fonts.load(TAG_FONT, check_existing=True)
     cu.size, cu.align_x, cu.align_y = 0.62, "CENTER", "CENTER"
     cu.extrude, cu.offset = 0.015, offset
+    if bevel:  # the black outline: a round bevel around the glyphs (a curve offset tore up small digits: "54°")
+        cu.bevel_depth, cu.bevel_resolution = bevel, 3
     ob = bpy.data.objects.new(name, cu)
     ob.data.materials.append(mat)
     ob.location.z = z
@@ -1437,7 +1439,7 @@ def make_tag(uid, rig, value, cam, coll):
     r = root.constraints.new("COPY_ROTATION")
     r.target = cam
     parts = [_tag_frame(f"TAG_{uid}_out", coll, black, 0.07, -0.02), _tag_frame(f"TAG_{uid}_in", coll, white, 0.035)] \
-        if value == "" else [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.055, -0.02),
+        if value == "" else [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.0, -0.14, bevel=0.06),
                              _tag_text(f"TAG_{uid}_in", value, coll, white)]
     for o in parts:
         o.parent = root
@@ -1453,8 +1455,12 @@ def _hide_all(objs, frame, hidden):
 def guest_extras(job, rigs, colls, cam, frames, fps, pad):
     gone = set(job.get("invisible") or [])  # framed like the shot before, but not there (beat 12: the empty mat)
     for uid in gone:
-        for o in colls.get(uid).all_objects if uid in colls else []:
-            o.hide_render = True
+        rig = rigs.get(uid)
+        objs = list(rig.children_recursive) if rig is not None else []
+        objs += [o for o in (face_objects(colls[uid]) if uid in colls else []) if o not in objs]
+        for o in objs:  # removed, not hidden: blink keys would switch a hidden face layer back on
+            if o.type == "MESH":
+                bpy.data.objects.remove(o, do_unlink=True)
     members = [m for m in job["cast"] if m.get("tag") is not None and m.get("uid", m["id"]) not in gone]
     flick = job.get("joe_tag_flicker")
     if not members and flick is None and job.get("poof_all_at") is None:
@@ -1785,6 +1791,9 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
     else:
         anchor = Vector((0, 0, 0)) if spec.get("abs") else Vector(job.get("_center", (0, 0, 0)))
         obj.location = anchor + loc
+        if spec.get("abs"):  # sit on whatever is there (grass, path, porch step), not buried at z 0
+            bpy.context.view_layer.update()
+            obj.location.z = floor_z(obj.location.x, obj.location.y, 0.0, list(rigs.values()) + [obj, *obj.children_recursive]) + loc.z
     t_off = pad
     if spec.get("pop") is not None:
         PL.pop_in(obj, 1 + int(round((spec["pop"] + t_off) * fps)), fps)
