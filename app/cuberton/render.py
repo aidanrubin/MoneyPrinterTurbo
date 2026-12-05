@@ -283,6 +283,24 @@ def sky_preset_for(episode: dict, shot: dict) -> str:
 FIRST_PERSON = re.compile(r"\b(I|I'm|I've|my|me|mine|myself)\b")
 
 
+def _cast_mouth(char_id: str) -> str:
+    try:
+        with open(assets.build_spec_path(), encoding="utf-8") as f:
+            spec = json.load(f)
+        chars = spec["characters"]
+        chars = chars if isinstance(chars, list) else list(chars.values())
+        return next((c.get("mouth") for c in chars if c.get("id") == char_id), None) or "flat"
+    except (OSError, KeyError, ValueError):
+        return "flat"
+
+
+def _talk_faces(member: dict, expression: str) -> list[str]:
+    from app.cuberton import faces
+
+    mouth = (member.get("spec") or {}).get("mouth") or _cast_mouth(member["id"])
+    return faces.talk_faces(member["faces_dir"], mouth, expression)
+
+
 def fly_schedule(fps: int) -> dict:
     """v2 2d fly-through: the per-frame zoom rate (at 30 fps) ramps exponentially 0.2% -> 25%, then cruises at
     25% until the camera lands. Returns the distance multiplier per 30 fps frame (landing = 1.0) and the
@@ -374,6 +392,10 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     talkers = sorted({a["who"] for a in actions if a["act"] in ("talk", "talk_gesture") and not str(a["who"]).startswith("bg")})
     if any(m["uid"] == "narrator_extra" for m in members) and FIRST_PERSON.search(shot.get("line") or ""):
         talkers = sorted(set(talkers) | {"narrator_extra"})  # Joe's own lines: his mouth flaps (v2 3c)
+    talk_faces = {}
+    for m in members:
+        if m["uid"] in talkers and m.get("faces_dir"):
+            talk_faces[m["uid"]] = _talk_faces(m, expressions.get(m["uid"], m.get("expression", "neutral")))
     for p in props:
         if p.get("on"):
             p["on"] = _uid(p["on"])
@@ -390,7 +412,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "expressions": expressions, "props": props, "hidden": hidden,
         "percentages": bible.raw.get("percentages", {}),
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"), "snap_zoom": bool(shot.get("snap_zoom")),
-        "camera": camera, "punch_at": shot.get("punch_at"), "talkers": talkers,
+        "camera": camera, "punch_at": shot.get("punch_at"), "talkers": talkers, "talk_faces": talk_faces,
         # v2: speed lines only while a fly-through is fast (or when a shot asks for them), never on punches
         "speed_lines": bool(shot.get("speed_lines", camera == "fly")),
         "bursts": fx_bursts(shot, actions, dur),

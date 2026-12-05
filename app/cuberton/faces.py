@@ -58,6 +58,10 @@ def _mouth(draw: ImageDraw.ImageDraw, mouth: str):
         draw.ellipse((cx - r, cy - r, cx + r, cy + r), outline=INK, width=LINE)
     elif mouth == "sad":
         _arc(draw, cx, cy + 22 * M, 100 * M, 56 * M, 200, 340)
+    elif mouth == "talk_open":  # lip flap, wide: a dark open mouth (goopie talk frame)
+        draw.rounded_rectangle((cx - 34 * M, cy - 16 * M, cx + 34 * M, cy + 20 * M), radius=16 * M, fill=INK)
+    elif mouth == "talk_mid":  # lip flap, half open
+        draw.rounded_rectangle((cx - 28 * M, cy - 8 * M, cx + 28 * M, cy + 10 * M), radius=9 * M, fill=INK)
     else:
         raise ValueError(f"unknown mouth {mouth!r}, expected one of {MOUTHS}")
 
@@ -122,7 +126,7 @@ def _closed_eyes(draw):
         draw.line((cx - EYE_W * 0.8, cy, cx + EYE_W * 0.8, cy), fill=INK, width=LINE)
 
 
-def draw_swap_face(mouth: str, expression: str):
+def draw_swap_face(mouth: str, expression: str, mouth_override: str | None = None):
     img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     if expression in ("blink", "sleeping"):
@@ -131,7 +135,7 @@ def draw_swap_face(mouth: str, expression: str):
         _eyes(draw, 1.3 if expression == "surprised" else 1.0)
     face_mouth = {"neutral": mouth, "blink": mouth, "happy": "wide_smile", "surprised": "o", "worried": "sad",
                   "sleeping": "flat", "deadpan": "flat", "talk": "o"}[expression]
-    _mouth(draw, face_mouth)
+    _mouth(draw, mouth_override or face_mouth)
     if FACE_STYLE >= 2 and expression in ("neutral", "blink", "happy", "talk", "deadpan"):
         lift = {"happy": 6, "talk": 4}.get(expression, 0)
         _brows(draw, (2, 2), (2, 2), lift=lift) if expression != "deadpan" else _brows(draw, (6, 6), (6, 6), lift=-6)
@@ -143,6 +147,23 @@ def draw_swap_face(mouth: str, expression: str):
             cx = fx * WIDTH
             draw.line((cx - 26 * inward, y - 10, cx + 26 * inward, y + 8), fill=INK, width=LINE)
     return img
+
+
+TALK_MOUTHS = ("talk_open", "talk_mid")  # plus the face's own mouth: open, mid, closed, mid ...
+
+
+def talk_faces(faces_dir: str, mouth: str, expression: str) -> list[str]:
+    """Lip-flap frames for one face: the character's own eyes and brows for this expression, only the mouth
+    changes (review 5: no shocked eyes or stacked mouths while talking). Written once, cached by name."""
+    expr = expression if expression in SWAP_EXPRESSIONS and expression not in ("talk", "blink", "sleeping") \
+        else "neutral"
+    out = []
+    for m in TALK_MOUTHS:
+        path = os.path.join(faces_dir, f"swap_talk_{expr}_{m}_v{FACE_STYLE}.png")
+        if not os.path.exists(path):
+            draw_swap_face(mouth, expr, mouth_override=m).save(path)
+        out.append(path)
+    return out
 
 
 def render_swap_set(char_dir: str, mouth: str) -> list[str]:

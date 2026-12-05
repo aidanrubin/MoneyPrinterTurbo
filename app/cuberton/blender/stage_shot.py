@@ -1044,6 +1044,7 @@ def face_track(face_obj, png, spans, proud=0.003):
     if not spans or not png or not os.path.isfile(png):
         return None
     ov = face_obj.copy()
+    ov.animation_data_clear()  # a copy shares the base face's action: keying one toggled both (faces blinked out)
     ov.data = face_obj.data.copy()
     ov.name = face_obj.name + "_" + os.path.splitext(os.path.basename(png))[0]
     for c in face_obj.users_collection:
@@ -1062,6 +1063,25 @@ def face_track(face_obj, png, spans, proud=0.003):
         ov.hide_render = True
         ov.keyframe_insert("hide_render", frame=max(f0 + 1, f1))
     return ov
+
+
+def face_gaps(colls: dict, frames: int) -> list:
+    """(face, frame) pairs where the base face, its blink and every swap layer are all hidden."""
+    scene, out = bpy.context.scene, []
+    layers = {}
+    for coll in colls.values():
+        for fo in face_objects(coll):
+            layers[fo.name] = [o for o in coll.all_objects if o.name == fo.name or o.name.startswith(fo.name + "_")]
+    seen = {name: [] for name in layers}
+    for f in range(1, frames + 1):
+        scene.frame_set(f)
+        for name, objs in layers.items():
+            seen[name].append(any(not o.hide_render for o in objs))
+    scene.frame_set(1)
+    for name, vis in seen.items():
+        if any(vis):  # a face hidden on purpose for the whole shot (hands-only shots) is not a gap
+            out += [(name, f + 1) for f, v in enumerate(vis) if not v]
+    return out
 
 
 def add_blinks(face_obj, blink_png, frames, fps, seed, sleeping=False):
@@ -1771,20 +1791,43 @@ def render_job(job: dict) -> dict:
         for fo in face_objects(colls[uid]):
             if faces_dir:
                 set_face(fo, os.path.join(faces_dir, f"swap_{expr}.png"))
-                report["blinks"] += add_blinks(fo, os.path.join(faces_dir, "swap_blink.png"), frames, fps,
-                                               seed=job["index"] * 7 + len(uid), sleeping=expr == "sleeping")
-                tracks = []
-                if uid in job.get("talkers", []):  # v2 3c: the mouth swaps every 2-4 f (30 fps) while talking
+                tracks, blink_until = [], frames
+                talk = job.get("talk_faces", {}).get(uid) or []
+                if uid in job.get("talkers", []) and len(talk) >= 2:
+                    # v2 3c lip flap: open, mid, closed (own face), mid ... a swap every ~3 f at 30 fps; eyes stay
                     step = max(1, int(round(3 * fps / 30)))
-                    tracks.append(("talk", [(f, f + step) for f in range(1, frames + 1, 2 * step)]))
+                    cyc = [0, 1, None, 1]
+                    spans = {0: [], 1: []}
+                    for k, f in enumerate(range(1, frames + 1, step)):
+                        if cyc[k % 4] is not None:
+                            spans[cyc[k % 4]].append((f, f + step))
+                    tracks += [(talk[0], spans[0]), (talk[1], spans[1])]
+                    blink_until = 0  # the mouth is swapping already; a blink here would flash the other mouth
                 if uid == job.get("focus") and job.get("punch_at") is not None:  # v2 3d: shocked on the punch
                     pf = 1 + int(round((pad + float(job["punch_at"])) * fps))
                     if pf < frames:
                         tracks = [(n, [(a, min(b, pf)) for a, b in r if a < pf]) for n, r in tracks]
-                        tracks.append(("shocked" if os.path.isfile(os.path.join(faces_dir, "swap_shocked.png"))
-                                       else "surprised", [(pf, frames + 1)]))
+                        tracks.append((os.path.join(faces_dir, "swap_surprised.png"), [(pf, frames + 1)]))
+                        blink_until = min(blink_until, pf - 3)
+                if blink_until > 3:
+                    report["blinks"] += add_blinks(fo, os.path.join(faces_dir, "swap_blink.png"), blink_until, fps,
+                                                   seed=job["index"] * 7 + len(uid), sleeping=expr == "sleeping")
+                spans_all = []
                 for n, (name, spans) in enumerate(tracks):
-                    face_track(fo, os.path.join(faces_dir, f"swap_{name}.png"), spans, proud=0.003 * (n + 1))
+                    if face_track(fo, name, spans, proud=0.003 * (n + 1)):
+                        spans_all += spans
+                if spans_all:  # hard swap: the base face is off while another face is on (no double mouths)
+                    fo.hide_render = False
+                    fo.keyframe_insert("hide_render", frame=1)
+                    for f0, f1 in sorted(spans_all):
+                        fo.hide_render = True
+                        fo.keyframe_insert("hide_render", frame=max(1, f0))
+                        fo.hide_render = False
+                        fo.keyframe_insert("hide_render", frame=max(f0 + 1, f1))
+
+    gaps = face_gaps(colls, frames)
+    if gaps:  # Aidan: "the faces are cutting in and out" - never render a frame where a face has no layer on
+        raise RuntimeError(f"faces with no visible layer: {gaps[:6]}")
 
     # Props.
     insert_point, built = None, []

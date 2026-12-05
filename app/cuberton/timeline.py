@@ -207,10 +207,20 @@ def shot_times(episode: dict, beat_times: list[dict]) -> list[dict]:
     return out
 
 
+def _model_fractions(text: str, rate: float, work_dir: str):
+    """Word edges (fractions of the spoken span) from the Kokoro voice model itself; None if unavailable."""
+    if not settings.voice_name().startswith("kokoro:"):
+        return None
+    from app.cuberton import wordtime
+
+    cache = os.path.join(os.path.dirname(os.path.abspath(work_dir)), "_kokoro")
+    return wordtime.word_fractions(text, settings.voice_name().split(":", 1)[1].strip(), rate, cache)
+
+
 def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
     """Words with times: Whisper over the whole narration when available, else
     each line's words shared over that line's audio by length."""
-    words = []
+    words, n_model = [], 0
     for b in timing["beats"]:
         if not b["line"]:
             continue
@@ -220,11 +230,18 @@ def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
         segments = []
         if so:
             n_open = len(so["slow_open"].split())
-            segments.append((tokens[:n_open], start, so["slow_seconds"]))
-            segments.append((tokens[n_open:], start + so["join_at"], so["rest_seconds"]))
+            segments.append((tokens[:n_open], start, so["slow_seconds"], settings.voice_rate_slow()))
+            segments.append((tokens[n_open:], start + so["join_at"], so["rest_seconds"], settings.voice_rate()))
         else:
-            segments.append((tokens, start, dur))
-        for toks, s0, d in segments:
+            segments.append((tokens, start, dur, settings.voice_rate()))
+        for toks, s0, d, rate in segments:
+            fr = _model_fractions(" ".join(toks), rate, work_dir)
+            if fr:
+                n_model += len(toks)
+                for w, (a, z) in zip(toks, fr):
+                    words.append({"word": w, "start": round(s0 + d * a, 3), "end": round(s0 + d * z, 3),
+                                  "beat": b["id"]})
+                continue
             weights = [max(1, len(_norm(w))) + 1 for w in toks]
             total = sum(weights) or 1
             t = s0
@@ -232,7 +249,9 @@ def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
                 span = d * wt / total
                 words.append({"word": w, "start": round(t, 3), "end": round(t + span, 3), "beat": b["id"]})
                 t += span
-    source = "line-proportional"
+    source = f"voice-model timings ({n_model}/{len(words)} words)" if n_model else "line-proportional"
+    if n_model:
+        return words, source  # exact from the voice itself; no need for speech recognition
     try:
         from app.services import subtitle
 

@@ -298,6 +298,7 @@ def _word_pop() -> str:
 
 
 WORD_POP = _word_pop()
+WORD_LEAD_S = 3 / 30  # Aidan: captions felt a split second late; full size now lands on the word's sound
 
 
 def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
@@ -317,8 +318,10 @@ def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
     tokens = display_tokens(words)
     events, positions = [], []
     for k, w in enumerate(words):
-        w0 = w["start"]
-        w1 = words[k + 1]["start"] if k + 1 < len(words) and words[k + 1]["start"] - w["end"] < 0.35 else w["end"]
+        # the pop needs 3 frames to reach readable size, so each word starts 3 frames before its sound
+        w0 = max(0.0, w["start"] - WORD_LEAD_S)
+        w1 = (max(0.0, words[k + 1]["start"] - WORD_LEAD_S) if k + 1 < len(words)
+              and words[k + 1]["start"] - w["end"] < 0.35 else w["end"])
         if w1 <= w0 or not tokens[k].strip():
             continue
         y = ROLE_TITLE_Y_PCT if any(a <= w0 < b for a, b in lowered) else y_pct
