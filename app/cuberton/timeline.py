@@ -164,7 +164,9 @@ def camera_plan(shots: list[dict]) -> list[dict]:
                 mode = "creep"
         locked_run = locked_run + 1 if mode == "locked" else 0
         d, t0 = float(s.get("duration", 0)), float(s.get("start", 0))
-        if (s.get("punch_at") is None and mode in ("locked", "creep") and d >= 0.6 and s.get("cast")
+        named = [c for c in s.get("cast") or [] if c not in ("crowd", "extra")]
+        single = len(named) == 1 or (s.get("focus") in named and s.get("shot") in ("CLOSE-UP", "REACTION"))
+        if (s.get("punch_at") is None and mode in ("locked", "creep") and d >= 0.6 and single
                 and t0 - last_punch >= PUNCH_GAP_S and s.get("shot") in PUNCH_SHOTS):
             # after 0.5-1 s of calm (or as early as the shot allows), with >= 8 frames of hold left before the cut
             s["punch_at"] = round(min(max(0.2, d - 0.5), max(0.2, d * 0.45)), 3)

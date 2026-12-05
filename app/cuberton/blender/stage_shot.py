@@ -1123,6 +1123,11 @@ def head_point(rig, top=False):
     return rig.matrix_world @ (pb.tail if top else (pb.head + pb.tail) / 2)
 
 
+def _is_crowd_rig(rig) -> bool:
+    n = rig.name.lower()
+    return n.startswith(("rig_crowd", "rig_extra"))
+
+
 def rig_bounds(rig) -> tuple[float, float]:
     """Lowest and highest world z of the meshes the rig carries (body, hair, hat), as posed now."""
     bpy.context.view_layer.update()
@@ -1180,6 +1185,9 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         if os.environ.get("CUBERTON_CAM_DEBUG"):
             C.log(f"frame {focus_rig.name}: base {base_z:.2f} top {top_z:.2f} scale {body_s:.2f} face {face.z:.2f}")
 
+    group = [r for r in (subjects or []) if r is not None and hasattr(r, "pose")
+             and not r.name.startswith("RIG_bg")]
+
     def span_frame(flat, lo_z, hi_z, lens, look_down=-0.05, min_span=0.5):
         """Fit the vertical span lo_z..hi_z into the portrait frame (the sensor's 36 mm maps to the height),
         so heads are never cut off at the top. min_span keeps small characters (kids, pets) in their world."""
@@ -1198,6 +1206,21 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         moves = []
         if shot in ("WIDE", "LOOP"):
             loc, tgt = P, T
+        elif shot == "MEDIUM" and focus_rig is not None and len(group) >= 2 and _is_crowd_rig(focus_rig):
+            # review 5: a group of townsfolk, mid-thigh up, slightly low, every head in frame
+            lens = 32
+            g_lo = min(rig_bounds(r)[0] for r in group)
+            g_hi = max(rig_bounds(r)[1] for r in group)
+            xs = [r.matrix_world.translation for r in group]
+            ctr = sum(xs, Vector()) / len(xs)
+            side = Vector((-flat.y, flat.x, 0))
+            width = max(abs((x - ctr).dot(side)) for x in xs) * 2 + 3.0
+            fov = 2 * math.atan(18.0 / lens)
+            fov_w = 2 * math.atan(math.tan(fov / 2) * 9 / 16)
+            lo, hi = g_lo + 1.6 * body_s, g_hi + 0.6 * body_s
+            d = max(((hi - lo) * 1.1 / 2) / math.tan(fov / 2), (width / 2) / math.tan(fov_w / 2))
+            tgt = Vector((ctr.x, ctr.y, (lo + hi) / 2))
+            loc = tgt + flat * d + Vector((0, 0, -0.06 * d))
         elif shot == "MEDIUM" and focus_rig is not None:
             # goopie review: the subject fills 40-55% of the frame width, with set around them
             lens = 28
@@ -1211,8 +1234,8 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             ang = math.radians(28 if (job.get("index", 0) % 2) else -28)
             rot = Vector((flat.x * math.cos(ang) - flat.y * math.sin(ang),
                           flat.x * math.sin(ang) + flat.y * math.cos(ang), 0)).normalized()
-            loc, tgt = span_frame(rot, base_z + 2.5 * body_s, top_z + 0.4 * body_s, lens, look_down=-0.1,
-                                  min_span=3.0)
+            loc, tgt = span_frame(rot, base_z + 2.5 * body_s, top_z + 0.4 * body_s, lens, look_down=0.02,
+                                  min_span=3.0)  # review 5: eye level, not up under the chin
         elif shot == "CLOSE-UP" and focus_rig is not None:
             # Head and shoulders, with headroom: chest line to just above the hat.
             lens = 40
@@ -1620,7 +1643,10 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
     kw = {k: spec[k] for k in ("value", "state", "role") if k in spec}
     if pid == "pct_tag" and "value" not in kw:
         kw["value"] = job.get("percentages", {}).get(on, 7)
-    obj = PL.BUILDERS[pid](coll=coll, loc=(0, 0, 0), **kw)
+    if spec.get("blend"):  # an approved kit prop (Town Request build)
+        obj = PL.load_kit_prop(spec["blend"], pid, coll)
+    else:
+        obj = PL.BUILDERS[pid](coll=coll, loc=(0, 0, 0), **kw)
     stack = spec.get("stack", 0)
     if rig is not None and pid in HEAD_SLOT_PROPS:
         top = head_point(rig, top=True)
@@ -1633,7 +1659,7 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
         face = obj.location
         obj.rotation_euler = (0, 0, rig.rotation_euler.z)
         _ = face
-    elif rig is not None and pid in HAND_SLOT_PROPS:
+    elif rig is not None and (pid in HAND_SLOT_PROPS or (spec.get("blend") and spec.get("hand"))):
         bpy.context.view_layer.update()
         side = spec.get("hand", "R")
         hand = hand_point(rig, side)

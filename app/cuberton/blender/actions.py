@@ -19,7 +19,8 @@ R = math.radians
 ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head_right", "look_down", "look_up",
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
-                "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by")
+                "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
+                "peek", "flex", "lift_reps", "shrug_loop")
 
 
 # Per-character idle poses (review 3: nobody stands in the same stiff pose). Bone: (x, y, z) degrees; the
@@ -170,6 +171,24 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _key_rot(rig, "Arm.R", start)
         _key_rot(rig, "Arm.R", start + int(0.12 * fps), x=-90, z=12)
         _key_rot(rig, "Arm.R", end, x=-90, z=12)
+    elif a == "shrug_loop":  # review 5: a shrug that keeps going ("except me")
+        for side, z in (("Arm.R", 35), ("Arm.L", -35)):
+            _loop(rig, side, start, end, 1.0, [{"x": -30, "z": z}, {"x": -12, "z": z * 0.4}], fps)
+        _loop(rig, "Head", start, end, 1.0, [{"z": 10}, {"z": 2}], fps)
+    elif a == "peek":  # duck down behind something and pop back up, on a loop
+        step = max(1, int(round(0.6 * fps)))
+        f, down = start, False
+        while f <= end:
+            _key_loc(rig, "Hips", f, 0, -1.3 if down else 0.0, 0)
+            f += step
+            down = not down
+        _loop(rig, "Head", start, end, 1.2, [{"x": -6}, {"x": 4}], fps)
+    elif a == "flex":  # both arms up in a double-biceps flex, pulsing
+        for side, z in (("Arm.R", 85), ("Arm.L", -85)):
+            _loop(rig, side, start, end, 0.8, [{"x": -15, "z": z}, {"x": -5, "z": z * 0.9}], fps)
+    elif a == "lift_reps":  # pressing a bar up and down
+        for side in ("Arm.R", "Arm.L"):
+            _loop(rig, side, start, end, 1.0, [{"x": -170}, {"x": -95}], fps)
     elif a == "shrug":
         for side, z in (("Arm.R", 35), ("Arm.L", -35)):
             _key_rot(rig, side, start)
@@ -297,6 +316,12 @@ def _joints(rig, a, start, end, fps, rnd):
         if "Forearm.L" not in pose:
             _loop(rig, "Forearm.L", start, end, rnd.uniform(1.4, 1.8), [{"x": -16}, {"x": -6}], fps)
         _hold(rig, "Shin.L", start, end, x=6 if pose else 3)
+    elif a == "flex":
+        for side in ("Forearm.R", "Forearm.L"):
+            _loop(rig, side, start, end, 0.8, [{"x": -120}, {"x": -100}], fps)
+    elif a == "lift_reps":
+        for side in ("Forearm.R", "Forearm.L"):
+            _loop(rig, side, start, end, 1.0, [{"x": -5}, {"x": -80}], fps)
     elif a in ("talk_gesture",):
         _loop(rig, "Forearm.R", start, end, 0.8, [{"x": -35}, {"x": -55, "z": -10}], fps)
         _hold(rig, "Forearm.L", start, end, x=-12)

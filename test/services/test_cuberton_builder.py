@@ -224,8 +224,10 @@ class MotionSpecV2Test(unittest.TestCase):
         m = render.fly_schedule(15)["mult"]
         rates = [a / b - 1 for a, b in zip(m, m[1:])]
         self.assertEqual(m[-1], 1.0)
-        self.assertTrue(all(b >= a - 1e-3 for a, b in zip(rates, rates[1:])))
+        peak = rates.index(max(rates))
+        self.assertTrue(all(b >= a - 1e-3 for a, b in zip(rates[:peak], rates[1:peak + 1])))  # accelerates
         self.assertLessEqual(max(rates), 0.3)
+        self.assertGreaterEqual(len(m) / 30.0, 1.4)  # review 4: a flight, not a jump
 
 if __name__ == "__main__":
     unittest.main()

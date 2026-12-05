@@ -258,6 +258,8 @@ def fx_bursts(shot: dict, actions: list, dur: float) -> list[dict]:
     kind = (shot.get("shot") or "").upper()
     if kind == "REVEAL HOLD" or WOW_WORDS.search(shot.get("action") or ""):
         out.append({"kind": "sparkles", "at": round(min(dur * 0.5, 1.0 if kind == "REVEAL HOLD" else 0.25), 2)})
+    if shot.get("punch_at") is not None:  # review 4: a gag FX loop on the gag (the punch) shot
+        out.append({"kind": "sparkles", "at": round(float(shot["punch_at"]), 2)})
     hit = next((a for a in actions if a.get("act") in ("fall_over", "drop", "jump")), None)
     if hit is not None:
         out.append({"kind": "impact", "at": round(min(dur - 0.3, float(hit.get("start", 0)) + 0.35), 2)})
@@ -283,6 +285,21 @@ def sky_preset_for(episode: dict, shot: dict) -> str:
 FIRST_PERSON = re.compile(r"\b(I|I'm|I've|my|me|mine|myself)\b")
 
 
+def _kit_blend(prop_id: str) -> str | None:
+    """The approved registry build of a kit prop, as an absolute .blend path."""
+    from app.cuberton import registry
+
+    hit = registry.resolve(prop_id)
+    if not hit or not hit[1].get("approved"):
+        return None
+    f = hit[1].get("file") or ""
+    path = f if os.path.isabs(f) else os.path.join(os.path.dirname(os.path.dirname(assets.assets_root())), f)
+    if not path.endswith(".blend"):
+        cand = [os.path.join(path, x) for x in os.listdir(path)] if os.path.isdir(path) else []
+        path = next((c for c in cand if c.endswith(".blend")), path)
+    return path if os.path.isfile(path) else None
+
+
 def _cast_mouth(char_id: str) -> str:
     try:
         with open(assets.build_spec_path(), encoding="utf-8") as f:
@@ -305,8 +322,9 @@ def fly_schedule(fps: int) -> dict:
     """v2 2d fly-through: the per-frame zoom rate (at 30 fps) ramps exponentially 0.2% -> 25%, then cruises at
     25% until the camera lands. Returns the distance multiplier per 30 fps frame (landing = 1.0) and the
     seconds where the rate is above 10% (speed lines on)."""
-    ramp = [0.002, 0.005, 0.012, 0.03, 0.07, 0.12, 0.18, 0.25]
-    rates = ramp + [0.25] * 13
+    # review 4: 0.55 s read as a jump, so the flight is about 1.6 s: a longer exponential ramp, then a cruise
+    ramp = [0.002 * 1.32 ** i for i in range(18)]  # 0.2% -> about 23% per frame
+    rates = [r for r in ramp if r < 0.12] + [0.12] * 24 + [0.08, 0.05, 0.025]  # cruise, then settle onto the subject
     mult, m = [], 1.0
     for r in reversed(rates):
         m *= 1.0 + r
@@ -337,6 +355,11 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     seed_index = 1 if (shot.get("shot") or "").upper() == "LOOP" else shot["index"]
     members = cast_members(cast, seed_index, crowd, registry_chars, crowd_look(shot))
     actions = shot.get("actions") or derive_actions(shot.get("action", ""), [m["uid"] for m in members], dur, warnings)
+    if shot.get("line_action") and not shot.get("actions"):  # review 5: an action that fits the line
+        named = [m["uid"] for m in members if m["id"] not in ("dog",)]
+        for a in actions:
+            if a["who"] in named[:4] and a["act"] in ("idle", "idle_still", "stare"):
+                a["act"] = shot["line_action"]
     for m in members:
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
@@ -361,6 +384,12 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     props = []
     for p in shot.get("props", []):
         p = {"id": p} if isinstance(p, str) else dict(p)
+        if p.get("kit"):
+            blend = _kit_blend(p["id"])
+            if blend is None:
+                warnings.append(f"kit prop {p['id']} has no approved build; left out")
+                continue
+            p["blend"] = blend
         props.append(p)
     focus = shot.get("focus")
     if shot.get("shot") == "DICE LOW":  # the dog's-eye shot is about Dice when he is in it
@@ -437,7 +466,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     return job
 
 
-PUNCH_PCT, PUNCH_FRAMES = 0.18, 5  # v2 2c: +18% sine bell over 5 f at 30 fps, then held to the cut
+PUNCH_PCT, PUNCH_FRAMES = 0.27, 5  # v2 2c (+10-30%); review 4: +27% so it reads, on single faces only
 
 
 def punch_vf(job: dict) -> str:
@@ -453,10 +482,21 @@ def punch_vf(job: dict) -> str:
             f"crop={WIDTH}:{HEIGHT}")
 
 
+MOVING_CAMERAS = ("creep", "pull", "track", "fly", "establish")
+
+
+def _to30(job: dict) -> str:
+    """Review 4: 15 fps renders made every camera move stutter (each frame shown twice). Moving-camera shots
+    get motion-compensated in-between frames (ffmpeg minterpolate, on the small render before upscaling)."""
+    if int(job.get("fps", FPS)) >= FPS or job.get("camera") not in MOVING_CAMERAS:
+        return ""
+    return f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+
+
 def encode(job: dict, out_mp4: str) -> str:
     """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
     pattern = os.path.join(job["out_dir"], "f%04d.png")
-    vf = f"scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)},format=yuv420p"
+    vf = f"{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     if job.get("speed_lines") or job.get("bursts"):
@@ -464,7 +504,7 @@ def encode(job: dict, out_mp4: str) -> str:
 
         cache = os.path.dirname(job["out_dir"])
         pad = float(job.get("pad_seconds", 0))
-        inputs, chain, last = [], [f"[0:v]scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)}[v0]"], "v0"
+        inputs, chain, last = [], [f"[0:v]{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)}[v0]"], "v0"
         if job.get("speed_lines"):
             sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
             t0 = pad + float(job.get("speed_lines_from", 0.0))

@@ -60,6 +60,12 @@ PROP_RULES = [
     (r"knits?|sweater", {"id": "sweater"}, "pearl"),
     (r"tiny gun|gun poofed|the gun", {"id": "toy_gun", "hand": "R", "pop": 0.3, "poof": 0.3}, "pip"),
     (r"knife", {"id": "knife", "hand": "R"}, "murderer"),
+    (r"mailbox", {"id": "mailbox", "loc": [0.0, -1.3, 0]}, None),
+    (r"creatine|biggest bag", {"id": "creatine_bag", "hand": "R", "kit": True}, "focus"),
+    (r"gym bag", {"id": "gym_bag", "hand": "R", "kit": True}, "focus"),
+    (r"shakers?", {"id": "shaker", "hand": "R", "kit": True}, "focus"),
+    (r"baggy|does bag|do bag|put down their bags|did bag|do it behind", {"id": "tiny_baggy", "hand": "R", "kit": True},
+     "focus"),
 ]
 ROLE_WORDS = {"innocent": "INNOCENT", "sheriff": "SHERIFF", "murderer": "MURDERER"}
 
@@ -250,6 +256,53 @@ def split_for_pace(shots: list[dict], dur: float, held: bool) -> list[dict]:
     for i in range(1, len(shots)):
         if shots[i]["shot"] == shots[i - 1]["shot"] and shots[i].get("plate") == shots[i - 1].get("plate"):
             shots[i] = dict(shots[i], shot=ALTERNATES.get(shots[i]["shot"], "REACTION"))
+    return shots
+
+
+FIRST_PERSON_LINE = re.compile(r"\b(my name|i'm joe|except me|i go|i just|me\.)", re.I)
+CLOSE_SHOTS = ("CLOSE-UP", "REACTION", "MEDIUM", "LOW ANGLE", "OVER-SHOULDER")
+LINE_ACTIONS = [  # review 5: every shot gets one action that fits its line (first match wins)
+    (r"except me", "shrug_loop"), (r"my name is", "talk"), (r"behind the|duck", "peek"),
+    (r"\bgym\b|reps|bench|lift", "lift_reps"),
+    (r"bigger|flex|arms", "flex"), (r"\bbag\b|bump", "hold_item"), (r"locked in", "nod"),
+]
+
+
+def picture_matches_words(shots: list[dict], line: str, aliases, held: bool) -> list[dict]:
+    """Review 5 rule: the noun in the narration is on screen.
+    - Joe's own words ("Except me. My name is Joe.") play over Joe: a close-up of him closes the beat when he is
+      not already in it.
+    - A beat that names two cast members gives its later close shots to the one named later (so "With Dozer"
+      shows Dozer, not Joe again).
+    - Each shot gets an action for its line when the outline gave none (a shrug on "except me")."""
+    if not shots or held:
+        return shots
+    named = [c for c in cast_in(line, aliases) if c not in ("crowd", "extra")]
+    if FIRST_PERSON_LINE.search(line) and not any("narrator_extra" in s.get("cast", []) for s in shots):
+        last = shots[-1]
+        joe = {"plate": last.get("plate"), "shot": "CLOSE-UP", "cast": ["narrator_extra"], "focus": "narrator_extra",
+               "action": "Joe shrugs" if re.search(r"except me", line, re.I) else "Joe talks", "props": [], "sfx": []}
+        if last.get("location"):
+            joe["location"] = last["location"]
+        shots = shots + [joe]
+    if len(named) >= 2:
+        k = 0
+        for s in shots[1:]:
+            if s.get("shot") in CLOSE_SHOTS and all(c in s.get("cast", []) for c in named[:2]):
+                k += 1
+                s["focus"] = named[min(k, len(named) - 1)]
+    for s in shots:
+        if s.get("actions") or not s.get("cast"):
+            continue
+        verbs = re.search(r"\b(shrugs?|talks?|peeks?|lifts?|flex(es)?|nods?|waves?|points?|runs?|walks?|sits?)\b",
+                          s.get("action") or "", re.I)
+        if verbs:
+            continue
+        joe = "narrator_extra" in s.get("cast", [])
+        hit = next((a for pat, a in LINE_ACTIONS if re.search(pat, line, re.I)
+                    and (joe or a not in ("shrug_loop", "talk"))), None)
+        if hit:
+            s["line_action"] = hit
     return shots
 
 
@@ -457,6 +510,7 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
 
                     shot["location"] = PLATE_CAMERAS[sp["plate"]]["set"]  # the plate's own set, not the beat's
             shots.append(shot)
+        shots = picture_matches_words(shots, rb["line"], aliases, rb["held"])
         # sfx: word cues go where the word is said (the timeline finds it); "each" goes on every shot.
         huss_here = bool(re.search(r"\bHUSS\b", rb["sfx"], re.I))
         cues = parse_sfx(rb["sfx"], rb["line"], warnings, rb["n"])
