@@ -1379,6 +1379,108 @@ def _interp(cam_obj, kind="LINEAR", easing=None):
                 kp.easing = easing
 
 
+
+# ---------------------------------------------------------------- Everyone Is a Guest: number tags and poofs
+
+TAG_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "resource", "fonts", "cuberton",
+                        "Fredoka-Bold.ttf")
+TAG_HEIGHT = 0.95  # above the top of the head
+
+
+def _tag_text(name, body, coll, mat, offset=0.0, z=0.0):
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = body
+    if os.path.isfile(TAG_FONT):
+        cu.font = bpy.data.fonts.load(TAG_FONT, check_existing=True)
+    cu.size, cu.align_x, cu.align_y = 0.62, "CENTER", "CENTER"
+    cu.extrude, cu.offset = 0.015, offset
+    ob = bpy.data.objects.new(name, cu)
+    ob.data.materials.append(mat)
+    ob.location.z = z
+    coll.objects.link(ob)
+    return ob
+
+
+def _tag_frame(name, coll, mat, bevel, z=0.0):
+    """The EMPTY tag: a rounded pill outline where the number would be."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", bevel, 2
+    sp = cu.splines.new("POLY")
+    w, h = 0.55, 0.3
+    pts = [(-w, -h), (w, -h), (w, h), (-w, h)]
+    sp.points.add(len(pts) - 1)
+    for p_, (x, y) in zip(sp.points, pts):
+        p_.co = (x, y, 0, 1)
+    sp.use_cyclic_u = True
+    ob = bpy.data.objects.new(name, cu)
+    ob.data.materials.append(mat)
+    ob.location.z = z
+    coll.objects.link(ob)
+    return ob
+
+
+def make_tag(uid, rig, value, cam, coll):
+    """A floating number tag over a Guest's head that always faces the camera. value '' = the EMPTY tag."""
+    white, black = C.material("#FFFFFF", 0.5, emissive=0.6), C.material("#111214", 0.6)
+    root = bpy.data.objects.new(f"TAG_{uid}", None)
+    coll.objects.link(root)
+    c = root.constraints.new("COPY_LOCATION")
+    c.target, c.subtarget, c.head_tail, c.use_offset = rig, "Head", 1.0, True
+    root.location = (0, 0, TAG_HEIGHT)
+    r = root.constraints.new("COPY_ROTATION")
+    r.target = cam
+    parts = [_tag_frame(f"TAG_{uid}_out", coll, black, 0.07, -0.02), _tag_frame(f"TAG_{uid}_in", coll, white, 0.035)] \
+        if value == "" else [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.055, -0.02),
+                             _tag_text(f"TAG_{uid}_in", value, coll, white)]
+    for o in parts:
+        o.parent = root
+    return root, parts
+
+
+def _hide_all(objs, frame, hidden):
+    for o in objs:
+        o.hide_render = hidden
+        o.keyframe_insert("hide_render", frame=frame)
+
+
+def guest_extras(job, rigs, colls, cam, frames, fps, pad):
+    members = [m for m in job["cast"] if m.get("tag") is not None]
+    flick = job.get("joe_tag_flicker")
+    if not members and flick is None and job.get("poof_all_at") is None:
+        return
+    coll = bpy.data.collections.new("GUEST_FX")
+    bpy.context.scene.collection.children.link(coll)
+    to_f = lambda t: 1 + int(round((t + pad) * fps))  # noqa: E731
+    for m in members:
+        uid = m.get("uid", m["id"])
+        rig = rigs.get(uid)
+        if rig is None:
+            continue
+        root, parts = make_tag(uid, rig, str(m["tag"]), cam, coll)
+        body = [o for o in colls[uid].all_objects] + parts
+        if job.get("poof_in_at") is not None:  # new Guests poof in, tag pops with them
+            f = to_f(job["poof_in_at"]) + (hash(uid) % 4)
+            _hide_all(body, 1, True)
+            _hide_all(body, f, False)
+            PL.make_poof(coll, rig.matrix_world.translation + Vector((0, 0, 2.5)), frame_start=f, fps=fps, scale=0.8)
+            PL.pop_in(root, f, fps=fps)
+        elif m.get("tag_pop") is not None:
+            PL.pop_in(root, to_f(m["tag_pop"]), fps=fps)
+        if job.get("poof_all_at") is not None:  # midnight: every Guest goes poof at once (a few frames apart)
+            f = to_f(job["poof_all_at"]) + (hash(uid) % 5)
+            PL.make_poof(coll, rig.matrix_world.translation + Vector((0, 0, 2.5)), frame_start=f, fps=fps, scale=0.9)
+            _hide_all(body, f - 1, False)
+            _hide_all(body, f + 2, True)
+    if flick is not None and "narrator_extra" in rigs:  # beat 20: a faint empty tag over Joe, 3 frames
+        root, parts = make_tag("joe", rigs["narrator_extra"], "", cam, coll)
+        faint = C.material("#FFFFFF", 0.5, emissive=0.15)
+        for o in parts:
+            o.data.materials[0] = faint
+        f = to_f(flick)
+        _hide_all(parts, 1, True)
+        _hide_all(parts, f, False)
+        _hide_all(parts, f + 3, True)
+
 def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
     """One camera state per shot: locked (dead still), creep (linear push), pull (linear lens widen), track
     (follows the subject's travel), establish (an 8% kick over 9 f, then the creep) or fly (one accelerating
@@ -1913,6 +2015,7 @@ def render_job(job: dict) -> dict:
         scene.frame_set(1)
         add_sun_disk(scene, clouds)
     add_face_fill(scene, cam, job.get("sky_preset", "day"))
+    guest_extras(job, rigs, colls, cam, frames, fps, pad)
 
     # Projected heads: faces 20-60% from the top, hidden heads outside the frame.
     scene.frame_set(1 + int(frames / 2))

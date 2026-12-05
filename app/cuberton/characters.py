@@ -314,7 +314,11 @@ def run(req: dict, request_file: str | None = None) -> dict:
         if not prev:
             raise CharacterError(f"nothing to change: {req['id']} is not in the registry")
         old = data["models"][req["id"]]["versions"][str(prev)]
-        spec, notes = apply_change(old["spec"], req["change"])
+        if isinstance(req.get("spec"), dict):  # a full Spec: line next to the Change: replaces the spec
+            spec, notes = design(req)
+            notes = [f"respec: {req['change']}"] + notes
+        else:
+            spec, notes = apply_change(old["spec"], req["change"])
         old_file, old_sum = registry._abs(old["file"]), old["checksum"]
     else:
         if prev:

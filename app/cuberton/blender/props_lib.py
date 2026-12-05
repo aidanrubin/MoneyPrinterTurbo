@@ -292,6 +292,13 @@ def make_mailbox(coll=None, loc=(0, 0, 0)):
     return _group("MAILBOX", objs, coll, loc)
 
 
+def make_welcome_mat(coll=None, loc=(0, 0, 0)):
+    """Joe's plain doormat (Everyone Is a Guest): wood-brown with a cream border stripe, no letters."""
+    objs = [K.box("PRP_mat_border", (2.0, 1.2, 0.08), (0, 0, 0.04), "#EFE3C8", bevel=0.04),
+            K.box("PRP_mat_body", (1.8, 1.0, 0.1), (0, 0, 0.05), "#7A4E2D", bevel=0.04)]
+    return _group("WELCOME_MAT", objs, coll, loc)
+
+
 def load_kit_prop(blend: str, pid: str, coll=None, loc=(0, 0, 0)):
     """An approved kit prop (Town Request build, registry version): its PRP_ meshes under one empty."""
     with bpy.data.libraries.load(blend, link=False) as (src, dst):
@@ -364,5 +371,6 @@ BUILDERS = {
     "pillows": lambda coll=None, loc=(0, 0, 0), **kw: make_pillow(coll, loc),
     "whistle": lambda coll=None, loc=(0, 0, 0), **kw: make_whistle(coll, loc),
     "mailbox": lambda coll=None, loc=(0, 0, 0), **kw: make_mailbox(coll, loc),
+    "doormat": lambda coll=None, loc=(0, 0, 0), **kw: make_welcome_mat(coll, loc),
 }
 PROP_IDS = tuple(BUILDERS)

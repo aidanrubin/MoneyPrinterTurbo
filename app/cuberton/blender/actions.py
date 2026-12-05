@@ -20,7 +20,7 @@ ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
                 "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
-                "peek", "flex", "lift_reps", "shrug_loop")
+                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still")
 
 
 # Per-character idle poses (review 3: nobody stands in the same stiff pose). Bone: (x, y, z) degrees; the
@@ -167,6 +167,36 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=-22)
         _key_rot(rig, "Head", end, x=-22)
+    elif a in ("hop", "circle_jump") and not dog:
+        # Everyone Is a Guest: the old-game newcomer jump. Crouch 3 f, launch, arms up at the top, land soft.
+        # hop: one hop every ~0.55 s on the spot; circle_jump: hops while turning one full circle per 1.2 s.
+        period = int(round((0.6 if a == "circle_jump" else 0.55) * fps))
+        f = start + rnd.randint(0, period - 1)  # crowds never hop in lockstep
+        turn = 0.0
+        while f <= end:
+            up, top, down = f + max(1, period // 6), f + period // 2, f + period - 1
+            for fr, h, leg, arm in ((f, 0.0, 0, 0), (up, -0.18, -25, 15), (top, 1.4, -12, 150), (down, 0.0, 0, 10)):
+                if fr > end + period:
+                    break
+                _key_loc(rig, "Hips", fr, 0, h, 0)
+                for side, k in (("L", 1), ("R", -1)):
+                    _key_rot(rig, f"Leg.{side}", fr, x=leg)
+                    _key_rot(rig, f"Shin.{side}", fr, x=-2 * leg)
+                    _key_rot(rig, f"Arm.{side}", fr, z=k * arm * 0.35, x=-arm * 0.2)
+                if a == "circle_jump":
+                    _key_rot(rig, "Hips", fr, y=turn + 180.0 * (fr - f) / period)
+            if a == "circle_jump":
+                turn += 180.0
+            f += period
+    elif a == "sit_still":  # the no-number Guest: sits on the mat, perfectly still but for one breath
+        _hold(rig, "Leg.L", start, end, x=-90)
+        _hold(rig, "Leg.R", start, end, x=-90)
+        _hold(rig, "Shin.L", start, end, x=90)
+        _hold(rig, "Shin.R", start, end, x=90)
+        _hold(rig, "Arm.R", start, end, x=-30, y=-20, z=2)
+        _hold(rig, "Arm.L", start, end, x=-30, y=20, z=-2)
+        _key_loc(rig, "Hips", start, 0, -1.25, 0)
+        _key_loc(rig, "Hips", end, 0, -1.25, 0)
     elif a == "point":
         _key_rot(rig, "Arm.R", start)
         _key_rot(rig, "Arm.R", start + int(0.12 * fps), x=-90, z=12)

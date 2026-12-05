@@ -61,6 +61,7 @@ PROP_RULES = [
     (r"tiny gun|gun poofed|the gun", {"id": "toy_gun", "hand": "R", "pop": 0.3, "poof": 0.3}, "pip"),
     (r"knife", {"id": "knife", "hand": "R"}, "murderer"),
     (r"mailbox", {"id": "mailbox", "loc": [0.0, -1.3, 0]}, None),
+    (r"welcome mat|on the mat|the mat\b", {"id": "doormat", "loc": [0.0, -0.6, 0]}, None),
     (r"creatine|biggest bag", {"id": "creatine_bag", "hand": "R", "kit": True}, "focus"),
     (r"gym bag", {"id": "gym_bag", "hand": "R", "kit": True}, "focus"),
     (r"shakers?", {"id": "shaker", "hand": "R", "kit": True}, "focus"),
@@ -416,7 +417,7 @@ def _ending(fields: dict) -> dict:
     e = fields.get("ending", "loop")
     if e.lower().startswith("cliff"):
         bridge = _quoted(e)
-        m = re.search(r"cut on [\"“]?(\w+)", e, re.I)
+        m = re.search(r"cut on:?\s*[\"“]?(\w+)", e, re.I)
         tail = re.search(r"([\d.]+)\s*s of black", e)
         sfx = re.search(r"with (\w+)(\.wav)?", e)
         return {"ending": "cliffhanger", "bridge_line": bridge, "cut_on_word": m.group(1) if m else "",

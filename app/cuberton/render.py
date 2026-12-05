@@ -206,7 +206,27 @@ def cast_members(cast: list[str], shot_index: int, crowd_size: int, registry_cha
     ids = list(cast)
     if "fern" in ids and "dog" in ids:
         ids.remove("dog")  # Willa's master already walks Dice
+    used_tags = {c.split("#", 1)[1] for c in ids if c.startswith("guest#")}
+    tag_rnd = random.Random(shot_index * 7919 + 11)
     for c in ids:
+        if (c == "guests" or c.startswith("guest#")) and "guest" in registry_chars:
+            # Everyone Is a Guest: one Guest model, instanced; each carries a number tag (or an empty one)
+            n = crowd_size if c == "guests" else 1
+            for j in range(n):
+                m = dict(registry_chars["guest"])
+                if c == "guests":
+                    tag = None
+                    while tag is None or tag in used_tags:
+                        tag = str(tag_rnd.randint(1, 9999) // (10 ** tag_rnd.randint(0, 3)) or 1)
+                    used_tags.add(tag)
+                    m["uid"] = f"guest{j}"
+                else:
+                    tag = c.split("#", 1)[1]
+                    m["uid"] = f"g_{tag or 'empty'}"
+                    tag = "" if tag == "empty" else tag
+                m["tag"] = tag
+                members.append(m)
+            continue
         if c in ("extra", "crowd", "murderer"):
             n = crowd_size if c == "crowd" else 1
             for j in range(n):
@@ -354,6 +374,9 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     # The LOOP shot reuses shot 1's extras so the last frame matches the first.
     seed_index = 1 if (shot.get("shot") or "").upper() == "LOOP" else shot["index"]
     members = cast_members(cast, seed_index, crowd, registry_chars, crowd_look(shot))
+    for m in members:  # Everyone Is a Guest: a tag that pops in during the shot (seconds)
+        if m.get("tag") is not None and m["uid"] in (shot.get("tag_pop") or {}):
+            m["tag_pop"] = shot["tag_pop"][m["uid"]]
     actions = shot.get("actions") or derive_actions(shot.get("action", ""), [m["uid"] for m in members], dur, warnings)
     if shot.get("line_action") and not shot.get("actions"):  # review 5: an action that fits the line
         named = [m["uid"] for m in members if m["id"] not in ("dog",)]
@@ -361,17 +384,30 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
             if a["who"] in named[:4] and a["act"] in ("idle", "idle_still", "stare"):
                 a["act"] = shot["line_action"]
     for m in members:
+        if m["id"] == "guest":  # Guests are never frozen: they hop unless the shot says otherwise
+            mine = [a for a in actions if a["who"] == m["uid"]]
+            act = (shot.get("guest_acts") or {}).get(m["uid"], shot.get("guest_act", "hop"))
+            for a in mine:
+                if a["act"] in ("idle", "idle_still", "stare", "talk_gesture"):
+                    a["act"] = act
+            if not mine:
+                actions.append({"who": m["uid"], "act": act, "start": 0, "end": dur})
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
     # Background townspeople (Drizzle-Style-Specs: 5-15 per wide or medium shot), standing behind the action.
     n_bg = background_crowd_size(shot, cast)
     if n_bg:
-        bg = cast_members(["crowd"], shot["index"] * 7 + 3, n_bg, registry_chars)
+        guests = bool(episode.get("everyone_guest"))
+        bg = cast_members(["guests" if guests else "crowd"], shot["index"] * 7 + 3, n_bg, registry_chars)
+        taken = {m.get("tag") for m in members if m.get("tag")}
         for j, m in enumerate(bg):
             m["uid"], m["background"] = f"bg{j}", True
-            acts = ("idle", "talk_gesture", "wave", "idle", "nod", "cheer", "idle", "point")
+            if m.get("tag") in taken:  # never two of the same number in one shot
+                m["tag"] = str(int(m["tag"]) % 9999 + 1)
+            acts = ("hop", "circle_jump", "hop", "hop", "circle_jump", "hop") if guests else \
+                ("idle", "talk_gesture", "wave", "idle", "nod", "cheer", "idle", "point")
             act = acts[(shot["index"] + j) % len(acts)]
-            if j % 3 == 1:  # goopie review: a walking crowd, passers-by crossing behind the action
+            if j % 3 == 1 and not guests:  # goopie review: a walking crowd, passers-by crossing behind the action
                 act = "walk_by"
                 m["yaw"] = 90 if (shot["index"] + j) % 2 else -90
             actions.append({"who": m["uid"], "act": act, "start": 0.0, "end": dur})
@@ -448,6 +484,9 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "resolution": [int(WIDTH * scale) // 2 * 2, int(HEIGHT * scale) // 2 * 2],
         "engine": settings.preview_engine() if preview else settings.render_engine(), "samples": PREVIEW_SAMPLES if preview else settings.render_samples(),
         "look": LOOK, "action_lib": ACTION_LIB_VERSION, "sky_preset": sky_preset_for(episode, shot),
+        # Everyone Is a Guest: all Guests poof at once; Joe's faint empty tag flickers (seconds into the shot)
+        "poof_all_at": shot.get("poof_all_at"), "poof_in_at": shot.get("poof_in_at"),
+        "joe_tag_flicker": (dur + shot["joe_tag_flicker"]) if (shot.get("joe_tag_flicker") or 0) < 0 else shot.get("joe_tag_flicker"),
     }
     if camera == "fly":
         job["fly"] = fly_schedule(fps)

@@ -335,6 +335,8 @@ def kit_character(spec: dict) -> dict:
                    "legs": skin if legs == "shorts" else pants},
         "parts": parts,
     }
+    if isinstance(spec.get("r15"), dict):  # an explicit R15 look (hair, layer, shoes) rides along to build_cast
+        out["r15"] = dict(spec["r15"])
     if spec.get("prop") in ("key", "lollipop", "scissors", "handbag", "dumbbell"):
         out["prop"] = {"type": spec["prop"], "bone": "Arm.R", "color": color(spec.get("prop_color"), "#F5C542")}
     return out
