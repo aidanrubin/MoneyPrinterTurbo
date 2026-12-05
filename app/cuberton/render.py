@@ -594,10 +594,20 @@ def punch_vf(job: dict) -> str:
 MOVING_CAMERAS = ("creep", "pull", "track", "fly", "establish")
 
 
+FAST_ACTS = ("hop", "circle_jump", "jump", "run", "walk_by", "walk_cycle", "dice_jump", "cheer")
+
+
+def fast_motion(job: dict) -> bool:
+    """Any action fast enough that motion-compensated in-betweens tear it apart (more than ~0.05 units a frame)."""
+    return any(a.get("act") in FAST_ACTS for a in job.get("actions", []))
+
+
 def _to30(job: dict) -> str:
     """Review 4: 15 fps renders made every camera move stutter (each frame shown twice). Moving-camera shots
     get motion-compensated in-between frames (ffmpeg minterpolate, on the small render before upscaling)."""
     if int(job.get("fps", FPS)) >= FPS or job.get("camera") not in MOVING_CAMERAS:
+        return ""
+    if fast_motion(job):  # gate G8 / L23: optical flow ghosts fast limbs (doubled arms on hops); plain doubled frames
         return ""
     return f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
 

@@ -207,8 +207,12 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _hold(rig, "Leg.R", start, end, x=-90)
         _hold(rig, "Shin.L", start, end, x=90)
         _hold(rig, "Shin.R", start, end, x=90)
-        _hold(rig, "Arm.R", start, end, x=-30, y=-20, z=2)
-        _hold(rig, "Arm.L", start, end, x=-30, y=20, z=-2)
+        # gate G10: hands rest on the knees (upper arm down-forward, forearm bent onto the thigh); straight
+        # forearms stuck out level and read as a couch
+        _hold(rig, "Arm.R", start, end, x=-22, z=3)
+        _hold(rig, "Arm.L", start, end, x=-22, z=-3)
+        _hold(rig, "Forearm.R", start, end, x=-38)
+        _hold(rig, "Forearm.L", start, end, x=-38)
         _key_loc(rig, "Hips", start, 0, -1.25, 0)
         _key_loc(rig, "Hips", end, 0, -1.25, 0)
         # one slow breath (gate G1): a lean that always moves, even in a shot shorter than one breath

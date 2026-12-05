@@ -1216,6 +1216,20 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
                 tgt = Vector(job["wide_target"])
             if job.get("wide_loc"):
                 loc = Vector(job["wide_loc"])
+            elif focus_rig is not None:
+                # L26: the creep runs toward the plate's centre line, so a focus character standing off to
+                # the side drifts to the frame edge (Joe at x 0.04, shot 3). Pan until the focus sits inside the
+                # middle third of the frame width, so the push-in keeps the shoulders off the edge.
+                dirn = (tgt - loc).normalized()
+                side = dirn.cross(Vector((0, 0, 1))).normalized()
+                rel = focus_rig.matrix_world.translation - loc
+                depth = rel.dot(dirn)
+                fov_w = 2 * math.atan(math.tan(math.atan(18.0 / lens)) * 9 / 16)
+                half_w = depth * math.tan(fov_w / 2)
+                lat = rel.dot(side)
+                if depth > 1 and abs(lat) > 0.35 * half_w:
+                    excess = lat - math.copysign(0.35 * half_w, lat)
+                    tgt = tgt + side * excess * ((tgt - loc).length / depth)
         elif shot == "MEDIUM" and focus_rig is not None and len(group) >= 2 and _is_crowd_rig(focus_rig):
             # review 5: a group of townsfolk, mid-thigh up, slightly low, every head in frame
             lens = 32
@@ -1448,6 +1462,7 @@ def make_tag(uid, rig, value, cam, coll):
                              _tag_text(f"TAG_{uid}_in", value, coll, white)]
     for o in parts:
         o.parent = root
+        o.visible_shadow = False  # gate G9 / L24: a floating tag never casts a shadow on the set
     return root, parts
 
 
@@ -1465,11 +1480,16 @@ def drop_crowd_tags(job, rigs, cam, frames):
     roots = [o for o in bpy.data.objects if o.name.startswith("TAG_") and o.type == "EMPTY"
              and o.name[4:] not in named and o.name != "TAG_joe"]
     bad = set()
+    h_px = job.get("resolution", [1080, 1920])[1]
     for f in sorted({1, *range(1, frames + 1, max(1, frames // 8)), frames}):
         scene.frame_set(f)
         for t in roots:
             ok, p = _in_frame(scene, cam, t.matrix_world.translation)
             if not ok:
+                continue
+            top = world_to_camera_view(scene, cam, t.matrix_world.translation + Vector((0, 0, 0.62)))
+            if abs(top.y - p.y) * h_px * (1920 / max(1, h_px)) < 40:  # gate G11 / L25: under 40 px is a smudge
+                bad.add(t)
                 continue
             if 0.58 <= 1 - p.y <= 0.74:
                 bad.add(t)
@@ -1595,6 +1615,15 @@ def preflight(job, scene, cam, rigs, frames, report):
                 if ok2 and (hp - cam.matrix_world.translation).length < d_tag and abs(q.x - p.x) < 0.045 \
                         and abs(q.y - p.y) < 0.035:
                     errs.append(f"L19 frame {f}: tag {t.name[4:]} over {uid}'s face")
+        # L26 (gate G10): the focus character keeps a 5% side margin (sitting Guest cut at the left edge)
+        fr = rigs.get(job.get("focus"))
+        if fr is not None and fr.pose.bones.get("Arm.L") is not None:
+            pts = [head_point(fr)]
+            if job.get("shot") not in ("CLOSE-UP", "REACTION", "INSERT", "PULL-BACK REVEAL"):  # tight by design
+                pts += [fr.matrix_world @ fr.pose.bones[b].head for b in ("Arm.L", "Arm.R")]
+            xs = [world_to_camera_view(scene, cam, q).x for q in pts]
+            if _in_frame(scene, cam, pts[0])[0] and (min(xs) < 0.05 or max(xs) > 0.95):
+                errs.append(f"L26 frame {f}: focus {job['focus']} touches the side edge (x {min(xs):.2f}-{max(xs):.2f})")
         # L4 no limb crossing: the hands never swap sides (hop arms crossed through each other)
         for uid, rig in rigs.items():
             if rig.pose.bones.get("Forearm.L") is None or rig.pose.bones.get("Arm.L") is None:
@@ -1647,6 +1676,8 @@ def preflight(job, scene, cam, rigs, frames, report):
     dg = bpy.context.evaluated_depsgraph_get()
     for t in tags:
         kids = {c.name.rsplit("_", 1)[-1]: c for c in t.children}
+        if any(getattr(c, "visible_shadow", False) for c in t.children):  # L24 (gate G9): tags cast no shadow
+            errs.append(f"L24 tag {t.name[4:]} casts a shadow")
         if "in" not in kids or "out" not in kids or kids["in"].type != "FONT":
             continue
         boxes = []

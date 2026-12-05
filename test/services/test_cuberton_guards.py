@@ -24,6 +24,13 @@ class GuardTests(unittest.TestCase):
         self.assertTrue(any("apart" in e for e in errs))
         self.assertTrue(any("repeat" in e for e in errs))
 
+    def test_l23_fast_shots_skip_optical_flow(self):
+        from app.cuberton import render
+        j = job(1, camera="creep", fps=15, actions=[{"who": "a", "act": "hop"}])
+        self.assertTrue(render.fast_motion(j))
+        self.assertNotIn("minterpolate", render._to30(j))
+        self.assertFalse(any(e.startswith("L23") for e in guards.check_job(j)))
+
     def test_l11_same_setup_run(self):
         jobs = [job(i, focus="g", shot="MEDIUM") for i in range(1, 4)]
         errs, _ = guards.check_sequence(jobs)

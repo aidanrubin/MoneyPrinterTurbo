@@ -38,6 +38,10 @@ def check_job(job: dict) -> list[str]:
             if math.dist(pa[:2], pb[:2]) < MIN_GUEST_GAP:
                 errs.append(f"L6 shot {job.get('index')}: Guests {a} and {b} are {math.dist(pa[:2], pb[:2]):.1f} apart "
                             f"(min {MIN_GUEST_GAP}: arms and tags overlap)")
+    from app.cuberton import render  # L23: no optical-flow in-betweens on a shot with fast limbs (ghosting)
+
+    if render.fast_motion(job) and "minterpolate" in render._to30(job):
+        errs.append(f"L23 shot {job.get('index')}: optical-flow interpolation on a shot with fast motion (ghosting)")
     tags = [m.get("tag") for m in _members(job) if m.get("tag")]
     dupes = {t for t in tags if tags.count(t) > 1}
     if dupes:

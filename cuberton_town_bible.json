@@ -551,6 +551,19 @@
       "version": 4,
       "approved": false,
       "never_speaks": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "personality": "silent, bouncy, curious",
+      "home": "appears each morning, gone at midnight",
+      "signature_color": "#8E9298",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "Everyone Is a Guest",
+      "version": 5,
+      "approved": false,
+      "never_speaks": true
     }
   ]
 }
