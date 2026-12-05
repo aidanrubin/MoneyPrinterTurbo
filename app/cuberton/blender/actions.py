@@ -181,14 +181,16 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         turn = 0.0
         while f <= end:
             up, top, down = f + max(1, period // 6), f + period // 2, f + period - 1
-            for fr, h, leg, arm in ((f, 0.0, 0, 0), (up, -0.18, -25, 15), (top, 1.4, -12, 150), (down, 0.0, 0, 10)):
+            # Ep 11 check: the apex arms swung inward and crossed through each other in front of the chest.
+            # Now the old-game jump: both arms straight up overhead and a little apart, never crossing.
+            for fr, h, leg, arm in ((f, 0.0, 0, 0), (up, -0.18, -25, 15), (top, 1.4, -12, 165), (down, 0.0, 0, 10)):
                 if fr > end + period:
                     break
                 _key_loc(rig, "Hips", fr, 0, h, 0)
                 for side, k in (("L", 1), ("R", -1)):
                     _key_rot(rig, f"Leg.{side}", fr, x=leg)
                     _key_rot(rig, f"Shin.{side}", fr, x=-2 * leg)
-                    _key_rot(rig, f"Arm.{side}", fr, z=k * arm * 0.35, x=-arm * 0.2)
+                    _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=-k * arm * 0.06)
                 if a == "circle_jump":
                     _key_rot(rig, "Hips", fr, y=turn + 180.0 * (fr - f) / period)
             if a == "circle_jump":
@@ -203,6 +205,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _hold(rig, "Arm.L", start, end, x=-30, y=20, z=-2)
         _key_loc(rig, "Hips", start, 0, -1.25, 0)
         _key_loc(rig, "Hips", end, 0, -1.25, 0)
+        _loop(rig, "Torso", start, end, 2.4, [{"x": 0}, {"x": -3}], fps)  # one slow breath loop (gate G1)
     elif a == "point":
         _key_rot(rig, "Arm.R", start)
         _key_rot(rig, "Arm.R", start + int(0.12 * fps), x=-90, z=12)
@@ -238,6 +241,11 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _loop(rig, "Arm.R", start, end, 0.8, [{"x": -45}, {"x": -60, "z": 15}], fps)
     elif a == "talk":
         _loop(rig, "Head", start, end, 0.5, [{"x": -4}, {"x": 4}], fps)
+        if not dog and rig.pose.bones.get("Forearm.R"):  # gate G7: arms in and swaying, never a stiff A-pose
+            for side, k in (("L", 1), ("R", -1)):
+                _loop(rig, f"Arm.{side}", start, end, 1.6, [{"x": -7, "z": k * 9}, {"x": 5, "z": k * 7}], fps)
+                _loop(rig, f"Forearm.{side}", start, end, 1.6, [{"x": -14}, {"x": -6}], fps)
+            _bob(rig, start, end, fps, 0.03, 1.6, "Hips")
     elif a == "nod":
         _loop(rig, "Head", start, end, 0.6, [{"x": 18}, {"x": -3}], fps)
     elif a == "sleep":

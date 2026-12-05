@@ -1,0 +1,84 @@
+"""Pre-render guards: checks on the built render jobs that fail an episode BEFORE Blender spends hours on it.
+
+Every rule here exists because the error reached review once (see app/cuberton/LESSONS.md, lesson ids L1-L16).
+In-Blender guards that need the posed scene (tags in frame, hands crossing, frozen bodies, close-up framing) live
+in blender/stage_shot.py preflight(). Run: guards.check_jobs(episode, jobs) -> list of problems ("" = clean).
+"""
+
+from __future__ import annotations
+
+import math
+
+# L2/L5: what each character's face may do. Guests never speak and never change expression; Joe stays deadpan.
+FACE_RULES = {
+    "guest": {"talk": False, "punch_face": False},
+    "narrator_extra": {"talk": True, "punch_face": False},
+}
+MIN_GUEST_GAP = 2.8  # L6: crowd Guests closer than this cross arms and stack their tags
+MAX_SAME_SETUP_RUN = 2  # L11: at most 2 consecutive shots with the same plate, shot type and subject
+MAX_LOCKED_RUN = 3  # L11 / M8.5
+LOCKED_SHARE = (0.35, 0.55)  # M8.5 (warning only)
+MAX_FLY = 1  # L3 / M8.3: one fly-through per episode
+
+
+def _members(job: dict) -> list[dict]:
+    return job.get("cast", [])
+
+
+def check_job(job: dict) -> list[str]:
+    errs = []
+    ids = {m.get("uid"): m.get("id") for m in _members(job)}
+    for uid in job.get("talkers", []):
+        rule = FACE_RULES.get(ids.get(uid, ""), {})
+        if rule.get("talk") is False:
+            errs.append(f"L2 shot {job.get('index')}: {uid} ({ids.get(uid)}) lip-flaps, but that character never talks")
+    pos = [(m.get("uid"), m["pos"]) for m in _members(job) if m.get("id") == "guest" and m.get("pos")]
+    for i, (a, pa) in enumerate(pos):
+        for b, pb in pos[i + 1:]:
+            if math.dist(pa[:2], pb[:2]) < MIN_GUEST_GAP:
+                errs.append(f"L6 shot {job.get('index')}: Guests {a} and {b} are {math.dist(pa[:2], pb[:2]):.1f} apart "
+                            f"(min {MIN_GUEST_GAP}: arms and tags overlap)")
+    tags = [m.get("tag") for m in _members(job) if m.get("tag")]
+    dupes = {t for t in tags if tags.count(t) > 1}
+    if dupes:
+        errs.append(f"L6 shot {job.get('index')}: number tags repeat in one shot: {sorted(dupes)}")
+    return errs
+
+
+def check_sequence(jobs: list[dict]) -> tuple[list[str], list[str]]:
+    """Episode-level rules over the shot order. Returns (errors, warnings)."""
+    errs, warns = [], []
+    jobs = sorted(jobs, key=lambda j: j.get("index", 0))
+    setup = lambda j: (j.get("plate", {}).get("id") if isinstance(j.get("plate"), dict) else j.get("plate"),  # noqa: E731
+                       j.get("shot"), j.get("focus"))
+    run = 1
+    for a, b in zip(jobs, jobs[1:]):
+        run = run + 1 if setup(a) == setup(b) else 1
+        if run > MAX_SAME_SETUP_RUN:
+            errs.append(f"L11 shots {b['index'] - run + 1}-{b['index']}: {run} shots in a row with the same setup {setup(b)}")
+    run = 0
+    for j in jobs:
+        run = run + 1 if j.get("camera") == "locked" else 0
+        if run > MAX_LOCKED_RUN:
+            errs.append(f"L11 shot {j['index']}: {run} locked shots in a row (max {MAX_LOCKED_RUN})")
+    flies = [j["index"] for j in jobs if j.get("camera") == "fly"]
+    if len(flies) > MAX_FLY:
+        errs.append(f"L3 shots {flies}: more than {MAX_FLY} fly-through")
+    # L12: no lone-shot light flip (one shot lit sunset between day shots made a white Guest read as brown)
+    skies = [j.get("sky_preset", "day") for j in jobs]
+    for k in range(1, len(skies) - 1):
+        if skies[k] not in ("night",) and skies[k] != skies[k - 1] and skies[k] != skies[k + 1]:
+            errs.append(f"L12 shot {jobs[k]['index']}: lit '{skies[k]}' between '{skies[k - 1]}' and '{skies[k + 1]}' shots")
+    if len(skies) >= 3 and skies[-1] != "night" and skies.count(skies[-1]) == 1:
+        errs.append(f"L12 shot {jobs[-1]['index']}: the last shot alone is lit '{skies[-1]}'")
+    if jobs:
+        share = sum(j.get("camera") == "locked" for j in jobs) / len(jobs)
+        if not LOCKED_SHARE[0] <= share <= LOCKED_SHARE[1]:
+            warns.append(f"M8.5 locked share {share:.0%} (target {LOCKED_SHARE[0]:.0%}-{LOCKED_SHARE[1]:.0%})")
+    return errs, warns
+
+
+def check_jobs(jobs: list[dict]) -> tuple[list[str], list[str]]:
+    errs = [e for j in jobs for e in check_job(j)]
+    seq_errs, warns = check_sequence(jobs)
+    return errs + seq_errs, warns

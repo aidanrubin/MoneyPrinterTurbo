@@ -14,6 +14,7 @@ Writes the shot list work order and a numbered contact sheet.
 
 import hashlib
 import json
+import math
 import os
 import random
 import re
@@ -384,8 +385,9 @@ GUEST_SLOTS = {
 def guest_layout(members: list[dict], shot: dict) -> list[dict]:
     """Pin crowd Guests to the plate's slots and named Guests to shot["guest_pos"]; drop extras with no slot."""
     plate = shot.get("plate", "")
-    slots = list(GUEST_SLOTS.get(plate, []))
     fixed = shot.get("guest_pos") or {}
+    # L6: a crowd slot never lands on a pinned character (802 and a crowd Guest stood 1.6 apart)
+    slots = [p for p in GUEST_SLOTS.get(plate, []) if all(math.dist(p, q[:2]) >= 3.0 for q in fixed.values())]
     out, k = [], 0
     for m in members:
         if m.get("uid") in fixed:
@@ -504,7 +506,9 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
             and not str(lead["who"]).startswith(("dog", "bg")):
         # v2 3a: on a locked camera the subject always has a looping action (Joe talks his line, others gesture)
         lead["act"] = "talk" if lead["who"] == "narrator_extra" else "talk_gesture"
-    talkers = sorted({a["who"] for a in actions if a["act"] in ("talk", "talk_gesture") and not str(a["who"]).startswith("bg")})
+    mute = {m["uid"] for m in members if m.get("id") == "guest"}  # Guests never speak: no lip flap, ever
+    talkers = sorted({a["who"] for a in actions if a["act"] in ("talk", "talk_gesture")
+                      and not str(a["who"]).startswith("bg") and a["who"] not in mute})
     if any(m["uid"] == "narrator_extra" for m in members) and FIRST_PERSON.search(shot.get("line") or ""):
         talkers = sorted(set(talkers) | {"narrator_extra"})  # Joe's own lines: his mouth flaps (v2 3c)
     talk_faces = {}
@@ -552,6 +556,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     for k in ("hide_tags", "show_tags", "wide_loc", "wide_target"):  # only when set: keeps old hashes
         if shot.get(k):
             job[k] = shot[k]
+    if episode.get("everyone_guest"):
+        job["guest_rev"] = 3  # hop arms, mute Guests, tag outline, capped fly start (Ep 11 self-check)
     if job["shot"] not in ("WIDE", "LOOP", "TOP-DOWN") and any(
             m.get("uid") == job.get("focus") and m.get("tag") is not None for m in job.get("cast", [])):
         job["tag_room"] = 2  # stage_shot frames a tagged Guest with room for the tag (changes the picture)
@@ -719,6 +725,12 @@ def run(ctx: dict) -> dict:
         jobs.append(job)
         if first_job is None:
             first_job = job
+    from app.cuberton import guards
+
+    g_errs, g_warns = guards.check_jobs([e["job"] for e in entries if e.get("job")])
+    stats["warnings"] += g_warns
+    if g_errs and not os.environ.get("CUBERTON_GATE") == "warn":
+        raise RuntimeError("pre-render guards failed (app/cuberton/LESSONS.md):\n  " + "\n  ".join(g_errs[:20]))
     if jobs:
         jobs_file = os.path.join(work, "render_jobs.json")
         with open(jobs_file, "w", encoding="utf-8") as f:

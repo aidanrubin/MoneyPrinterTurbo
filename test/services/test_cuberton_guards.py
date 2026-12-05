@@ -1,0 +1,58 @@
+"""Pre-render guards (app/cuberton/guards.py): each test is one lesson from app/cuberton/LESSONS.md."""
+
+import unittest
+
+from app.cuberton import guards
+
+
+def job(i, **kw):
+    base = {"index": i, "plate": {"id": "townhall_long"}, "shot": "MEDIUM", "focus": f"s{i}", "camera": "creep",
+            "sky_preset": "day", "cast": [], "talkers": []}
+    base.update(kw)
+    return base
+
+
+class GuardTests(unittest.TestCase):
+    def test_l2_guests_never_talk(self):
+        j = job(1, cast=[{"id": "guest", "uid": "guest0"}], talkers=["guest0"])
+        self.assertTrue(any(e.startswith("L2") for e in guards.check_job(j)))
+
+    def test_l6_guests_spaced_and_tags_unique(self):
+        j = job(1, cast=[{"id": "guest", "uid": "a", "pos": [0, 0, 0], "tag": "7"},
+                         {"id": "guest", "uid": "b", "pos": [1.6, 0, 0], "tag": "7"}])
+        errs = guards.check_job(j)
+        self.assertTrue(any("apart" in e for e in errs))
+        self.assertTrue(any("repeat" in e for e in errs))
+
+    def test_l11_same_setup_run(self):
+        jobs = [job(i, focus="g", shot="MEDIUM") for i in range(1, 4)]
+        errs, _ = guards.check_sequence(jobs)
+        self.assertTrue(any(e.startswith("L11") for e in errs))
+
+    def test_l11_locked_run(self):
+        jobs = [job(i, camera="locked") for i in range(1, 6)]
+        errs, _ = guards.check_sequence(jobs)
+        self.assertTrue(any("locked shots in a row" in e for e in errs))
+
+    def test_l3_one_fly(self):
+        errs, _ = guards.check_sequence([job(1, camera="fly"), job(2, camera="fly"), job(3)])
+        self.assertTrue(any(e.startswith("L3") for e in errs))
+
+    def test_l12_lone_light_flip(self):
+        errs, _ = guards.check_sequence([job(1), job(2, sky_preset="sunset"), job(3)])
+        self.assertTrue(any(e.startswith("L12") for e in errs))
+        errs, _ = guards.check_sequence([job(1), job(2), job(3, sky_preset="sunset")])
+        self.assertTrue(any(e.startswith("L12") for e in errs))
+
+    def test_night_beat_allowed(self):
+        errs, _ = guards.check_sequence([job(1), job(2, sky_preset="night"), job(3)])
+        self.assertFalse(any(e.startswith("L12") for e in errs))
+
+    def test_clean_plan_passes(self):
+        jobs = [job(1, camera="locked"), job(2), job(3, camera="locked", shot="CLOSE-UP"), job(4, camera="pull")]
+        errs, _ = guards.check_sequence(jobs)
+        self.assertEqual(errs, [])
+
+
+if __name__ == "__main__":
+    unittest.main()

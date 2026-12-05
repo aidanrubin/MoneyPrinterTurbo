@@ -1184,7 +1184,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         top_z += 0.1 * body_s
         tagged = {m.get("uid") for m in job.get("cast", []) if m.get("tag") is not None}
         if job.get("focus") in tagged and (not job.get("hide_tags") or job.get("focus") in job.get("show_tags", [])):
-            top_z += TAG_HEIGHT + 0.7  # a Guest's number tag is part of the subject: keep it inside the frame
+            top_z += TAG_HEIGHT + 2.3  # the tag is part of the subject: inside the frame even at the hop apex (G3)
         if os.environ.get("CUBERTON_CAM_DEBUG"):
             C.log(f"frame {focus_rig.name}: base {base_z:.2f} top {top_z:.2f} scale {body_s:.2f} face {face.z:.2f}")
 
@@ -1249,7 +1249,8 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         elif shot == "CLOSE-UP" and focus_rig is not None:
             # Head and shoulders, with headroom: chest line to just above the hat.
             lens = 40
-            loc, tgt = span_frame(flat, base_z + 2.1 * body_s, top_z + 0.45 * body_s, lens, min_span=3.4)
+            # gate G4 / FIX #12: chin well off the frame middle; eye line above centre (was chin at 50%)
+            loc, tgt = span_frame(flat, top_z - 2.25 * body_s, top_z + 0.55 * body_s, lens, min_span=2.6)
         elif shot in ("CLOSE-UP", "REACTION"):
             loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
         elif shot == "INSERT":
@@ -1397,7 +1398,7 @@ TAG_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", 
 TAG_HEIGHT = 0.95  # above the top of the head
 
 
-def _tag_text(name, body, coll, mat, offset=0.0, z=0.0, bevel=0.0):
+def _tag_text(name, body, coll, mat, offset=0.0, z=0.0, bevel=0.0, scale=1.0):
     cu = bpy.data.curves.new(name, "FONT")
     cu.body = body
     if os.path.isfile(TAG_FONT):
@@ -1409,6 +1410,7 @@ def _tag_text(name, body, coll, mat, offset=0.0, z=0.0, bevel=0.0):
     ob = bpy.data.objects.new(name, cu)
     ob.data.materials.append(mat)
     ob.location.z = z
+    ob.scale = (scale, scale * 1.08 if scale != 1.0 else 1.0, 1.0)  # the outline: a fatter black copy behind
     coll.objects.link(ob)
     return ob
 
@@ -1442,7 +1444,7 @@ def make_tag(uid, rig, value, cam, coll):
     r = root.constraints.new("COPY_ROTATION")
     r.target = cam
     parts = [_tag_frame(f"TAG_{uid}_out", coll, black, 0.07, -0.02), _tag_frame(f"TAG_{uid}_in", coll, white, 0.035)] \
-        if value == "" else [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.0, -0.14, bevel=0.06),
+        if value == "" else [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.0, -0.1, scale=1.16),
                              _tag_text(f"TAG_{uid}_in", value, coll, white)]
     for o in parts:
         o.parent = root
@@ -1503,6 +1505,85 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
         _hide_all(parts, f, False)
         _hide_all(parts, f + 3, True)
 
+def _in_frame(scene, cam, pt, margin=0.0):
+    p = world_to_camera_view(scene, cam, pt)
+    return p.z > 0 and margin <= p.x <= 1 - margin and margin <= p.y <= 1 - margin, p
+
+
+def _moving(rig) -> bool:
+    """Any pose-bone channel on this rig actually changes value over the shot."""
+    for fc in _fcurves(rig):
+        if fc.data_path.startswith(("pose.bones", "location", "rotation")) and len(fc.keyframe_points) >= 2:
+            vals = [k.co.y for k in fc.keyframe_points]
+            if max(vals) - min(vals) > 1e-3:
+                return True
+    return False
+
+
+def preflight(job, scene, cam, rigs, frames, report):
+    """Release-gate guards that run BEFORE any frame renders (app/cuberton/LESSONS.md). Each one exists because
+    an error shipped to review once; a failure stops the shot with the lesson id. CUBERTON_GATE=warn logs only."""
+    errs = []
+    samples = sorted({1, *range(1, frames + 1, max(1, frames // 8)), frames})
+    is_wide = job.get("shot") in ("WIDE", "LOOP", "TOP-DOWN")
+    tags = [o for o in bpy.data.objects if o.name.startswith("TAG_") and o.type == "EMPTY" and o.name != "TAG_joe"]
+    for f in samples:
+        scene.frame_set(f)
+        # L3 camera never leaves the dressed town (fly start 200 units out = half the frame empty void)
+        if (cam.matrix_world.translation - Vector(job.get("_center", (0, 0, 0)))).length > 85:
+            errs.append(f"L3 frame {f}: camera {round((cam.matrix_world.translation - Vector(job['_center'])).length)} "
+                        "units from the action (past the dressed town)")
+        # L8 a Guest's number tag is never cut by the frame edge (5% margin) unless the shot hides tags
+        if not is_wide:
+            for t in tags:
+                parts = [c for c in t.children if not c.hide_render]
+                if not parts:
+                    continue
+                inside, p = _in_frame(scene, cam, t.matrix_world.translation)
+                near = p.z > 0 and -0.05 <= p.x <= 1.05 and -0.05 <= p.y <= 1.05
+                if near and not inside and not (0.05 <= p.y <= 0.95 and 0.05 <= p.x <= 0.95):
+                    if 0.0 <= p.x <= 1.0 and p.y > 0.95:
+                        errs.append(f"L8 frame {f}: tag {t.name[4:]} cropped at the top (y {p.y:.2f})")
+        # L4 no limb crossing: the hands never swap sides (hop arms crossed through each other)
+        for uid, rig in rigs.items():
+            if rig.pose.bones.get("Forearm.L") is None or rig.pose.bones.get("Arm.L") is None:
+                continue
+            inv = rig.matrix_world.inverted()
+            lx = (inv @ (rig.matrix_world @ rig.pose.bones["Forearm.L"].tail)).x
+            rx = (inv @ (rig.matrix_world @ rig.pose.bones["Forearm.R"].tail)).x
+            l0 = (inv @ (rig.matrix_world @ rig.pose.bones["Arm.L"].head)).x
+            r0 = (inv @ (rig.matrix_world @ rig.pose.bones["Arm.R"].head)).x
+            if (l0 - r0) * (lx - rx) < 0 and A.idle_style(rig) != "crossed":  # folded arms are a pose, not a bug
+                errs.append(f"L4 frame {f}: {uid}'s hands cross over (arms through each other)")
+    scene.frame_set(1 + frames // 2)
+    for uid, rig in rigs.items():
+        vis, p = _in_frame(scene, cam, head_point(rig))
+        # L1 frozen bodies: every character in frame has a body action that moves (not just the camera)
+        if vis and not _moving(rig) and uid not in job.get("invisible", []):
+            errs.append(f"L1 {uid} is in frame with no moving body channel (frozen body)")
+        # L9 close-up framing: the subject's face sits above the frame middle (chin was at 50%)
+        tagged = any(m.get("uid") == uid and m.get("tag") is not None for m in job.get("cast", []))
+        limit = 0.70 if tagged else 0.58  # a tagged Guest's frame also holds the tag and the hop
+        if uid == job.get("focus") and job.get("shot") in ("CLOSE-UP", "REACTION") and vis and 1 - p.y > limit:
+            errs.append(f"L9 close-up on {uid}: face {1 - p.y:.2f} from the top (must be above {limit})")
+        # L7 stiff A-pose: a humanoid in frame never stands with both arms at the rest pose all shot
+        if vis and rig.pose.bones.get("Forearm.R") is not None:
+            arm_keys = [fc for fc in _fcurves(rig) if 'Arm.' in fc.data_path or 'Forearm.' in fc.data_path]
+            if not arm_keys and not rig.get("idle_style"):
+                errs.append(f"L7 {uid} has no arm pose or motion (stiff A-pose)")
+    # L10 the character a beat names is on screen: Joe must be in frame for his tag flicker
+    if job.get("joe_tag_flicker") is not None and "narrator_extra" in rigs:
+        if not _in_frame(scene, cam, head_point(rigs["narrator_extra"], top=True), 0.03)[0]:
+            errs.append("L10 Joe's head is out of frame on the beat whose picture is the tag over his head")
+    report["preflight"] = errs
+    if errs:
+        msg = "preflight failed (see app/cuberton/LESSONS.md):\n  " + "\n  ".join(errs[:12])
+        if os.environ.get("CUBERTON_GATE", "fail") == "warn":
+            C.log("WARNING " + msg)
+        else:
+            raise RuntimeError(msg)
+
+
 def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
     """One camera state per shot: locked (dead still), creep (linear push), pull (linear lens widen), track
     (follows the subject's travel), establish (an 8% kick over 9 f, then the creep) or fly (one accelerating
@@ -1542,6 +1623,11 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
                 m = 1.0 / (1.0 + CREEP_PER_S * (i30 - len(mult) + 1) / 30.0)
             u = max(0.0, min(1.0, (m - 1.0) / (m_max - 1.0)))
             d = (v_end * (1 - u) + v_high * u).normalized()
+            # Ep 11 check: an uncapped start sat ~200 units out, past the edge of the dressed town (half the frame
+            # was empty void); the flight now starts at most 60 units out, same easing
+            m_cap = max(1.0, 60.0 / max(d_end, 1e-3))
+            if m_max > m_cap and m > 1.0:
+                m = 1.0 + (m - 1.0) * (m_cap - 1.0) / (m_max - 1.0)
             cam_obj.location = tgt + d * d_end * m
             C.look_at(cam_obj, tgt)
             _key_cam(cam_obj, f, rot=True)
@@ -1956,7 +2042,9 @@ def render_job(job: dict) -> dict:
                             spans[cyc[k % 4]].append((f, f + step))
                     tracks += [(talk[0], spans[0]), (talk[1], spans[1])]
                     blink_until = 0  # the mouth is swapping already; a blink here would flash the other mouth
-                if uid == job.get("focus") and job.get("punch_at") is not None:  # v2 3d: shocked on the punch
+                if uid == job.get("focus") and job.get("punch_at") is not None \
+                        and member.get("id") not in ("guest", "narrator_extra"):  # v2 3d: shocked on the punch
+                    # (Guests keep their plain face; Joe stays deadpan: FIX #2, gate G5)
                     pf = 1 + int(round((pad + float(job["punch_at"])) * fps))
                     if pf < frames:
                         tracks = [(n, [(a, min(b, pf)) for a, b in r if a < pf]) for n, r in tracks]
@@ -2068,6 +2156,11 @@ def render_job(job: dict) -> dict:
             C.look_at(cam, hand_point(rig) + Vector((0, 0, -0.6)))
         report["hidden_head_outside"] = ok
         report["heads"][hid]["hidden"] = True
+
+    preflight(job, scene, cam, rigs, frames, report)
+    if os.environ.get("CUBERTON_PREFLIGHT_ONLY"):  # dry run: every guard on every shot, no frames
+        C.log(f"[cuberton] preflight PASS shot {job['index']}")
+        return report
 
     # Render.
     w, h = job["resolution"]
