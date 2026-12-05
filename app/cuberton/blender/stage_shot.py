@@ -1501,11 +1501,19 @@ def drop_crowd_tags(job, rigs, cam, frames):
              and o.name[4:] not in named and o.name != "TAG_joe"]
     bad = set()
     h_px = job.get("resolution", [1080, 1920])[1]
-    for f in sorted({1, *range(1, frames + 1, max(1, frames // 8)), frames}):
+    moving = any(any(fc.data_path == "location" for fc in _fcurves(r)) for r in rigs.values())
+    # reviewer (d): a travelling Guest can carry its tag to an edge or the caption band mid-shot, so with movers
+    # every frame is checked, not a sample
+    for f in (range(1, frames + 1) if moving else sorted({1, *range(1, frames + 1, max(1, frames // 8)), frames})):
         scene.frame_set(f)
         for t in roots:
             ok, p = _in_frame(scene, cam, t.matrix_world.translation)
             if not ok:
+                if p.z > 0 and -0.08 <= p.x <= 1.08 and -0.08 <= p.y <= 1.08:  # half out of frame: a cut tag
+                    bad.add(t)
+                continue
+            if not (0.05 <= p.x <= 0.95 and p.y <= 0.95):  # L8: 5% side and top margin
+                bad.add(t)
                 continue
             top = world_to_camera_view(scene, cam, t.matrix_world.translation + Vector((0, 0, 0.62)))
             if abs(top.y - p.y) * h_px * (1920 / max(1, h_px)) < 40:  # gate G11 / L25: under 40 px is a smudge
@@ -1733,6 +1741,56 @@ def preflight(job, scene, cam, rigs, frames, report):
                 for v, q in pos.items():
                     if v != u and (pos[u].xy - q.xy).length < TRAVEL_GAP - 0.4:
                         errs.append(f"L31 frame {f}: {u} walks into {v} ({(pos[u].xy - q.xy).length:.1f} apart)")
+        # L33 (gate a): a planted foot doesn't skate. For each mover, the lower foot's ground slide per frame
+        # while it is down; the mean is reported and fails above FOOT_SLIDE
+        report["foot_slide"] = {}
+        for u in movers:
+            rig = rigs[u]
+            bones = [rig.pose.bones.get(f"Shin.{k}") or rig.pose.bones.get(f"Leg.{k}") for k in ("L", "R")]
+            if None in bones:
+                continue
+            prev, slides = None, []
+            for f in range(1, frames + 1):
+                scene.frame_set(f)
+                feet = [rig.matrix_world @ b.tail for b in bones]
+                low = min(range(2), key=lambda i: feet[i].z)
+                ground = rig.matrix_world.translation.z
+                if prev is not None and prev[0] == low and feet[low].z < ground + 0.12:
+                    slides.append((feet[low].xy - prev[1]).length)
+                prev = (low, feet[low].xy.copy())
+            if slides:
+                mean = sum(slides) / len(slides)
+                report["foot_slide"][u] = round(mean, 4)
+                if mean > FOOT_SLIDE:
+                    errs.append(f"L33 {u}'s planted foot slides {mean:.3f} units a frame (max {FOOT_SLIDE})")
+        C.log(f"[cuberton] foot slide shot {job['index']}: {report['foot_slide']}")
+        # L32 (gate c): a moving Guest never crosses in front of the featured face for more than 3 frames
+        fr = rigs.get(job.get("focus"))
+        if fr is not None and job.get("focus") not in movers:
+            for u in movers:
+                run = worst = 0
+                for f in range(1, frames + 1):
+                    scene.frame_set(f)
+                    ok1, fp = _in_frame(scene, cam, head_point(fr))
+                    mp = world_to_camera_view(scene, cam, head_point(rigs[u], top=False) + Vector((0, 0, -0.8)))
+                    nearer = (rigs[u].matrix_world.translation - cam.matrix_world.translation).length < \
+                        (fr.matrix_world.translation - cam.matrix_world.translation).length
+                    run = run + 1 if ok1 and nearer and abs(mp.x - fp.x) < 0.08 and abs(mp.y - fp.y) < 0.15 else 0
+                    worst = max(worst, run)
+                if worst > 3:
+                    errs.append(f"L32 {u} crosses in front of {job['focus']}'s face for {worst} frames")
+        scene.frame_set(1 + frames // 2)
+    # L35 (Aidan): Joe never jumps with the Guests. His hips stay within JOE_LIFT of where they start, every frame.
+    joe = rigs.get("narrator_extra")
+    if joe is not None and joe.pose.bones.get("Hips") is not None:
+        zs = []
+        for f in range(1, frames + 1):
+            scene.frame_set(f)
+            zs.append((joe.matrix_world @ joe.pose.bones["Hips"].head).z)
+        report["joe_lift"] = round(max(zs) - zs[0], 3)
+        C.log(f"[cuberton] joe lift shot {job['index']}: {report['joe_lift']}")
+        if max(zs) - zs[0] > JOE_LIFT:
+            errs.append(f"L35 Joe leaves the ground ({max(zs) - zs[0]:.2f} units up): Joe never jumps with the Guests")
         scene.frame_set(1 + frames // 2)
     # L21 (gate A9): tag glyphs are clean: the black outline hugs the white digits, no stray stroke outside it
     dg = bpy.context.evaluated_depsgraph_get()
@@ -1906,6 +1964,8 @@ def _fcurves(idblock):
 
 
 TRAVEL_SPEED = {"hop_travel": 1.2, "wander": 1.6}  # units per second, as actions.py keys them
+JOE_LIFT = 0.25  # L35: a talk bob is ~0.05; any hop rises 1.4
+FOOT_SLIDE = 0.02  # units per frame at 30 fps (a 1.6 u/s walk with no foot plant slides ~0.053)
 TRAVEL_GAP = 1.8  # L31: two characters' centres never come closer than this while one of them travels
 
 
@@ -1928,11 +1988,51 @@ def _path_blocked(a: Vector, b: Vector) -> bool:
     return False
 
 
+def pin_feet(rig, f0, f1, shot=None):
+    """Gate (a): walk the root from the legs. Each frame the lower (planted) foot is pinned where it was, and the
+    root takes up the difference, so a walk never skates. The net travel follows the gait."""
+    scene = bpy.context.scene
+    bones = [rig.pose.bones.get(f"Shin.{k}") or rig.pose.bones.get(f"Leg.{k}") for k in ("L", "R")]
+    if None in bones:
+        return
+    prev = None
+    start_loc = rig.location.copy()
+    for f in range(f0, f1 + 1):
+        scene.frame_set(f)
+        feet = [rig.matrix_world @ b.tail for b in bones]
+        low = min(range(2), key=lambda i: feet[i].z)
+        if prev is not None and prev[0] == low:
+            d = prev[1] - feet[low].xy
+            rig.location.x += d.x
+            rig.location.y += d.y
+            bpy.context.view_layer.update()
+            feet[low] = rig.matrix_world @ bones[low].tail
+        rig.keyframe_insert("location", frame=f)
+        prev = (low, feet[low].xy.copy())
+    moved = rig.location - start_loc
+    fwd = rig.matrix_world.to_3x3() @ Vector((0, -1, 0))
+    C.log(f"[cuberton] pin_feet shot {shot} {rig.name}: moved {moved.length:.2f} (facing dot {moved.normalized().dot(fwd.normalized()) if moved.length > 1e-3 else 0:.2f})")
+
+
+def _blocks_view(p: Vector, cam: Vector, focus: Vector, lateral=1.6) -> bool:
+    """p stands between the camera and the focus character, within `lateral` units of the line of sight."""
+    d = (focus - cam).xy
+    if d.length < 1e-3:
+        return False
+    u = (p - cam).xy.dot(d) / d.length_squared
+    if not 0.0 < u < 1.0:
+        return False
+    return ((p - cam).xy - d * u).length < lateral
+
+
 def plan_travel(job, rigs, pad, fps):
     """Crowd Guests that move around (hop_travel, wander) get a clear straight path: no wall in the way and no
     other character within TRAVEL_GAP at any moment. A blocked mover turns round; if that is blocked too it
     hops in place. Runs before the actions are keyed, so the keys follow the final facing."""
     tracks = []  # (start xy, end xy, t0, t1) of accepted movers; everyone else stands where placed
+    fr = rigs.get(job.get("focus"))
+    focus_p = fr.location.copy() if fr is not None else None
+    cam_p = Vector(job.get("wide_loc") or job["plate"]["loc"]) if focus_p is not None else None
     movers = [a for a in job.get("actions", []) if a["act"] in TRAVEL_SPEED and a["who"] in rigs]
     still = [r.location.copy() for u, r in rigs.items() if u not in {a["who"] for a in movers}]
     for act in movers:
@@ -1948,14 +2048,16 @@ def plan_travel(job, rigs, pad, fps):
                 continue
             fwd.normalize()
             a = rig.location.copy()
-            b = a + fwd * TRAVEL_SPEED[act["act"]] * (t1 - t0)
-            clear = not _path_blocked(a + Vector((0, 0, 1.0)), b + Vector((0, 0, 1.0)))
+            b = a + fwd * TRAVEL_SPEED[act["act"]] * (t1 - t0 + 0.6)  # + one hop: the last hop can finish late
+            clear = not any(_path_blocked(a + Vector((0, 0, h)), b + Vector((0, 0, h))) for h in (0.35, 1.0))
             for k in range(11):
                 if not clear:
                     break
                 p = a.lerp(b, k / 10)
                 t = t0 + (t1 - t0) * k / 10
                 if any((p.xy - q.xy).length < TRAVEL_GAP for q in still):
+                    clear = False
+                if cam_p is not None and _blocks_view(p, cam_p, focus_p):  # gate (c): never across a featured face
                     clear = False
                 for (sa, sb, u0, u1) in tracks:
                     tt = min(1.0, max(0.0, (t - u0) / max(1e-3, u1 - u0)))
@@ -2283,6 +2385,9 @@ def render_job(job: dict) -> dict:
                 seed=job["index"] * 31 + len(act["who"]))
         if act["act"] == "sit" and "_seat_top" in rig:
             fit_on_seat(rig, rig["_seat_top"], f_start + 1)
+    for u, rig in rigs.items():
+        if "pin_walk" in rig:
+            pin_feet(rig, *rig["pin_walk"], job.get("index"))
     for member in job["cast"]:
         uid = member.get("uid", member["id"])
         expr = job.get("expressions", {}).get(uid, member.get("expression", "neutral"))

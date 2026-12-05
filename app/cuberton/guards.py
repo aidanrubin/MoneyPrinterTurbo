@@ -43,6 +43,10 @@ def check_job(job: dict) -> list[str]:
 
     if render.fast_motion(job) and "minterpolate" in render._to30(job):
         errs.append(f"L23 shot {job.get('index')}: optical-flow interpolation on a shot with fast motion (ghosting)")
+    # L35 (Aidan): Joe never jumps with the Guests (the opening and one more shot had him hopping)
+    for a in job.get("actions", []):
+        if a.get("who") == "narrator_extra" and a.get("act") in ("jump", "hop", "circle_jump", "hop_travel", "cheer"):
+            errs.append(f"L35 shot {job.get('index')}: Joe has '{a['act']}' (Joe never jumps with the Guests)")
     # L27: fast limbs plus a moving camera at 15 fps judder when doubled; the move must be flat (2D) or 30 fps
     if render.fast_motion(job) and int(job.get("fps", 30)) < 30 and job.get("camera") in render.MOVING_CAMERAS \
             and not job.get("flat_move"):

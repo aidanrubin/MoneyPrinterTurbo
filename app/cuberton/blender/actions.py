@@ -143,13 +143,23 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
             _hold(rig, b, start, end)
     elif a in ("walk_cycle", "run"):
         period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
-        sw = 30 if a == "walk_cycle" else 45
+        speed = 1.6 if a == "walk_cycle" else 3.2
+        # gate (a) sliding feet: the leg swing covers the ground the root travels in each half cycle
+        # (stride 2 * leg * sin(swing) = speed * period / 2), so a planted foot stays put instead of skating
+        leg_b = rig.pose.bones.get("Leg.L")
+        leg = (leg_b.bone.head_local.z * rig.scale.z) if leg_b is not None else 1.0
+        sw = math.degrees(math.asin(min(0.7, speed * period / 2 / (2 * max(0.3, leg)))))
         _loop(rig, "Leg.L", start, end, period, [{"x": sw}, {"x": -sw}], fps)
         _loop(rig, "Leg.R", start, end, period, [{"x": -sw}, {"x": sw}], fps)
+        if rig.pose.bones.get("Shin.L") is not None:  # the swinging leg lifts its foot (knee bend), the other plants
+            _loop(rig, "Shin.L", start, end, period, [{"x": 0}, {"x": 45}, {"x": 0}, {"x": 0}], fps)
+            _loop(rig, "Shin.R", start, end, period, [{"x": 0}, {"x": 0}, {"x": 0}, {"x": 45}], fps)
         _loop(rig, "Arm.L", start, end, period, [{"x": -sw * 0.8}, {"x": sw * 0.8}], fps)
         _loop(rig, "Arm.R", start, end, period, [{"x": sw * 0.8}, {"x": -sw * 0.8}], fps)
+        if act == "wander":  # gate (a): stage_shot.pin_feet moves the root from the planted foot, so no skating
+            rig["pin_walk"] = (start, end)
+            return _stepped(rig)
         # Move along the rig's own right-to-left line (screen left from the camera's view).
-        speed = 1.6 if a == "walk_cycle" else 3.2
         loc0 = rig.location.copy()
         rig.keyframe_insert("location", frame=start)
         import mathutils
@@ -189,6 +199,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         period = int(round((0.6 if a == "circle_jump" else 0.55) * fps))
         f = start + rnd.randint(0, period - 1)  # crowds never hop in lockstep
         turn = 0.0
+        airs = []  # (lift-off, landing) frames: a travelling hop moves only while its feet are off the ground
         while f <= end:
             up, top, down = f + max(1, period // 6), f + period // 2, f + period - 1
             # Ep 11 check: the apex arms swung inward and crossed through each other in front of the chest.
@@ -205,14 +216,26 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
                     _key_rot(rig, "Hips", fr, y=turn + 180.0 * (fr - f) / period)
             if a == "circle_jump":
                 turn += 180.0
+            airs.append((up, down))
             f += period
-        if travel:  # hops forward the way the Guest faces, about 1.2 units a second
+        if travel:  # hops forward the way the Guest faces, ~1.2 units a second, feet planted between hops
             import mathutils
 
             loc0 = rig.location.copy()
+            step = rig.matrix_world.to_3x3() @ mathutils.Vector((0, -1, 0)) * 1.2 * period / fps
+            pos = loc0.copy()
+            rig.location = pos
             rig.keyframe_insert("location", frame=start)
-            rig.location = loc0 + rig.matrix_world.to_3x3() @ mathutils.Vector((0, -1, 0)) * 1.2 * (end - start) / fps
-            rig.keyframe_insert("location", frame=end)
+            for up, down in airs:
+                if up > end:
+                    break
+                if down - up < 3:
+                    continue
+                rig.location = pos
+                rig.keyframe_insert("location", frame=max(start, up + 1))  # moves only once both feet are up
+                pos = pos + step
+                rig.location = pos
+                rig.keyframe_insert("location", frame=down - 1)
             rig.location = loc0
     elif a == "sit_still":  # the no-number Guest: sits on the mat, perfectly still but for one breath
         _hold(rig, "Leg.L", start, end, x=-90)

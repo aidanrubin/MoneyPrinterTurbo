@@ -463,7 +463,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
                 actions.append({"who": m["uid"], "act": act, "start": 0, "end": dur})
         if m["id"] == "narrator_extra":  # L1/L7: Joe never freezes or bounces with the crowd; he stands and talks
             for a in actions:
-                if a["who"] == m["uid"] and a["act"] in ("idle_still", "jump", "hop", "circle_jump", "stare"):
+                if a["who"] == m["uid"] and a["act"] in ("idle_still", "jump", "hop", "circle_jump", "stare", "hop_travel",
+                                                               "wander", "cheer"):
                     a["act"] = "idle" if a["act"] == "idle_still" else "talk"
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
@@ -882,6 +883,10 @@ def run(ctx: dict) -> dict:
     from app.cuberton import guards
 
     g_errs, g_warns = guards.check_jobs([e["job"] for e in entries if e.get("job")])
+    if not preview:  # L36 (Aidan): 15 fps zooms looked glitchy; a final draws every frame, camera moves included
+        slow = [e["index"] for e in entries if e.get("job") and int(e["job"]["fps"]) < FPS]
+        if slow:
+            g_errs.append(f"L36 shots {slow[:8]} render below {FPS} fps in a final (set [cuberton] render_fps = 30)")
     stats["warnings"] += g_warns
     if g_errs and not os.environ.get("CUBERTON_GATE") == "warn":
         raise RuntimeError("pre-render guards failed (app/cuberton/LESSONS.md):\n  " + "\n  ".join(g_errs[:20]))

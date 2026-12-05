@@ -52,6 +52,10 @@ class GuardTests(unittest.TestCase):
                 f.write("old")
             self.assertFalse(render.plate_fresh(j))
 
+    def test_l35_joe_never_jumps(self):
+        j = job(1, actions=[{"who": "narrator_extra", "act": "hop"}])
+        self.assertTrue(any(e.startswith("L35") for e in guards.check_job(j)))
+
     def test_l11_same_setup_run(self):
         jobs = [job(i, focus="g", shot="MEDIUM") for i in range(1, 4)]
         errs, _ = guards.check_sequence(jobs)
