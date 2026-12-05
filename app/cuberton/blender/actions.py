@@ -20,7 +20,7 @@ ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
                 "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
-                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still")
+                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still", "slow_look_up")
 
 
 # Per-character idle poses (review 3: nobody stands in the same stiff pose). Bone: (x, y, z) degrees; the
@@ -163,6 +163,12 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=28)
         _key_rot(rig, "Head", end, x=28)
+    elif a == "slow_look_up":  # beat 20: a slow 3 s tilt up, past Joe's face to the space above his head
+        _key_rot(rig, "Head", start)
+        mid = start + int(1.4 * fps)
+        _key_rot(rig, "Head", mid, x=-14, z=-8)
+        _key_rot(rig, "Head", start + int(3.0 * fps), x=-34, z=-14)
+        _key_rot(rig, "Head", end, x=-34, z=-14)
     elif a == "look_up":
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=-22)

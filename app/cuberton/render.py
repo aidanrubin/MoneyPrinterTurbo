@@ -524,7 +524,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "plate": {"id": plate_id, "loc": cam["loc"], "target": cam["target"], "lens": cam["lens"]},
         "shot": shot.get("shot") or "WIDE", "fps": fps, "frames": frames, "pad_seconds": pad,
         "content_seconds": dur, "cast": members, "focus": focus, "other": other, "actions": actions,
-        "expressions": expressions, "props": props, "hidden": hidden, "invisible": list(shot.get("invisible", [])),
+        "expressions": expressions, "props": props, "hidden": hidden,
         "percentages": bible.raw.get("percentages", {}),
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"), "snap_zoom": bool(shot.get("snap_zoom")),
         "camera": camera, "punch_at": shot.get("punch_at"), "talkers": talkers, "talk_faces": talk_faces,
@@ -548,6 +548,13 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     for k in ("camera_offset", "lens_override", "actions", "focus", "shake_at"):
         if k in ov:
             job[k] = ov[k]
+    job["invisible"] = list(shot.get("invisible", []))
+    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target"):  # only when set: keeps old hashes
+        if shot.get(k):
+            job[k] = shot[k]
+    if job["shot"] not in ("WIDE", "LOOP", "TOP-DOWN") and any(
+            m.get("uid") == job.get("focus") and m.get("tag") is not None for m in job.get("cast", [])):
+        job["tag_room"] = 2  # stage_shot frames a tagged Guest with room for the tag (changes the picture)
     key = json.dumps({k: v for k, v in job.items() if k not in ("set_blend",)}, sort_keys=True, default=str)
     job["hash"] = hashlib.sha1(key.encode()).hexdigest()[:16]
     job["out_dir"] = os.path.join(settings.resolve_path("storage/cuberton/cache"), job["hash"])

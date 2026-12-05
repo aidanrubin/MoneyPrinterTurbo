@@ -1182,6 +1182,9 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         base_z, top_z = rig_bounds(focus_rig)
         body_s = max(0.2, (top_z - base_z) / 5.6)  # 1.0 for a full-size R6 with hair (feet to hair top about 5.6)
         top_z += 0.1 * body_s
+        tagged = {m.get("uid") for m in job.get("cast", []) if m.get("tag") is not None}
+        if job.get("focus") in tagged and (not job.get("hide_tags") or job.get("focus") in job.get("show_tags", [])):
+            top_z += TAG_HEIGHT + 0.7  # a Guest's number tag is part of the subject: keep it inside the frame
         if os.environ.get("CUBERTON_CAM_DEBUG"):
             C.log(f"frame {focus_rig.name}: base {base_z:.2f} top {top_z:.2f} scale {body_s:.2f} face {face.z:.2f}")
 
@@ -1462,6 +1465,8 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
             if o.type == "MESH":
                 bpy.data.objects.remove(o, do_unlink=True)
     members = [m for m in job["cast"] if m.get("tag") is not None and m.get("uid", m["id"]) not in gone]
+    if job.get("hide_tags"):  # review: a close-up that isn't about the number shows no tag (no half-cropped tags)
+        members = [m for m in members if m.get("uid") in job.get("show_tags", [])]
     flick = job.get("joe_tag_flicker")
     if not members and flick is None and job.get("poof_all_at") is None:
         return

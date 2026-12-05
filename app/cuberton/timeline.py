@@ -127,7 +127,9 @@ def paced_shots(beat: dict, length: float, pace: float) -> list[dict]:
         for m in range(n - 1):
             options = [t for t in COVERAGE[s["shot"]] if t != prev]
             t = options[m % len(options)]
-            out.append(dict(s, shot=t, auto_cut=True, cut_of=s["shot"]))
+            # M8.3: one fly-through per episode, and a pull is a single reveal: coverage cuts creep instead
+            cam = "creep" if s.get("camera") in ("fly", "pull") else s.get("camera")
+            out.append(dict(s, shot=t, auto_cut=True, cut_of=s["shot"], **({"camera": cam} if cam else {})))
             prev = t
     return out
 
