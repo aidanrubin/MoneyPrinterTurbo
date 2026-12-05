@@ -886,6 +886,16 @@ def make(prompt_path: str, from_stage: str | None = None, stop_at: str | None = 
     except UnknownPlace as e:
         path = place_request(e.place, fields)
         raise NeedsApproval(f"{e}. Wrote {path}: build the set (Paste 13 'add set'), approve it, then run --make again.") from e
+    plan_path = re.sub(r"\.md$", ".shots.json", prompt_path)
+    if plan_path != prompt_path and os.path.exists(plan_path):
+        with open(plan_path, encoding="utf-8") as f:
+            plan = json.load(f)
+        episode.update(plan.get("episode", {}))
+        for beat in episode["beats"]:
+            shots = plan.get("beats", {}).get(str(beat["id"]))
+            if shots is not None:
+                beat["shots"] = [dict(s) for s in shots]
+        warnings.append(f"hand shot plan applied: {os.path.basename(plan_path)}")
     fails, warns = format_checks(episode)
     warnings += warns + lore_conflicts(episode)
     if fails:

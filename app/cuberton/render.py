@@ -354,6 +354,36 @@ def fly_schedule(fps: int) -> dict:
     return {"mult": [round(x, 4) for x in mult], "lines": [fast[0] / 30.0, (fast[-1] + 1) / 30.0]}
 
 
+# Everyone Is a Guest: crowd slots per plate, front to back, staggered and at least 3 units apart so arms
+# and number tags never overlap (test render 1: a 2-unit grid crossed arms and stacked tags into "54274").
+GUEST_SLOTS = {
+    "townhall_long": [(x + (0.0 if r % 2 else 1.5) + ((i * 7 + r * 3) % 5 - 2) * 0.15, 4.0 + 3.2 * r)
+                      for r in range(5) for i, x in enumerate((-6.0, -3.0, 0.0, 3.0, 6.0) if r % 2 else (-4.5, -1.5, 1.5, 4.5))],
+    "narrator_house": [(-6.6, 1.0), (1.6, 1.9), (-6.2, -3.0), (5.0, -3.6), (6.8, -1.2), (-0.6, -5.6), (3.2, -6.0)],
+}
+
+
+def guest_layout(members: list[dict], shot: dict) -> list[dict]:
+    """Pin crowd Guests to the plate's slots and named Guests to shot["guest_pos"]; drop extras with no slot."""
+    plate = shot.get("plate", "")
+    slots = list(GUEST_SLOTS.get(plate, []))
+    fixed = shot.get("guest_pos") or {}
+    out, k = [], 0
+    for m in members:
+        if m.get("uid") in fixed:
+            m = dict(m, pos=list(fixed[m["uid"]]))
+            m.pop("background", None)
+        elif m.get("id") == "guest" and not str(m.get("uid", "")).startswith("g_") and slots:
+            if k >= len(slots):
+                continue
+            x, y = slots[k]
+            k += 1
+            m = dict(m, pos=[x, y, 0.0])
+            m.pop("background", None)
+        out.append(m)
+    return out
+
+
 def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overrides: dict, registry_chars: dict) -> dict:
     from app.cuberton.blender.plates import PLATE_CAMERAS
 
@@ -412,6 +442,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
                 m["yaw"] = 90 if (shot["index"] + j) % 2 else -90
             actions.append({"who": m["uid"], "act": act, "start": 0.0, "end": dur})
         members = members + bg
+    if episode.get("everyone_guest"):
+        members = guest_layout(members, shot)
     expressions = dict(shot.get("expressions", {}))
     for a in actions:
         if a["act"] == "sleep":
@@ -474,7 +506,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "plate": {"id": plate_id, "loc": cam["loc"], "target": cam["target"], "lens": cam["lens"]},
         "shot": shot.get("shot") or "WIDE", "fps": fps, "frames": frames, "pad_seconds": pad,
         "content_seconds": dur, "cast": members, "focus": focus, "other": other, "actions": actions,
-        "expressions": expressions, "props": props, "hidden": hidden,
+        "expressions": expressions, "props": props, "hidden": hidden, "invisible": list(shot.get("invisible", [])),
         "percentages": bible.raw.get("percentages", {}),
         "shake_at": shot.get("shake_at"), "clock_click": shot.get("clock_click"), "snap_zoom": bool(shot.get("snap_zoom")),
         "camera": camera, "punch_at": shot.get("punch_at"), "talkers": talkers, "talk_faces": talk_faces,

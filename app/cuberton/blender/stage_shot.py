@@ -1205,7 +1205,14 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         lens = job["plate"].get("lens", 24)
         moves = []
         if shot in ("WIDE", "LOOP"):
-            loc, tgt = P, T
+            # a far plate target (townhall_long looks 150 units up the street) made clear_camera walk the
+            # camera back from the far end into a shop wall; aim at a point 24 units ahead instead
+            d_pt = T - P
+            loc, tgt = P, (P + d_pt.normalized() * min(d_pt.length, 24.0)) if d_pt.length > 1e-3 else T
+            if job.get("wide_target"):
+                tgt = Vector(job["wide_target"])
+            if job.get("wide_loc"):
+                loc = Vector(job["wide_loc"])
         elif shot == "MEDIUM" and focus_rig is not None and len(group) >= 2 and _is_crowd_rig(focus_rig):
             # review 5: a group of townsfolk, mid-thigh up, slightly low, every head in frame
             lens = 32
@@ -1444,7 +1451,11 @@ def _hide_all(objs, frame, hidden):
 
 
 def guest_extras(job, rigs, colls, cam, frames, fps, pad):
-    members = [m for m in job["cast"] if m.get("tag") is not None]
+    gone = set(job.get("invisible") or [])  # framed like the shot before, but not there (beat 12: the empty mat)
+    for uid in gone:
+        for o in colls.get(uid).all_objects if uid in colls else []:
+            o.hide_render = True
+    members = [m for m in job["cast"] if m.get("tag") is not None and m.get("uid", m["id"]) not in gone]
     flick = job.get("joe_tag_flicker")
     if not members and flick is None and job.get("poof_all_at") is None:
         return
@@ -1772,7 +1783,7 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
         world.translation = hand + Vector((0, -0.45, -0.05))
         obj.matrix_world = world
     else:
-        anchor = Vector(job.get("_center", (0, 0, 0)))
+        anchor = Vector((0, 0, 0)) if spec.get("abs") else Vector(job.get("_center", (0, 0, 0)))
         obj.location = anchor + loc
     t_off = pad
     if spec.get("pop") is not None:

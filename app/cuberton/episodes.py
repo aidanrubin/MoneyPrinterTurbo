@@ -215,6 +215,8 @@ def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
             if problem:
                 fail(f"{slabel}: {problem}")
             for c in shot.get("cast", []):
+                if ep.get("everyone_guest") and (c == "guests" or str(c).startswith("guest#")):
+                    continue  # numbered Guest instances of the one approved guest model (render.cast_members)
                 if c not in known_cast:
                     fail(f"{slabel}: unknown cast id {c!r} (not in the town bible)")
                 if c in beat.get("cast_hidden", []) and not beat.get("hands_only"):

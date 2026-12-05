@@ -7,5 +7,5 @@ Personality: silent, bouncy, curious
 Lives or works: appears each morning, gone at midnight
 Recurring: yes
 First episode: Everyone Is a Guest
-Change: v4 reviewer fixes: more contrast (skin #B4B8BE, shirt #8E9298)
-Spec: {"kind": "townsperson", "skin": "#B4B8BE", "shirt": "#8E9298", "pants": "#1E1F24", "hat": "none", "hair": "none", "face": "flat", "torso": "tshirt", "legs": "pants", "signature_color": "#8E9298", "r15": {"hair": "none", "hair_color": "#B4B8BE", "layer": "none", "shirt": "#8E9298", "pants_kind": "fabric", "pants": "#1E1F24", "shoes": "#1E1F24"}}
+Change: v5 Aidan: white face and head
+Spec: {"kind": "townsperson", "skin": "#F4F4F4", "shirt": "#8E9298", "pants": "#1E1F24", "hat": "none", "hair": "none", "face": "flat", "torso": "tshirt", "legs": "pants", "signature_color": "#8E9298", "r15": {"hair": "none", "hair_color": "#F4F4F4", "layer": "none", "shirt": "#8E9298", "pants_kind": "fabric", "pants": "#1E1F24", "shoes": "#1E1F24"}}
