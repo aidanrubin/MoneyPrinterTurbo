@@ -31,6 +31,14 @@ class GuardTests(unittest.TestCase):
         self.assertNotIn("minterpolate", render._to30(j))
         self.assertFalse(any(e.startswith("L23") for e in guards.check_job(j)))
 
+    def test_l27_hop_with_moving_camera_is_flat_move(self):
+        from app.cuberton import render
+        j = job(1, camera="creep", fps=15, frames=24, pad_seconds=0, actions=[{"who": "a", "act": "hop"}])
+        self.assertTrue(render.flat_move_needed(j))
+        j["flat_move"] = True
+        self.assertIn("eval=frame", render.flat_move_vf(j))
+        self.assertFalse(render.flat_move_needed(job(2, camera="locked", fps=15, actions=[{"act": "hop"}])))
+
     def test_l11_same_setup_run(self):
         jobs = [job(i, focus="g", shot="MEDIUM") for i in range(1, 4)]
         errs, _ = guards.check_sequence(jobs)

@@ -1580,6 +1580,10 @@ def preflight(job, scene, cam, rigs, frames, report):
     errs = []
     samples = sorted({1, *range(1, frames + 1, max(1, frames // 8)), frames})
     is_wide = job.get("shot") in ("WIDE", "LOOP", "TOP-DOWN")
+    # L27: a flat move crops the rendered frame in the comp by up to zmax, so edge checks add that crop
+    total_s = max(1, frames - 1) / float(job.get("fps", 15))
+    zmax = (1.0 + (PULL_PER_S if job.get("camera") == "pull" else CREEP_PER_S) * total_s) if job.get("flat_move") else 1.0
+    crop = (1.0 - 1.0 / zmax) / 2
     tags = [o for o in bpy.data.objects if o.name.startswith("TAG_") and o.type == "EMPTY" and o.name != "TAG_joe"]
     for f in samples:
         scene.frame_set(f)
@@ -1595,8 +1599,8 @@ def preflight(job, scene, cam, rigs, frames, report):
                     continue
                 inside, p = _in_frame(scene, cam, t.matrix_world.translation)
                 near = p.z > 0 and -0.05 <= p.x <= 1.05 and -0.05 <= p.y <= 1.05
-                if near and not inside and not (0.05 <= p.y <= 0.95 and 0.05 <= p.x <= 0.95):
-                    if 0.0 <= p.x <= 1.0 and p.y > 0.95:
+                if near and (not inside or crop > 0) and not (0.05 + crop <= p.y <= 0.95 - crop and 0.05 <= p.x <= 0.95):
+                    if 0.0 <= p.x <= 1.0 and p.y > 0.95 - crop:
                         errs.append(f"L8 frame {f}: tag {t.name[4:]} cropped at the top (y {p.y:.2f})")
         for t in tags:  # L19 (gate A3): a tag never sits on the caption band or over a face
             if not any(not c.hide_render for c in t.children):
@@ -1622,7 +1626,7 @@ def preflight(job, scene, cam, rigs, frames, report):
             if job.get("shot") not in ("CLOSE-UP", "REACTION", "INSERT", "PULL-BACK REVEAL"):  # tight by design
                 pts += [fr.matrix_world @ fr.pose.bones[b].head for b in ("Arm.L", "Arm.R")]
             xs = [world_to_camera_view(scene, cam, q).x for q in pts]
-            if _in_frame(scene, cam, pts[0])[0] and (min(xs) < 0.05 or max(xs) > 0.95):
+            if _in_frame(scene, cam, pts[0])[0] and (min(xs) < 0.05 + crop or max(xs) > 0.95 - crop):
                 errs.append(f"L26 frame {f}: focus {job['focus']} touches the side edge (x {min(xs):.2f}-{max(xs):.2f})")
         # L4 no limb crossing: the hands never swap sides (hop arms crossed through each other)
         for uid, rig in rigs.items():
@@ -1765,6 +1769,15 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
             _key_cam(cam_obj, f)
         scene.frame_set(1)
         _interp(cam_obj)
+        return
+    if job.get("flat_move") and mode in ("creep", "pull"):
+        # L27: the comp scales the frame at 30 fps (render.flat_move_vf); Blender holds the move's widest framing
+        if mode == "pull":
+            cam_obj.data.lens = lens0 / (1.0 + PULL_PER_S * (end_f - 1) / fps)
+        else:
+            cam_obj.location = creep_loc(1)
+        _key_cam(cam_obj, 1)
+        job["_punch_frame"] = punch_f
         return
     if mode == "pull":  # opens on the planned framing (no cropped heads) and widens linearly from there
         _key_cam(cam_obj, 1)

@@ -568,6 +568,12 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     if job["shot"] not in ("WIDE", "LOOP", "TOP-DOWN") and any(
             m.get("uid") == job.get("focus") and m.get("tag") is not None for m in job.get("cast", [])):
         job["tag_room"] = 2  # stage_shot frames a tagged Guest with room for the tag (changes the picture)
+    if int(job["fps"]) < FPS and job.get("camera") in ("fly", "track", "establish") and fast_motion(job):
+        # L27: a fly/track can't be a flat 2D scale; render this one shot at the full 30 fps instead
+        job["frames"] = int(round(job["frames"] * FPS / job["fps"]))
+        job["fps"] = FPS
+    if flat_move_needed(job):
+        job["flat_move"] = True  # L27: Blender holds the camera, the comp does the push at 30 fps
     key = json.dumps({k: v for k, v in job.items() if k not in ("set_blend",)}, sort_keys=True, default=str)
     job["hash"] = hashlib.sha1(key.encode()).hexdigest()[:16]
     job["out_dir"] = os.path.join(settings.resolve_path("storage/cuberton/cache"), job["hash"])
@@ -602,6 +608,34 @@ def fast_motion(job: dict) -> bool:
     return any(a.get("act") in FAST_ACTS for a in job.get("actions", []))
 
 
+CREEP_PER_S, PULL_PER_S = 0.05, 0.06  # keep equal to stage_shot.py's
+
+
+def flat_move_needed(job: dict) -> bool:
+    """L27 (reviewer, G8 follow-up): a hop shot can't use optical flow (ghost limbs, L23), and plain doubling
+    makes a moving 15 fps camera judder (FIX #4). So on those shots the camera move becomes a 2D scale in the
+    30 fps comp, like the punch zoom: smooth push, and the hops keep their clean 15 fps frames."""
+    return int(job.get("fps", FPS)) < FPS and job.get("camera") in ("creep", "pull") and fast_motion(job)
+
+
+def flat_move_vf(job: dict) -> str:
+    """The creep (5%/s scale up, stopping at a punch) or pull (lens widen from the planned framing) as a
+    per-frame 2D scale. Blender renders the shot's first creep frame or the pull's widest lens."""
+    if not job.get("flat_move"):
+        return ""
+    total = max(1, int(job["frames"]) - 1) / float(job["fps"])
+    if job.get("camera") == "pull":
+        z0 = 1.0 + PULL_PER_S * total  # lens(t) / lens_end, linear in t like the Blender lens keys
+        z = f"({z0:.5f}-{z0 - 1:.5f}*min(t,{total:.4f})/{total:.4f})"
+    else:
+        stop = total
+        if job.get("punch_at") is not None:
+            stop = min(total, float(job.get("pad_seconds", 0)) + float(job["punch_at"]))
+        z = f"(1+{CREEP_PER_S}*min(t,{stop:.4f}))"
+    return (f",scale=w='trunc({WIDTH}*{z}/2)*2':h='trunc({HEIGHT}*{z}/2)*2':eval=frame:flags=bicubic,"
+            f"crop={WIDTH}:{HEIGHT}")
+
+
 def _to30(job: dict) -> str:
     """Review 4: 15 fps renders made every camera move stutter (each frame shown twice). Moving-camera shots
     get motion-compensated in-between frames (ffmpeg minterpolate, on the small render before upscaling)."""
@@ -615,7 +649,7 @@ def _to30(job: dict) -> str:
 def encode(job: dict, out_mp4: str) -> str:
     """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
     pattern = os.path.join(job["out_dir"], "f%04d.png")
-    vf = f"{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)},format=yuv420p"
+    vf = f"{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{flat_move_vf(job)}{punch_vf(job)},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     if job.get("speed_lines") or job.get("bursts"):
@@ -623,7 +657,7 @@ def encode(job: dict, out_mp4: str) -> str:
 
         cache = os.path.dirname(job["out_dir"])
         pad = float(job.get("pad_seconds", 0))
-        inputs, chain, last = [], [f"[0:v]{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{punch_vf(job)}[v0]"], "v0"
+        inputs, chain, last = [], [f"[0:v]{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{flat_move_vf(job)}{punch_vf(job)}[v0]"], "v0"
         if job.get("speed_lines"):
             sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
             t0 = pad + float(job.get("speed_lines_from", 0.0))
