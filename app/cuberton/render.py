@@ -574,6 +574,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         job["fps"] = FPS
     if flat_move_needed(job):
         job["flat_move"] = True  # L27: Blender holds the camera, the comp does the push at 30 fps
+        z = flat_move_zmax(job)  # reviewer: render the extra pixels so the end of the move is 1:1, not upscaled
+        job["resolution"] = [int(r * z) // 2 * 2 for r in job["resolution"]]
     key = json.dumps({k: v for k, v in job.items() if k not in ("set_blend",)}, sort_keys=True, default=str)
     job["hash"] = hashlib.sha1(key.encode()).hexdigest()[:16]
     job["out_dir"] = os.path.join(settings.resolve_path("storage/cuberton/cache"), job["hash"])
@@ -618,6 +620,20 @@ def flat_move_needed(job: dict) -> bool:
     return int(job.get("fps", FPS)) < FPS and job.get("camera") in ("creep", "pull") and fast_motion(job)
 
 
+def flat_move_zmax(job: dict) -> float:
+    total = max(1, int(job["frames"]) - 1) / float(job["fps"])
+    return 1.0 + (PULL_PER_S if job.get("camera") == "pull" else CREEP_PER_S) * total
+
+
+def _base_scale(job: dict) -> str:
+    """The first scale of the comp: the 1080x1920 frame, or for a flat move the frame at its largest zoom, so
+    flat_move_vf only ever scales down (sharp at the end of the push)."""
+    if not job.get("flat_move"):
+        return f"scale={WIDTH}:{HEIGHT}:flags=lanczos"
+    z = flat_move_zmax(job)
+    return f"scale={int(WIDTH * z) // 2 * 2}:{int(HEIGHT * z) // 2 * 2}:flags=lanczos"
+
+
 def flat_move_vf(job: dict) -> str:
     """The creep (5%/s scale up, stopping at a punch) or pull (lens widen from the planned framing) as a
     per-frame 2D scale. Blender renders the shot's first creep frame or the pull's widest lens."""
@@ -625,7 +641,7 @@ def flat_move_vf(job: dict) -> str:
         return ""
     total = max(1, int(job["frames"]) - 1) / float(job["fps"])
     if job.get("camera") == "pull":
-        z0 = 1.0 + PULL_PER_S * total  # lens(t) / lens_end, linear in t like the Blender lens keys
+        z0 = flat_move_zmax(job)  # lens(t) / lens_end, linear in t like the Blender lens keys
         z = f"({z0:.5f}-{z0 - 1:.5f}*min(t,{total:.4f})/{total:.4f})"
     else:
         stop = total
@@ -649,7 +665,7 @@ def _to30(job: dict) -> str:
 def encode(job: dict, out_mp4: str) -> str:
     """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
     pattern = os.path.join(job["out_dir"], "f%04d.png")
-    vf = f"{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{flat_move_vf(job)}{punch_vf(job)},format=yuv420p"
+    vf = f"{_to30(job)}{_base_scale(job)},fps={FPS}{flat_move_vf(job)}{punch_vf(job)},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     if job.get("speed_lines") or job.get("bursts"):
@@ -657,7 +673,7 @@ def encode(job: dict, out_mp4: str) -> str:
 
         cache = os.path.dirname(job["out_dir"])
         pad = float(job.get("pad_seconds", 0))
-        inputs, chain, last = [], [f"[0:v]{_to30(job)}scale={WIDTH}:{HEIGHT}:flags=lanczos,fps={FPS}{flat_move_vf(job)}{punch_vf(job)}[v0]"], "v0"
+        inputs, chain, last = [], [f"[0:v]{_to30(job)}{_base_scale(job)},fps={FPS}{flat_move_vf(job)}{punch_vf(job)}[v0]"], "v0"
         if job.get("speed_lines"):
             sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
             t0 = pad + float(job.get("speed_lines_from", 0.0))
