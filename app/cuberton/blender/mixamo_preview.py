@@ -22,8 +22,11 @@ cam.location = (3.0, -12.0, 3.2)
 cam.rotation_euler = (math.radians(80), 0, math.radians(14))
 cam_data.lens = 35
 if not any(o.type == "LIGHT" for o in bpy.data.objects):
-    ld = bpy.data.lights.new("sun", "SUN"); ld.energy = 4
-    lo = bpy.data.objects.new("sun", ld); sc.collection.objects.link(lo); lo.rotation_euler = (0.7, 0.2, 0.5)
+    ld = bpy.data.lights.new("sun", "SUN")
+    ld.energy = 4
+    lo = bpy.data.objects.new("sun", ld)
+    sc.collection.objects.link(lo)
+    lo.rotation_euler = (0.7, 0.2, 0.5)
 os.makedirs(out, exist_ok=True)
 rig.animation_data_create()
 for a in [a for a in bpy.data.actions if a.name.startswith("mx_")]:
