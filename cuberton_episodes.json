@@ -1803,14 +1803,24 @@
               ],
               "action": "the town at morning",
               "focus": "crowd",
-              "props": [],
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
               "sfx": [
                 {
                   "file": "whoosh.wav",
                   "at": "start"
                 }
               ],
-              "crowd": 8
+              "crowd": 8,
+              "camera": "establish",
+              "dur": 1.5,
+              "line_action": "hold_item"
             },
             {
               "plate": "overhead",
@@ -1820,8 +1830,27 @@
               ],
               "action": "INSERT a tiny clear baggy of white specks on a bench",
               "focus": "crowd",
-              "props": [],
-              "crowd": 4
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "crowd": 4,
+              "camera": "fly",
+              "line_action": "hold_item"
+            },
+            {
+              "plate": "overhead",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "action": "Joe shrugs",
+              "props": []
             }
           ]
         },
@@ -1836,18 +1865,56 @@
             {
               "plate": "townhall_long",
               "shot": "MEDIUM",
-              "cast": [],
+              "cast": [
+                "crowd"
+              ],
               "action": "frat guys in backwards caps duck behind the mailbox and pop back up wide-eyed",
-              "focus": null,
-              "props": []
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "mailbox",
+                  "loc": [
+                    0.0,
+                    -1.3,
+                    0
+                  ]
+                },
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "crowd": 4,
+              "line_action": "peek"
             },
             {
               "plate": "townhall_long",
               "shot": "REACTION",
-              "cast": [],
+              "cast": [
+                "crowd"
+              ],
               "action": "frat guys in backwards caps duck behind the mailbox and pop back up wide-eyed",
-              "focus": null,
-              "props": [],
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "mailbox",
+                  "loc": [
+                    0.0,
+                    -1.3,
+                    0
+                  ]
+                },
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
+              "crowd": 4,
+              "line_action": "peek",
               "punch": true
             }
           ],
@@ -1876,7 +1943,8 @@
                   "file": "click.wav",
                   "at": "start"
                 }
-              ]
+              ],
+              "line_action": "lift_reps"
             },
             {
               "plate": "gym_bench",
@@ -1886,8 +1954,9 @@
                 "brick"
               ],
               "action": "me and Dozer at the bench press, both very serious",
-              "focus": "narrator_extra",
+              "focus": "brick",
               "props": [],
+              "line_action": "lift_reps",
               "punch": true
             }
           ]
@@ -1952,7 +2021,8 @@
                   "file": "snip.wav",
                   "at": "start"
                 }
-              ]
+              ],
+              "line_action": "hold_item"
             },
             {
               "plate": "barber_chair",
@@ -1963,6 +2033,7 @@
               "action": "a pile of hair",
               "focus": "sal",
               "props": [],
+              "line_action": "hold_item",
               "punch": true
             }
           ],
@@ -2028,13 +2099,21 @@
               ],
               "action": "Dozer finishing a rep",
               "focus": "brick",
-              "props": [],
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
               "sfx": [
                 {
                   "file": "click.wav",
                   "at": "start"
                 }
-              ]
+              ],
+              "line_action": "lift_reps"
             },
             {
               "plate": "gym_bench",
@@ -2044,7 +2123,15 @@
               ],
               "action": "his shirt a little tight",
               "focus": "brick",
-              "props": [],
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
+              "line_action": "lift_reps",
               "punch": true
             }
           ]
@@ -2076,7 +2163,8 @@
                   "file": "creak.wav",
                   "at": "start"
                 }
-              ]
+              ],
+              "line_action": "hold_item"
             },
             {
               "plate": "opal_porch",
@@ -2092,6 +2180,7 @@
                   "on": "pearl"
                 }
               ],
+              "line_action": "hold_item",
               "punch": true
             }
           ],
@@ -2119,7 +2208,8 @@
                   "file": "creak.wav",
                   "at": "start"
                 }
-              ]
+              ],
+              "line_action": "lift_reps"
             },
             {
               "plate": "gym_bench",
@@ -2136,6 +2226,7 @@
                   "at": "start"
                 }
               ],
+              "line_action": "lift_reps",
               "punch": true
             }
           ]
@@ -2157,13 +2248,21 @@
               ],
               "action": "Willa whispering at high speed into my ear",
               "focus": "fern",
-              "props": [],
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "fern"
+                }
+              ],
               "sfx": [
                 {
                   "file": "murmur.wav",
                   "at": "start"
                 }
-              ]
+              ],
+              "line_action": "hold_item"
             },
             {
               "plate": "corner_wide",
@@ -2173,7 +2272,15 @@
               ],
               "action": "me blank",
               "focus": "narrator_extra",
-              "props": [],
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "narrator_extra"
+                }
+              ],
+              "line_action": "hold_item",
               "punch": true
             }
           ]
@@ -2194,29 +2301,46 @@
               ],
               "action": "Dozer walking down main street",
               "focus": "brick",
-              "props": [],
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
               "sfx": [
                 {
                   "file": "thud.wav",
                   "at": 0.25
                 }
-              ]
+              ],
+              "line_action": "flex"
             },
             {
               "plate": "townhall_long",
               "shot": "REACTION",
               "cast": [
-                "brick"
+                "crowd"
               ],
               "action": "the frat guys freeze and slowly look at their own skinny arms",
-              "focus": "brick",
-              "props": [],
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "tiny_baggy",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
               "sfx": [
                 {
                   "file": "thud.wav",
                   "at": 0.25
                 }
               ],
+              "crowd": 4,
+              "line_action": "flex",
               "punch": true
             }
           ]
@@ -2319,6 +2443,12 @@
                   "id": "whistle",
                   "hand": "R",
                   "on": "wren"
+                },
+                {
+                  "id": "gym_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "wren"
                 }
               ],
               "sfx": [
@@ -2327,7 +2457,8 @@
                   "at": "start"
                 }
               ],
-              "crowd": 4
+              "crowd": 4,
+              "line_action": "lift_reps"
             },
             {
               "plate": "gym_bench",
@@ -2337,7 +2468,14 @@
               ],
               "action": "she unzips Dozer's gym bag",
               "focus": "brick",
-              "props": [],
+              "props": [
+                {
+                  "id": "gym_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ],
               "sfx": [
                 {
                   "file": "whistle.wav",
@@ -2348,6 +2486,7 @@
                   "at": "start"
                 }
               ],
+              "line_action": "lift_reps",
               "punch": true
             }
           ]
@@ -2368,7 +2507,14 @@
               ],
               "action": "Rue slowly lifts out the biggest bag in town, a huge zip bag of white powder",
               "focus": "wren",
-              "props": [],
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "wren"
+                }
+              ],
               "sfx": [
                 {
                   "file": "gasp.wav",
@@ -2384,7 +2530,20 @@
               ],
               "action": "Dozer calmly takes it and drops one scoop into his shaker",
               "focus": "brick",
-              "props": []
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                },
+                {
+                  "id": "shaker",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "brick"
+                }
+              ]
             }
           ],
           "huss": 3,
@@ -2406,33 +2565,53 @@
               ],
               "action": "the whole town now at the gym doing push-ups",
               "focus": "crowd",
-              "props": [],
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
               "sfx": [
                 {
                   "file": "click.wav",
                   "at": "start"
                 }
               ],
-              "crowd": 8
+              "crowd": 8,
+              "line_action": "hold_item"
             },
             {
               "plate": "gym_bench",
               "shot": "CLOSE-UP",
               "cast": [
-                "crowd",
-                "narrator_extra",
-                "brick"
+                "crowd"
               ],
               "action": "the frat guys shaking shakers",
-              "focus": "narrator_extra",
-              "props": [],
+              "focus": "crowd",
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                },
+                {
+                  "id": "shaker",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "crowd"
+                }
+              ],
               "sfx": [
                 {
                   "file": "murmur.wav",
                   "at": "start"
                 }
               ],
-              "crowd": 4
+              "crowd": 4,
+              "line_action": "hold_item"
             },
             {
               "plate": "gym_bench",
@@ -2442,8 +2621,16 @@
                 "brick"
               ],
               "action": "me holding Dozer's bag",
-              "focus": "narrator_extra",
-              "props": [],
+              "focus": "brick",
+              "props": [
+                {
+                  "id": "creatine_bag",
+                  "hand": "R",
+                  "kit": true,
+                  "on": "narrator_extra"
+                }
+              ],
+              "line_action": "shrug_loop",
               "punch": true
             }
           ]
