@@ -8,6 +8,7 @@ in blender/stage_shot.py preflight(). Run: guards.check_jobs(episode, jobs) -> l
 from __future__ import annotations
 
 import math
+import os
 
 # L2/L5: what each character's face may do. Guests never speak and never change expression; Joe stays deadpan.
 FACE_RULES = {
@@ -89,4 +90,11 @@ def check_sequence(jobs: list[dict]) -> tuple[list[str], list[str]]:
 def check_jobs(jobs: list[dict]) -> tuple[list[str], list[str]]:
     errs = [e for j in jobs for e in check_job(j)]
     seq_errs, warns = check_sequence(jobs)
+    # L28 (reviewer): sub-1080 plates need the toon upscaler; a plain lanczos 2x reads soft next to goopie
+    from app.cuberton import upscale
+
+    small = [j.get("index") for j in jobs if j.get("resolution") and j["resolution"][1] < 1920]
+    if small and not upscale.available() and os.environ.get("CUBERTON_UPSCALE", "1") != "0":
+        errs.append(f"L28 shots {small[:6]} render below 1080x1920 and the upscaler model is missing "
+                    "(assets/cuberton/models/realesr-animevideov3.onnx; copy in project files cuberton-models/)")
     return errs + seq_errs, warns

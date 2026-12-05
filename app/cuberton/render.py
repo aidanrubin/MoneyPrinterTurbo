@@ -625,13 +625,16 @@ def flat_move_zmax(job: dict) -> float:
     return 1.0 + (PULL_PER_S if job.get("camera") == "pull" else CREEP_PER_S) * total
 
 
+def _base_size(job: dict) -> tuple[int, int]:
+    z = flat_move_zmax(job) if job.get("flat_move") else 1.0
+    return int(WIDTH * z) // 2 * 2, int(HEIGHT * z) // 2 * 2
+
+
 def _base_scale(job: dict) -> str:
     """The first scale of the comp: the 1080x1920 frame, or for a flat move the frame at its largest zoom, so
     flat_move_vf only ever scales down (sharp at the end of the push)."""
-    if not job.get("flat_move"):
-        return f"scale={WIDTH}:{HEIGHT}:flags=lanczos"
-    z = flat_move_zmax(job)
-    return f"scale={int(WIDTH * z) // 2 * 2}:{int(HEIGHT * z) // 2 * 2}:flags=lanczos"
+    w, h = _base_size(job)
+    return f"scale={w}:{h}:flags=lanczos"
 
 
 def flat_move_vf(job: dict) -> str:
@@ -664,7 +667,9 @@ def _to30(job: dict) -> str:
 
 def encode(job: dict, out_mp4: str) -> str:
     """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
-    pattern = os.path.join(job["out_dir"], "f%04d.png")
+    from app.cuberton import upscale
+
+    pattern = upscale.frames(job, _base_size(job)) or os.path.join(job["out_dir"], "f%04d.png")
     vf = f"{_to30(job)}{_base_scale(job)},fps={FPS}{flat_move_vf(job)}{punch_vf(job)},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
