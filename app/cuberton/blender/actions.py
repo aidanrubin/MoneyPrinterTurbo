@@ -20,7 +20,7 @@ ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
                 "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
-                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still", "slow_look_up")
+                "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still", "slow_look_up", "stand_still")
 
 
 # Per-character idle poses (review 3: nobody stands in the same stiff pose). Bone: (x, y, z) degrees; the
@@ -163,6 +163,12 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=28)
         _key_rot(rig, "Head", end, x=28)
+    elif a == "stand_still":  # a Guest standing for its close-up: a breath and a slight arm drift, never frozen (L1)
+        _key_rot(rig, "Torso", start, x=0)
+        _key_rot(rig, "Torso", start + max(2, min(end - start, int(1.2 * fps))), x=-3)
+        for side, k in (("L", 1), ("R", -1)):
+            _key_rot(rig, f"Arm.{side}", start, x=-4, z=k * 4)
+            _key_rot(rig, f"Arm.{side}", start + max(2, min(end - start, int(1.4 * fps))), x=3, z=k * 5)
     elif a == "slow_look_up":  # beat 20: a slow 3 s tilt up, past Joe's face to the space above his head
         _key_rot(rig, "Head", start)
         mid = start + int(1.4 * fps)
@@ -205,7 +211,12 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _hold(rig, "Arm.L", start, end, x=-30, y=20, z=-2)
         _key_loc(rig, "Hips", start, 0, -1.25, 0)
         _key_loc(rig, "Hips", end, 0, -1.25, 0)
-        _loop(rig, "Torso", start, end, 2.4, [{"x": 0}, {"x": -3}], fps)  # one slow breath loop (gate G1)
+        # one slow breath (gate G1): a lean that always moves, even in a shot shorter than one breath
+        _key_rot(rig, "Torso", start, x=0)
+        _key_rot(rig, "Torso", start + max(2, min(end - start, int(1.2 * fps))), x=-3)
+        if end - start > int(2.4 * fps):
+            _key_rot(rig, "Torso", start + int(2.4 * fps), x=0)
+            _key_rot(rig, "Torso", end, x=-2)
     elif a == "point":
         _key_rot(rig, "Arm.R", start)
         _key_rot(rig, "Arm.R", start + int(0.12 * fps), x=-90, z=12)

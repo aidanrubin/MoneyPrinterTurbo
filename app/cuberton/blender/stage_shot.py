@@ -1457,6 +1457,39 @@ def _hide_all(objs, frame, hidden):
         o.keyframe_insert("hide_render", frame=frame)
 
 
+def drop_crowd_tags(job, rigs, cam, frames):
+    """L19: a crowd Guest's tag that lands on the caption band (60-72% from the top) or over a nearer face in any
+    sampled frame is removed. Named Guests (g_*) keep theirs; the preflight then fails if a named tag still clashes."""
+    scene = bpy.context.scene
+    named = {m.get("uid") for m in job["cast"] if str(m.get("uid", "")).startswith("g_")}
+    roots = [o for o in bpy.data.objects if o.name.startswith("TAG_") and o.type == "EMPTY"
+             and o.name[4:] not in named and o.name != "TAG_joe"]
+    bad = set()
+    for f in sorted({1, *range(1, frames + 1, max(1, frames // 8)), frames}):
+        scene.frame_set(f)
+        for t in roots:
+            ok, p = _in_frame(scene, cam, t.matrix_world.translation)
+            if not ok:
+                continue
+            if 0.58 <= 1 - p.y <= 0.74:
+                bad.add(t)
+                continue
+            d_tag = (t.matrix_world.translation - cam.matrix_world.translation).length
+            for uid, rig in rigs.items():
+                hp = head_point(rig)
+                ok2, q = _in_frame(scene, cam, hp)
+                if t.name != f"TAG_{uid}" and ok2 and (hp - cam.matrix_world.translation).length < d_tag \
+                        and abs(q.x - p.x) < 0.06 and abs(q.y - p.y) < 0.05:
+                    bad.add(t)
+                    break
+    for t in bad:
+        for c in list(t.children):
+            bpy.data.objects.remove(c, do_unlink=True)
+        bpy.data.objects.remove(t, do_unlink=True)
+    if bad:
+        C.log(f"L19: dropped {len(bad)} crowd tags on the caption band or over a face")
+
+
 def guest_extras(job, rigs, colls, cam, frames, fps, pad):
     gone = set(job.get("invisible") or [])  # framed like the shot before, but not there (beat 12: the empty mat)
     for uid in gone:
@@ -1495,6 +1528,7 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
             PL.make_poof(coll, rig.matrix_world.translation + Vector((0, 0, 2.5)), frame_start=f, fps=fps, scale=0.9)
             _hide_all(body, f - 1, False)
             _hide_all(body, f + 2, True)
+    drop_crowd_tags(job, rigs, cam, frames)
     if flick is not None and "narrator_extra" in rigs:  # beat 20: a faint empty tag over Joe, 3 frames
         root, parts = make_tag("joe", rigs["narrator_extra"], "", cam, coll)
         faint = C.material("#FFFFFF", 0.5, emissive=0.15)
@@ -1544,6 +1578,23 @@ def preflight(job, scene, cam, rigs, frames, report):
                 if near and not inside and not (0.05 <= p.y <= 0.95 and 0.05 <= p.x <= 0.95):
                     if 0.0 <= p.x <= 1.0 and p.y > 0.95:
                         errs.append(f"L8 frame {f}: tag {t.name[4:]} cropped at the top (y {p.y:.2f})")
+        for t in tags:  # L19 (gate A3): a tag never sits on the caption band or over a face
+            if not any(not c.hide_render for c in t.children):
+                continue
+            ok, p = _in_frame(scene, cam, t.matrix_world.translation)
+            if not ok:
+                continue
+            if 0.60 <= 1 - p.y <= 0.72:
+                errs.append(f"L19 frame {f}: tag {t.name[4:]} on the caption band ({1 - p.y:.2f} from the top)")
+            d_tag = (t.matrix_world.translation - cam.matrix_world.translation).length
+            for uid, rig in rigs.items():
+                if t.name == f"TAG_{uid}":
+                    continue
+                hp = head_point(rig)
+                ok2, q = _in_frame(scene, cam, hp)
+                if ok2 and (hp - cam.matrix_world.translation).length < d_tag and abs(q.x - p.x) < 0.045 \
+                        and abs(q.y - p.y) < 0.035:
+                    errs.append(f"L19 frame {f}: tag {t.name[4:]} over {uid}'s face")
         # L4 no limb crossing: the hands never swap sides (hop arms crossed through each other)
         for uid, rig in rigs.items():
             if rig.pose.bones.get("Forearm.L") is None or rig.pose.bones.get("Arm.L") is None:
@@ -1555,22 +1606,61 @@ def preflight(job, scene, cam, rigs, frames, report):
             r0 = (inv @ (rig.matrix_world @ rig.pose.bones["Arm.R"].head)).x
             if (l0 - r0) * (lx - rx) < 0 and A.idle_style(rig) != "crossed":  # folded arms are a pose, not a bug
                 errs.append(f"L4 frame {f}: {uid}'s hands cross over (arms through each other)")
+            # L20 (gate A8): no hand inside the torso block (forearm through the chest)
+            tb = rig.pose.bones.get("Torso")
+            if tb is not None and A.idle_style(rig) != "crossed":
+                half_w = abs(l0 - r0) / 2 * 0.75
+                z_lo, z_hi = sorted((tb.head.z, tb.tail.z))
+                y_c = (tb.head.y + tb.tail.y) / 2
+                for side in ("L", "R"):
+                    h = rig.pose.bones[f"Forearm.{side}"].tail
+                    if abs(h.x - (tb.head.x)) < half_w and z_lo + 0.1 < h.z < z_hi - 0.1 and abs(h.y - y_c) < half_w * 0.45:
+                        errs.append(f"L20 frame {f}: {uid}'s {side} hand is inside the torso")
     scene.frame_set(1 + frames // 2)
     for uid, rig in rigs.items():
         vis, p = _in_frame(scene, cam, head_point(rig))
         # L1 frozen bodies: every character in frame has a body action that moves (not just the camera)
         if vis and not _moving(rig) and uid not in job.get("invisible", []):
-            errs.append(f"L1 {uid} is in frame with no moving body channel (frozen body)")
+            fcs = _fcurves(rig)
+            errs.append(f"L1 {uid} is in frame with no moving body channel (frozen body)"
+                        f" [{len(fcs)} curves: {[fc.data_path for fc in fcs[:3]]}]")
         # L9 close-up framing: the subject's face sits above the frame middle (chin was at 50%)
         tagged = any(m.get("uid") == uid and m.get("tag") is not None for m in job.get("cast", []))
         limit = 0.70 if tagged else 0.58  # a tagged Guest's frame also holds the tag and the hop
-        if uid == job.get("focus") and job.get("shot") in ("CLOSE-UP", "REACTION") and vis and 1 - p.y > limit:
+        if uid == job.get("focus") and job.get("shot") in ("CLOSE-UP", "REACTION") and vis and 1 - p.y > limit \
+                and rig.pose.bones.get("Forearm.R") is not None:  # people; a pet's face sits low in its frame
             errs.append(f"L9 close-up on {uid}: face {1 - p.y:.2f} from the top (must be above {limit})")
+        if uid == job.get("focus") and job.get("shot") == "CLOSE-UP" and vis and not tagged \
+                and rig.pose.bones.get("Head") is not None and rig.pose.bones.get("Forearm.R") is not None:
+            # L9 (gate A4): chin 66-80% from the top (target 70-75), hair top inside the frame
+            chin = world_to_camera_view(scene, cam, rig.matrix_world @ rig.pose.bones["Head"].head)
+            top = world_to_camera_view(scene, cam, head_point(rig, top=True))
+            report["closeup"] = {"chin_from_top": round(1 - chin.y, 3), "hair_top_from_top": round(1 - top.y, 3)}
+            if not 0.66 <= 1 - chin.y <= 0.80 or 1 - top.y < 0.02:
+                errs.append(f"L9 close-up on {uid}: chin {1 - chin.y:.2f} from the top (66-80%), hair top {1 - top.y:.2f}")
         # L7 stiff A-pose: a humanoid in frame never stands with both arms at the rest pose all shot
         if vis and rig.pose.bones.get("Forearm.R") is not None:
             arm_keys = [fc for fc in _fcurves(rig) if 'Arm.' in fc.data_path or 'Forearm.' in fc.data_path]
             if not arm_keys and not rig.get("idle_style"):
                 errs.append(f"L7 {uid} has no arm pose or motion (stiff A-pose)")
+    # L21 (gate A9): tag glyphs are clean: the black outline hugs the white digits, no stray stroke outside it
+    dg = bpy.context.evaluated_depsgraph_get()
+    for t in tags:
+        kids = {c.name.rsplit("_", 1)[-1]: c for c in t.children}
+        if "in" not in kids or "out" not in kids or kids["in"].type != "FONT":
+            continue
+        boxes = []
+        for c in (kids["in"], kids["out"]):
+            me = c.evaluated_get(dg).to_mesh()
+            xs = [v.co.x * c.scale.x for v in me.vertices]
+            ys = [v.co.y * c.scale.y for v in me.vertices]
+            boxes.append((min(xs, default=0), max(xs, default=0), min(ys, default=0), max(ys, default=0)))
+            c.evaluated_get(dg).to_mesh_clear()
+        (ix0, ix1, iy0, iy1), (ox0, ox1, oy0, oy1) = boxes
+        w = max(0.1, ix1 - ix0)
+        if ox0 > ix0 + 0.01 or ox1 < ix1 - 0.01 or ix0 - ox0 > 0.25 * w or ox1 - ix1 > 0.25 * w \
+                or iy0 - oy0 > 0.35 or oy1 - iy1 > 0.35:
+            errs.append(f"L21 tag {t.name[4:]}: outline does not match the digits (stray stroke or a gap)")
     # L10 the character a beat names is on screen: Joe must be in frame for his tag flicker
     if job.get("joe_tag_flicker") is not None and "narrator_extra" in rigs:
         if not _in_frame(scene, cam, head_point(rigs["narrator_extra"], top=True), 0.03)[0]:

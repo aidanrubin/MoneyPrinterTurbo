@@ -382,6 +382,9 @@ GUEST_SLOTS = {
 }
 
 
+GUEST_ACTS = ("hop", "circle_jump", "sit_still", "slow_look_up", "stand_still")
+
+
 def guest_layout(members: list[dict], shot: dict) -> list[dict]:
     """Pin crowd Guests to the plate's slots and named Guests to shot["guest_pos"]; drop extras with no slot."""
     plate = shot.get("plate", "")
@@ -437,11 +440,15 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         if m["id"] == "guest":  # Guests are never frozen: they hop unless the shot says otherwise
             mine = [a for a in actions if a["who"] == m["uid"]]
             act = (shot.get("guest_acts") or {}).get(m["uid"], shot.get("guest_act", "hop"))
-            for a in mine:
-                if a["act"] in ("idle", "idle_still", "stare", "talk_gesture"):
+            for a in mine:  # L7/L1: a Guest only ever hops, circle-jumps or sits (a derived "jump" keyed hips only)
+                if a["act"] not in GUEST_ACTS:
                     a["act"] = act
             if not mine:
                 actions.append({"who": m["uid"], "act": act, "start": 0, "end": dur})
+        if m["id"] == "narrator_extra":  # L1/L7: Joe never freezes or bounces with the crowd; he stands and talks
+            for a in actions:
+                if a["who"] == m["uid"] and a["act"] in ("idle_still", "jump", "hop", "circle_jump", "stare"):
+                    a["act"] = "idle" if a["act"] == "idle_still" else "talk"
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
     # Background townspeople (Drizzle-Style-Specs: 5-15 per wide or medium shot), standing behind the action.
