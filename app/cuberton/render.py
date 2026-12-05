@@ -630,11 +630,17 @@ def _base_size(job: dict) -> tuple[int, int]:
     return int(WIDTH * z) // 2 * 2, int(HEIGHT * z) // 2 * 2
 
 
+# L29 (gate): blacks rendered lifted (frame floor ~33, face-decal eyes ~51 luma, R-B wants crisp black eyes) from
+# bloom spill and bounce light. A toe curve pulls the floor down; midtones and highlights stay where they were.
+BLACK_CURVE = "curves=all='0/0 0.13/0.04 0.5/0.5 1/1'"
+EYE_LUMA_MAX = 40  # darkest 1% of a front-facing face must be at most this luma
+
+
 def _base_scale(job: dict) -> str:
     """The first scale of the comp: the 1080x1920 frame, or for a flat move the frame at its largest zoom, so
     flat_move_vf only ever scales down (sharp at the end of the push)."""
     w, h = _base_size(job)
-    return f"scale={w}:{h}:flags=lanczos"
+    return f"scale={w}:{h}:flags=lanczos,{BLACK_CURVE}"
 
 
 def flat_move_vf(job: dict) -> str:
@@ -663,6 +669,33 @@ def _to30(job: dict) -> str:
     if fast_motion(job):  # gate G8 / L23: optical flow ghosts fast limbs (doubled arms on hops); plain doubled frames
         return ""
     return f"minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,"
+
+
+PLATE_CODE_FILES = ("blender/stage_shot.py", "blender/actions.py", "blender/common.py", "blender/r15.py",
+                    "blender/build_cast.py")
+
+
+def plate_code() -> str:
+    """L30: a fingerprint of the Blender code that draws the picture. Job hashes leave code out (a code change
+    must not silently invalidate hours of renders), so a plate rendered before a fix was reused after it
+    (shot 22 kept its tag shadow after G9). A clip counts as cached only when its stamp matches."""
+    h = hashlib.sha1()
+    base = os.path.dirname(__file__)
+    for rel in PLATE_CODE_FILES:
+        p = os.path.join(base, rel)
+        if os.path.isfile(p):
+            h.update(open(p, "rb").read())
+    return h.hexdigest()[:12]
+
+
+def plate_fresh(job: dict) -> bool:
+    p = os.path.join(job["out_dir"], "plate_code.txt")
+    return os.path.isfile(p) and open(p).read().strip() == plate_code()
+
+
+def stamp_plate(job: dict) -> None:
+    with open(os.path.join(job["out_dir"], "plate_code.txt"), "w") as f:
+        f.write(plate_code())
 
 
 def encode(job: dict, out_mp4: str) -> str:
@@ -703,7 +736,36 @@ def encode(job: dict, out_mp4: str) -> str:
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RenderError(f"encode failed for shot {job['index']}: {proc.stderr[-600:]}")
+    bad = face_black_errors(job, pattern)
+    if bad and os.environ.get("CUBERTON_GATE", "fail") != "warn":
+        raise RenderError("; ".join(bad))
     return out_mp4
+
+
+def face_black_errors(job: dict, pattern: str) -> list[str]:
+    """L29: on the frame preflight recorded, the darkest 1% of each front-facing face box (eyes, brows, mouth)
+    must reach EYE_LUMA_MAX after the comp's black curve. Reads the plate (or its upscale) through the same curve."""
+    rep = os.path.join(job["out_dir"], "report.json")
+    boxes = json.load(open(rep)).get("face_boxes", []) if os.path.isfile(rep) else []
+    errs = []
+    for b in boxes:
+        src = pattern % int(b["frame"])
+        if not os.path.isfile(src):
+            continue
+        tmp = os.path.join(job["out_dir"], "_facecheck.png")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", src, "-vf", f"{BLACK_CURVE},format=gray", tmp], check=True)
+        im = Image.open(tmp)
+        x0, y0, x1, y1 = b["box"]
+        crop = im.crop((int(x0 * im.width), int(y0 * im.height), int(x1 * im.width) + 1, int(y1 * im.height) + 1))
+        px = sorted(crop.getdata())
+        os.remove(tmp)
+        if not px:
+            continue
+        dark = px[max(0, len(px) // 100 - 1)]
+        if dark > EYE_LUMA_MAX:
+            errs.append(f"L29 shot {job['index']} frame {b['frame']}: {b['uid']}'s face darkest 1% at luma {dark} "
+                        f"(eyes must be at most {EYE_LUMA_MAX})")
+    return errs
 
 
 def contact_sheet(entries: list[dict], out_png: str, cols: int = 8) -> str:
@@ -789,9 +851,11 @@ def run(ctx: dict) -> dict:
                         "hash": job["hash"], "job": job})
         if k in rerender and os.path.isdir(job["out_dir"]):
             shutil.rmtree(job["out_dir"])
-        if os.path.isfile(clip):
+        if os.path.isfile(clip) and plate_fresh(job):
             stats["cache_hits"] += 1
             continue
+        if os.path.isfile(clip):
+            logger.info(f"shot {k}: plate drawn by older Blender code, re-rendering (L30)")
         if only and k != only:
             continue
         jobs.append(job)
@@ -811,6 +875,7 @@ def run(ctx: dict) -> dict:
         logger.info(f"rendering {len(jobs)} shot(s) in Blender ({'preview' if preview else 'full'})")
         _run_blender("stage_shot.py", ["--jobs", jobs_file], f"shots for episode {n}")
         for job in jobs:
+            stamp_plate(job)
             encode(job, os.path.join(job["out_dir"], "clip.mp4"))
         stats["rendered"] = len(jobs)
         stats["render_seconds"] = round(time.time() - t0, 1)

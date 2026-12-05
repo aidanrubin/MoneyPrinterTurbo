@@ -46,8 +46,8 @@ def frames(job: dict, size: tuple[int, int]) -> str | None:
             os.remove(os.path.join(dst, f))
     for n in names:
         out = os.path.join(dst, n)
-        if os.path.isfile(out):
-            continue
+        if os.path.isfile(out) and os.path.getmtime(out) >= os.path.getmtime(os.path.join(src, n)):
+            continue  # L30: a re-rendered plate is newer than its old upscale, so it is redone
         im = Image.open(os.path.join(src, n)).convert("RGB")
         x = (np.asarray(im, dtype=np.float32) / 255.0).transpose(2, 0, 1)[None]
         y = _sess().run(None, {"x": x})[0][0].transpose(1, 2, 0)

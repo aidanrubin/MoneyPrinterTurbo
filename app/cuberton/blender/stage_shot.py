@@ -15,6 +15,7 @@ import argparse
 import json
 import math
 import os
+import re
 import random
 import sys
 import time
@@ -1065,6 +1066,25 @@ def face_track(face_obj, png, spans, proud=0.003):
     return ov
 
 
+def flat_face_decals(colls: dict):
+    """L29 (gate): black eyes rendered at luma ~55 (texture 17) because the decal kept the BSDF's specular and
+    reflected the sky. Face decals are matte with no specular, so their blacks stay black under any light."""
+    done = set()
+    for o in [o for o in bpy.data.objects if o.type == "MESH" and "_face" in o.name]:  # base, blinks, swaps
+        for slot in o.material_slots:
+            m = slot.material
+            if m is None or not m.use_nodes or m.name in done:
+                continue
+            done.add(m.name)
+            for n in m.node_tree.nodes:
+                if n.type != "BSDF_PRINCIPLED":
+                    continue
+                n.inputs["Roughness"].default_value = 1.0
+                for name in ("Specular IOR Level", "Specular", "Coat Weight", "Sheen Weight"):
+                    if name in n.inputs:
+                        n.inputs[name].default_value = 0.0
+
+
 def face_gaps(colls: dict, frames: int) -> list:
     """(face, frame) pairs where the base face, its blink and every swap layer are all hidden."""
     scene, out = bpy.context.scene, []
@@ -1676,11 +1696,37 @@ def preflight(job, scene, cam, rigs, frames, report):
             arm_keys = [fc for fc in _fcurves(rig) if 'Arm.' in fc.data_path or 'Forearm.' in fc.data_path]
             if not arm_keys and not rig.get("idle_style"):
                 errs.append(f"L7 {uid} has no arm pose or motion (stiff A-pose)")
+    # L29 (gate): face decals are matte (specular reflected the sky and turned black eyes grey); record the
+    # focus face box at mid shot so the encode can check its eyes reach black (render.face_black_errors)
+    fmid = 1 + frames // 2
+    report["face_boxes"] = []
+    for uid, rig in rigs.items():
+        fo = next((o for o in bpy.data.objects if o.type == "MESH" and re.search(r"_face(\.\d+)?$", o.name)
+                   and (o.parent == rig or o.find_armature() == rig)), None)
+        if fo is None:
+            continue
+        for slot in fo.material_slots:
+            bs = next((n for n in slot.material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) \
+                if slot.material and slot.material.use_nodes else None
+            spec = bs.inputs.get("Specular IOR Level") if bs else None
+            if spec is not None and spec.default_value > 0.01:
+                errs.append(f"L29 {uid}'s face decal has specular {spec.default_value:.2f} (black eyes turn grey)")
+        if uid != job.get("focus") or not fo.data.polygons or fo.hide_render:
+            continue
+        pts = [world_to_camera_view(scene, cam, fo.matrix_world @ v.co) for v in fo.data.vertices]
+        nrm = (fo.matrix_world.to_3x3() @ fo.data.polygons[0].normal).normalized()
+        ctr = sum((fo.matrix_world @ v.co for v in fo.data.vertices), Vector()) / len(fo.data.vertices)
+        facing = nrm.dot((cam.matrix_world.translation - ctr).normalized())
+        x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+        y0, y1 = 1 - max(p.y for p in pts), 1 - min(p.y for p in pts)
+        if facing > 0.6 and y1 - y0 > 0.03 and 0 <= x0 and x1 <= 1 and 0 <= y0 and y1 <= 1 and min(p.z for p in pts) > 0:
+            report["face_boxes"].append({"uid": uid, "frame": fmid, "facing": round(facing, 2),
+                                         "box": [round(v, 4) for v in (x0, y0, x1, y1)]})
     # L21 (gate A9): tag glyphs are clean: the black outline hugs the white digits, no stray stroke outside it
     dg = bpy.context.evaluated_depsgraph_get()
     for t in tags:
         kids = {c.name.rsplit("_", 1)[-1]: c for c in t.children}
-        if any(getattr(c, "visible_shadow", False) for c in t.children):  # L24 (gate G9): tags cast no shadow
+        if any(getattr(c, "visible_shadow", False) for c in t.children_recursive):  # L24 (G9): no tag shadow
             errs.append(f"L24 tag {t.name[4:]} casts a shadow")
         if "in" not in kids or "out" not in kids or kids["in"].type != "FONT":
             continue
@@ -2200,6 +2246,7 @@ def render_job(job: dict) -> dict:
                         fo.hide_render = False
                         fo.keyframe_insert("hide_render", frame=max(f0 + 1, f1))
 
+    flat_face_decals(colls)
     gaps = face_gaps(colls, frames)
     if gaps:  # Aidan: "the faces are cutting in and out" - never render a frame where a face has no layer on
         raise RuntimeError(f"faces with no visible layer: {gaps[:6]}")
