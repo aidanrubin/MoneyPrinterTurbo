@@ -1329,7 +1329,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             else:
                 lo_z, hi_z = base_z + 2.63 * body_s, top_z + 0.53 * body_s
                 if focus_hops:  # L49 apex room on top; L51: matching room below keeps the resting face off the caption band
-                    hi_z += 1.6
+                    hi_z += 1.6 * body_s  # L51: in body scale (a flat 1.6 pushed the small dog's face onto the captions)
                     lo_z -= 0.15 * (hi_z - lo_z)
                 loc, tgt = span_frame(rot, lo_z, hi_z, lens, look_down=0.02, min_span=3.0)  # review 5: eye level
         elif shot == "CLOSE-UP" and focus_rig is not None:
@@ -1557,7 +1557,47 @@ def _tag_frame(name, coll, mat, bevel, z=0.0):
     return ob
 
 
-def make_tag(uid, rig, value, cam, coll):
+TAG_UNITS_PER_PX = 0.62 / 256  # tag_cards.EM_PX px = the old 0.62-unit text size
+
+
+def _tag_card(name, coll, png):
+    """L52: the number as a flat card (white digits, true offset black outline) drawn by tag_cards.py."""
+    img = bpy.data.images.load(png, check_existing=True)
+    w, h = (img.size[0] * TAG_UNITS_PER_PX / 2, img.size[1] * TAG_UNITS_PER_PX / 2)
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([(-w, -h, 0), (w, -h, 0), (w, h, 0), (-w, h, 0)], [], [(0, 1, 2, 3)])
+    uv = me.uv_layers.new(name="UVMap")
+    for li, co in zip(range(4), ((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[li].uv = co
+    mat = bpy.data.materials.get(f"TAGCARD_{os.path.basename(png)}")
+    if mat is None:
+        mat = bpy.data.materials.new(f"TAGCARD_{os.path.basename(png)}")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        bsdf = nt.nodes.get("Principled BSDF")
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image, tex.interpolation, tex.extension = img, "Linear", "CLIP"
+        nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+        nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+        for name_in in ("Emission Color", "Emission"):
+            if name_in in bsdf.inputs:
+                nt.links.new(tex.outputs["Color"], bsdf.inputs[name_in])
+                break
+        bsdf.inputs["Emission Strength"].default_value = 0.6
+        bsdf.inputs["Roughness"].default_value = 0.6
+        for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+            try:
+                setattr(mat, attr, val)
+                break
+            except (AttributeError, TypeError):
+                continue
+    me.materials.append(mat)
+    ob = bpy.data.objects.new(name, me)
+    coll.objects.link(ob)
+    return ob
+
+
+def make_tag(uid, rig, value, cam, coll, card_dir=None):
     """A floating number tag over a Guest's head that always faces the camera. value '' = the EMPTY tag."""
     white, black = C.material("#FFFFFF", 0.5, emissive=0.6), C.material("#111214", 0.6)
     root = bpy.data.objects.new(f"TAG_{uid}", None)
@@ -1567,9 +1607,13 @@ def make_tag(uid, rig, value, cam, coll):
     root.location = (0, 0, TAG_HEIGHT)
     r = root.constraints.new("COPY_ROTATION")
     r.target = cam
-    parts = [_tag_frame(f"TAG_{uid}_out", coll, black, 0.07, -0.02), _tag_frame(f"TAG_{uid}_in", coll, white, 0.035)] \
-        if value == "" else [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.0, -0.1, scale=1.16),
-                             _tag_text(f"TAG_{uid}_in", value, coll, white)]
+    if value == "":
+        parts = [_tag_frame(f"TAG_{uid}_out", coll, black, 0.07, -0.02), _tag_frame(f"TAG_{uid}_in", coll, white, 0.035)]
+    elif card_dir:  # L52: a 2D card; the 3D text outline tore 8s and 9s (gate 06)
+        parts = [_tag_card(f"TAG_{uid}_card", coll, os.path.join(card_dir, f"{value}.png"))]
+    else:
+        parts = [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.0, -0.1, scale=1.16),
+                 _tag_text(f"TAG_{uid}_in", value, coll, white)]
     for o in parts:
         o.parent = root
         o.visible_shadow = False  # gate G9 / L24: a floating tag never casts a shadow on the set
@@ -1655,7 +1699,7 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
         rig = rigs.get(uid)
         if rig is None:
             continue
-        root, parts = make_tag(uid, rig, str(m["tag"]), cam, coll)
+        root, parts = make_tag(uid, rig, str(m["tag"]), cam, coll, job.get("tag_card_dir"))
         body = [o for o in colls[uid].all_objects] + parts
         if job.get("poof_in_at") is not None:  # new Guests poof in, tag pops with them
             f = to_f(job["poof_in_at"]) + (hash(uid) % 4)
@@ -1681,6 +1725,51 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
         n = max(1, round(4 * fps / 30))  # director rev 1 + reviewer: 4 f on, 4 off, 4 on (3 f read as a glitch)
         for k, hide in ((0, False), (n, True), (2 * n, False), (3 * n, True)):
             _hide_all(parts, f + k, hide)
+
+LENS_CONE = 2.5  # L53: no body part within this many units in front of the lens
+
+
+def clear_lens_cone(job, scene, cam, rigs, colls, frames, report):
+    """L53 (gate 06, shot 38): a crowd mover whose arm or body sweeps within LENS_CONE units of the lens is removed;
+    a named character (or the focus) there is recorded for the preflight to fail."""
+    keep = {job.get("focus"), "narrator_extra", "dog"}
+    near = {}
+    for f in range(1, frames + 1):
+        scene.frame_set(f)
+        for uid, rig in rigs.items():
+            if uid in near:
+                continue
+            for pb in rig.pose.bones:
+                for pt in (rig.matrix_world @ pb.head, rig.matrix_world @ pb.tail):
+                    p = world_to_camera_view(scene, cam, pt)
+                    if 0 < p.z < LENS_CONE and -0.15 <= p.x <= 1.15 and -0.15 <= p.y <= 1.15:
+                        near[uid] = (f, round(p.z, 2))
+                        break
+                if uid in near:
+                    break
+    named = []
+    for uid, (f, d) in near.items():
+        if uid in keep or str(uid).startswith("g_"):
+            named.append(f"{uid} (frame {f}, {d} units)")
+            continue
+        tag = bpy.data.objects.get(f"TAG_{uid}")
+        doomed = list(colls[uid].all_objects) if uid in colls else [rigs[uid]]
+        if tag is not None:
+            doomed += [tag, *tag.children_recursive]
+        for o in doomed:  # hidden, not deleted: other lists made earlier may still hold these objects
+            ad = o.animation_data
+            act = ad.action if ad else None
+            for fc in [fc for fc in (_fcurves(o) if act else []) if fc.data_path == "hide_render"]:
+                try:
+                    act.fcurves.remove(fc)
+                except (AttributeError, RuntimeError):
+                    ad.action = None
+                    break
+            o.hide_render = True
+        del rigs[uid]
+        C.log(f"[cuberton] L53: removed {uid} (within {d} units of the lens on frame {f})")
+    report["lens_cone_named"] = named
+
 
 def _in_frame(scene, cam, pt, margin=0.0):
     p = world_to_camera_view(scene, cam, pt)
@@ -1997,6 +2086,19 @@ def preflight(job, scene, cam, rigs, frames, report):
         if ox0 > ix0 + 0.01 or ox1 < ix1 - 0.01 or ix0 - ox0 > 0.25 * w or ox1 - ix1 > 0.25 * w \
                 or iy0 - oy0 > 0.35 or oy1 - iy1 > 0.35:
             errs.append(f"L21 tag {t.name[4:]}: outline does not match the digits (stray stroke or a gap)")
+    # L53 (gate 06): nothing named sweeps across the lens (crowd movers there were removed in clear_lens_cone)
+    if report.get("lens_cone_named"):
+        errs.append(f"L53 within {LENS_CONE} units of the lens: {', '.join(report['lens_cone_named'])}")
+    # L52 (gate 06): with tag cards on, no number tag is 3D text, and every card image loaded
+    if job.get("tag_card_dir"):
+        for t in tags:
+            for c in t.children:
+                if c.type == "FONT":
+                    errs.append(f"L52 tag {t.name[4:]} is 3D text, not a card (its outline tears 8s and 9s)")
+                elif c.name.endswith("_card"):
+                    im = c.active_material.node_tree.nodes.get("Image Texture").image if c.active_material else None
+                    if im is None or not im.size[0]:
+                        errs.append(f"L52 tag {t.name[4:]}: card image missing")
     # L10 the character a beat names is on screen: Joe must be in frame for his tag flicker
     if job.get("joe_tag_flicker") is not None and "narrator_extra" in rigs:
         if not _in_frame(scene, cam, head_point(rigs["narrator_extra"], top=True), 0.03)[0]:
@@ -2690,6 +2792,7 @@ def render_job(job: dict) -> dict:
     add_face_fill(scene, cam, job.get("sky_preset", "day"))
     mood_dressing(scene, job.get("sky_preset", "day"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)
+    clear_lens_cone(job, scene, cam, rigs, colls, frames, report)
 
     # Projected heads: faces 20-60% from the top, hidden heads outside the frame.
     scene.frame_set(1 + int(frames / 2))

@@ -597,6 +597,13 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
             job[k] = shot[k]
     if episode.get("everyone_guest"):
         job["guest_rev"] = 3  # hop arms, mute Guests, tag outline, capped fly start (Ep 11 self-check)
+    values = sorted({str(m["tag"]) for m in job.get("cast", []) if m.get("tag") not in (None, "")})
+    if values:  # L52 (gate 06): number tags are 2D cards with a true offset outline, checked before the render
+        from app.cuberton import tag_cards
+        for v in values:
+            tag_cards.ensure_card(v)  # draws and checks a new card; raises on a broken one
+        job["tag_card_dir"] = tag_cards.card_dir()
+        job["tag_cards"] = tag_cards.TAG_CARD_VERSION
     if job["shot"] not in ("WIDE", "LOOP", "TOP-DOWN") and any(
             m.get("uid") == job.get("focus") and m.get("tag") is not None for m in job.get("cast", [])):
         job["tag_room"] = 2  # stage_shot frames a tagged Guest with room for the tag (changes the picture)
@@ -635,6 +642,22 @@ def punch_vf(job: dict) -> str:
     return (f",scale=w='trunc({WIDTH}*({z})/2)*2':h='trunc({HEIGHT}*({z})/2)*2':eval=frame:flags=bicubic,"
             f"crop={WIDTH}:{HEIGHT}:x='max(0,min(in_w-{WIDTH},in_w*{cx:.4f}-{WIDTH}/2))'"
             f":y='max(0,min(in_h-{HEIGHT},in_h*{cy:.4f}-{HEIGHT}/2))'")
+
+
+def sparkle_avoid(job: dict) -> list:
+    """L54: face boxes (frame fractions, as seen in the comp) that a sparkle burst keeps off. The punch box is
+    mapped through the punch zoom and its face-centred crop; other faces come from preflight's face_boxes."""
+    rep = os.path.join(job.get("out_dir", ""), "report.json")
+    r = json.load(open(rep)) if os.path.isfile(rep) else {}
+    out = [b["box"] for b in r.get("face_boxes", [])]
+    pb = r.get("punch_box")
+    if pb and job.get("punch_at") is not None:
+        z = 1 + PUNCH_PCT
+        cx, cy = (pb[0] + pb[2]) / 2, (pb[1] + pb[3]) / 2
+        ox = max(0.0, min(z - 1, z * cx - 0.5))  # crop origin, in output-frame widths
+        oy = max(0.0, min(z - 1, z * cy - 0.5))
+        out.append([pb[0] * z - ox, pb[1] * z - oy, pb[2] * z - ox, pb[3] * z - oy])
+    return out
 
 
 MOVING_CAMERAS = ("creep", "pull", "track", "fly", "establish")
@@ -760,7 +783,7 @@ def encode(job: dict, out_mp4: str) -> str:
                       f"[{last}][o{k}]overlay=0:0:shortest=0:enable='between(t,{t0:.3f},{t1:.3f})'[v{k}]"]
             last = f"v{k}"
         for b in job.get("bursts", []):  # FX kit one-shots: sparkles, impact puff
-            bd = fx.burst_dir(b["kind"], WIDTH, HEIGHT, cache)
+            bd = fx.burst_dir(b["kind"], WIDTH, HEIGHT, cache, avoid=sparkle_avoid(job))
             t0 = pad + float(b.get("at", 0.0))
             inputs += ["-framerate", str(fx.BURST_FPS), "-start_number", "0", "-i", os.path.join(bd, "b_%03d.png")]
             k = len(inputs) // 6

@@ -4,6 +4,7 @@ speed_lines: white radial streaks around the frame edge that flicker for a fract
 camera snaps in (the hook dive, reactions, reveals, runs). Drawn with Pillow, cached as PNG frames.
 """
 
+import hashlib
 import math
 import os
 import random
@@ -56,17 +57,23 @@ def _star(d, cx, cy, r, fill):
     d.polygon([(cx - r, cy), (cx, cy - w), (cx + r, cy), (cx, cy + w)], fill=fill)
 
 
-def sparkle_frames(width: int, height: int, seed: int = 0, n_stars: int = 14, seconds: float = 0.45):
+def sparkle_frames(width: int, height: int, seed: int = 0, n_stars: int = 14, seconds: float = 0.45, avoid=None):
     """Sparkle burst (FX kit): 8-16 white and pale-yellow four-point stars around the frame's upper middle that
     pop in (overshoot), twinkle and fade."""
     rnd = random.Random(seed)
     stars = []
-    for k in range(n_stars):
+    # L54 (gate 06, 33's punch): no star (at its overshoot size) over a face; avoid = [(x0, y0, x1, y1)] fractions
+    boxes = [(b[0] * width, b[1] * height, b[2] * width, b[3] * height) for b in (avoid or [])]
+    for k in range(n_stars * 6):
+        if len(stars) >= n_stars:
+            break
         a = rnd.uniform(0, 2 * math.pi)
         rr = rnd.uniform(0.18, 0.42) * width
-        stars.append((width / 2 + math.cos(a) * rr, height * 0.42 + math.sin(a) * rr * 1.3,
-                      rnd.uniform(0.035, 0.07) * width, rnd.uniform(0, 0.12),
-                      (255, 255, 255) if k % 3 else (255, 236, 140)))
+        x, y, r = width / 2 + math.cos(a) * rr, height * 0.42 + math.sin(a) * rr * 1.3, rnd.uniform(0.035, 0.07) * width
+        reach = r * 1.35 + 0.02 * width
+        if any(x + reach > b[0] and x - reach < b[2] and y + reach > b[1] and y - reach < b[3] for b in boxes):
+            continue
+        stars.append((x, y, r, rnd.uniform(0, 0.12), (255, 255, 255) if len(stars) % 3 else (255, 236, 140)))
     frames = []
     n = max(2, int(round(seconds * BURST_FPS)))
     for f in range(n):
@@ -109,11 +116,15 @@ def impact_frames(width: int, height: int, seed: int = 0, seconds: float = 0.3):
 BURSTS = {"sparkles": sparkle_frames, "impact": impact_frames}
 
 
-def burst_dir(kind: str, width: int, height: int, cache_root: str) -> str:
-    """Cached one-shot burst frames (b_000.png ...) at BURST_FPS; returns the directory."""
-    out = os.path.join(cache_root, f"{kind}_{width}x{height}")
+def burst_dir(kind: str, width: int, height: int, cache_root: str, avoid=None) -> str:
+    """Cached one-shot burst frames (b_000.png ...) at BURST_FPS; returns the directory. avoid: face boxes
+    (fractions) that sparkles keep off (L54)."""
+    avoid = [tuple(round(v, 3) for v in b) for b in (avoid or [])] if kind == "sparkles" else []
+    tag = ("_" + hashlib.sha1(repr(avoid).encode()).hexdigest()[:8]) if avoid else ""
+    out = os.path.join(cache_root, f"{kind}_{width}x{height}{tag}")
     os.makedirs(out, exist_ok=True)
     if not os.path.exists(os.path.join(out, "b_000.png")):
-        for k, im in enumerate(BURSTS[kind](width, height, seed=7)):
+        frames = BURSTS[kind](width, height, seed=7, avoid=avoid) if avoid else BURSTS[kind](width, height, seed=7)
+        for k, im in enumerate(frames):
             im.save(os.path.join(out, f"b_{k:03d}.png"))
     return out

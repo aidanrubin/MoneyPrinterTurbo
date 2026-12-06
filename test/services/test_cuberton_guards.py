@@ -99,5 +99,36 @@ class TestCaptionBand(unittest.TestCase):
         from app.cuberton import captions
         self.assertTrue(captions.caption_raised({"shot": "MEDIUM", "focus": "dog", "caption_y": "raised"}))
 
+
+class TestTagCards(unittest.TestCase):
+    """L52 (gate 06): number tags are cards with a closed outline and no stray strokes, for every digit."""
+
+    def test_every_digit_and_hard_numbers(self):
+        from app.cuberton import tag_cards
+        for v in [str(d) for d in range(10)] + ["802", "9001", "6208", "888", "6969", "2035"]:
+            self.assertEqual(tag_cards.card_problems(tag_cards.draw_card(v)), [], v)
+
+    def test_counters_are_filled(self):
+        from app.cuberton import tag_cards
+        img = tag_cards.draw_card("8")
+        w, h = img.size
+        # the 8's lower counter sits on the vertical middle line, about two-thirds down: never see-through
+        col = [img.getpixel((w // 2, y))[3] for y in range(h // 2, h - tag_cards.PAD_PX - tag_cards.STROKE_PX)]
+        self.assertTrue(all(a > 200 for a in col))
+
+
+class TestSparkleAvoid(unittest.TestCase):
+    """L54 (gate 06, 33's punch): sparkles keep off the face box."""
+
+    def test_no_star_on_face(self):
+        from app.cuberton import fx
+        box = (0.3, 0.25, 0.7, 0.5)
+        frames = fx.sparkle_frames(270, 480, seed=7, avoid=[box])
+        for im in frames:
+            crop = im.crop((int(box[0] * 270), int(box[1] * 480), int(box[2] * 270), int(box[3] * 480)))
+            self.assertIsNone(crop.getchannel("A").point(lambda v: 255 if v > 40 else 0).getbbox())
+        self.assertTrue(any(im.getbbox() for im in frames))
+
+
 if __name__ == "__main__":
     unittest.main()
