@@ -1039,18 +1039,19 @@
   ],
   "17": [
    {
-    "plate": "narrator_house",
+    "plate": "townhall_long",
     "shot": "CLOSE-UP",
     "cast": [
-     "narrator_extra"
+     "narrator_extra",
+     "guests"
     ],
     "focus": "narrator_extra",
-    "action": "Joe looks at the hopping crowd",
+    "action": "Joe on the sidewalk, the hopping crowd soft behind him; a far-off poof over his shoulder",
     "props": [],
     "guest_pos": {
      "narrator_extra": [
-      -1.4,
-      0.4,
+      -4.5,
+      -4.0,
       0.0
      ]
     },
@@ -1058,7 +1059,27 @@
     "lens": 40,
     "creep_per_s": 0.03,
     "light": "still",
-    "frame_x": 0.66
+    "frame_x": 0.66,
+    "crowd": 10,
+    "bg_crowd": 0,
+    "actions": [
+     {
+      "who": "narrator_extra",
+      "act": "deadpan_idle",
+      "start": 0
+     }
+    ],
+    "poof_far": [
+     {
+      "at": 0.85,
+      "pos": [
+       3.0,
+       40.0,
+       4.0
+      ],
+      "scale": 2.5
+     }
+    ]
    }
   ],
   "18": [
