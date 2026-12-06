@@ -1264,14 +1264,14 @@
       0.0
      ],
      "narrator_extra": [
-      -1.6,
+      0.0,
       -0.4,
       0.0
      ]
     },
     "wide_loc": [
-     -0.2,
-     -6.0,
+     0.2,
+     -8.0,
      2.2
     ],
     "wide_target": [
@@ -1284,7 +1284,7 @@
     "wide_target_end": [
      -2.0,
      0.0,
-     6.2
+     5.6
     ],
     "lens": 28,
     "gate_exempt": [
@@ -1294,7 +1294,8 @@
     "expressions": {
      "narrator_extra": "deadpan"
     },
-    "hide_tags": true
+    "hide_tags": true,
+    "no_lip_flap": true
    }
   ]
  }

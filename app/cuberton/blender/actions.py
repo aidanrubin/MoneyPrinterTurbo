@@ -232,7 +232,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
                     _key_rot(rig, f"Shin.{side}", fr, x=-2 * leg)
                     # gate 9.1: at the apex the upper arms spread ~35 deg so the hands clear the head's corners (gate rev 3)
                     # (rev 4: +z on Arm.L / -z on Arm.R swings outward; the old -k sign pulled the hands over the head)
-                    _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=k * (20 if arm > 150 else -arm * 0.06))
+                    _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=k * (20 if arm > 100 else -arm * 0.06))  # abduct before raising (gate: hands never cross the face)
                 if a == "circle_jump":  # one linear 360 spin per jump, only in the air
                     _key_rot(rig, "Hips", fr, y=turn + 360.0 * min(1.0, max(0.0, (fr - up) / air)))
             if a == "circle_jump":

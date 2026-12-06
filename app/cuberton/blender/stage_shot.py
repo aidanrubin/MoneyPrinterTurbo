@@ -1827,6 +1827,29 @@ def preflight(job, scene, cam, rigs, frames, report):
         if hits:
             errs.append(f"L46 {job.get('focus')}'s face is on the caption band in {len(hits)} frames, e.g. "
                         f"frame {hits[0][0]} face {hits[0][1]}-{hits[0][2]} from the top (band {band})")
+    # L48 (gate A8): the featured character's own hands never pass over its face (a hop arc swung the forearms
+    # across 2035's face on the way up)
+    frig = rigs.get(job.get("focus"))
+    if fo_focus is not None and frig is not None and frig.pose.bones.get("Forearm.L") is not None:
+        cover = []
+        for f in range(1, frames + 1):
+            scene.frame_set(f)
+            pts = [world_to_camera_view(scene, cam, fo_focus.matrix_world @ v.co) for v in fo_focus.data.vertices]
+            if min(p.z for p in pts) <= 0:
+                continue
+            x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+            y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
+            d_face = min(p.z for p in pts) + 0.6  # the arm bone runs through the block's centre, behind its front
+            for side in ("L", "R"):
+                fb = frig.pose.bones[f"Forearm.{side}"]
+                for w in (fb.head, (fb.head + fb.tail) / 2, fb.tail):  # elbow, forearm, hand
+                    h = world_to_camera_view(scene, cam, frig.matrix_world @ w)
+                    if h.z < d_face and x0 + 0.1 * (x1 - x0) < h.x < x1 - 0.1 * (x1 - x0) \
+                            and y0 + 0.1 * (y1 - y0) < h.y < y1 - 0.1 * (y1 - y0):
+                        cover.append(f)
+        if cover:
+            errs.append(f"L48 {job.get('focus')}'s hand passes over its face on {len(set(cover))} frames "
+                        f"(first frame {min(cover)})")
     # L31: a travelling Guest never walks through another character (or a wall, checked in plan_travel)
     movers = {u for u, r in rigs.items() if any(fc.data_path == "location" for fc in _fcurves(r))}
     if movers:

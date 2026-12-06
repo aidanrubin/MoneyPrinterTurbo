@@ -543,6 +543,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
                       and not str(a["who"]).startswith("bg") and a["who"] not in mute})
     if any(m["uid"] == "narrator_extra" for m in members) and FIRST_PERSON.search(shot.get("line") or ""):
         talkers = sorted(set(talkers) | {"narrator_extra"})  # Joe's own lines: his mouth flaps (v2 3c)
+    if shot.get("no_lip_flap"):  # director rev 5 (20.1): a closed deadpan mouth for the whole shot
+        talkers = []
     talk_faces = {}
     for m in members:
         if m["uid"] in talkers and m.get("faces_dir"):
