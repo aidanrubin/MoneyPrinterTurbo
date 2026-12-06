@@ -2722,8 +2722,7 @@
               "action": "Joe talks, Guests hop",
               "props": [],
               "bg_crowd": 0,
-              "camera": "pull",
-              "lens": 50
+              "camera": "pull"
             }
           ]
         },
@@ -2875,7 +2874,20 @@
               ],
               "bg_crowd": 0,
               "camera": "locked",
-              "lens": 24
+              "crowd_mix": false,
+              "cam": {
+                "loc": [
+                  0.0,
+                  -6.0,
+                  0.8
+                ],
+                "target": [
+                  0.0,
+                  12.0,
+                  4.5
+                ],
+                "lens": 28
+              }
             },
             {
               "plate": "townhall_long",
@@ -3140,13 +3152,13 @@
               "cam": {
                 "loc": [
                   0.0,
-                  -12.0,
-                  2.9
+                  -9.0,
+                  2.5
                 ],
                 "target": [
                   0.0,
                   12.0,
-                  4.0
+                  5.3
                 ],
                 "lens": 22
               },
@@ -3175,13 +3187,13 @@
               "cam": {
                 "loc": [
                   0.0,
-                  -12.0,
-                  2.9
+                  -9.0,
+                  2.5
                 ],
                 "target": [
                   0.0,
                   12.0,
-                  4.0
+                  5.3
                 ],
                 "lens": 22
               }
@@ -3320,7 +3332,7 @@
                   2.3,
                   3.6
                 ],
-                "lens": 35
+                "lens": 29
               },
               "light": "morning"
             },
@@ -3365,7 +3377,7 @@
                   2.3,
                   3.6
                 ],
-                "lens": 35
+                "lens": 29
               }
             }
           ]
@@ -3605,9 +3617,10 @@
               "invisible": [
                 "g_2035"
               ],
-              "camera": "locked",
+              "camera": "creep",
               "match_cam": "9.1",
               "light": "still",
+              "creep_per_s": 0.03,
               "cam": {
                 "loc": [
                   -4.0,
@@ -3619,7 +3632,7 @@
                   2.3,
                   3.6
                 ],
-                "lens": 35
+                "lens": 29
               }
             }
           ]
@@ -3645,7 +3658,18 @@
               "camera": "creep",
               "lens": 35,
               "creep_per_s": 0.03,
-              "light": "still"
+              "light": "still",
+              "poof_far": [
+                {
+                  "at": 0.9,
+                  "pos": [
+                    3.0,
+                    60.0,
+                    3.0
+                  ],
+                  "scale": 2.5
+                }
+              ]
             },
             {
               "plate": "townhall_long",
@@ -3660,7 +3684,18 @@
               "camera": "creep",
               "lens": 50,
               "creep_per_s": 0.03,
-              "light": "still"
+              "light": "still",
+              "poof_far": [
+                {
+                  "at": -0.3,
+                  "pos": [
+                    3.0,
+                    60.0,
+                    3.0
+                  ],
+                  "scale": 2.5
+                }
+              ]
             }
           ]
         },
@@ -3839,6 +3874,7 @@
               "camera": "locked",
               "match_cam": "9.1",
               "cam_dz": -2.4,
+              "cam_tdz": -1.8,
               "light": "still",
               "cam": {
                 "loc": [
@@ -3849,9 +3885,9 @@
                 "target": [
                   -4.0,
                   2.3,
-                  3.6
+                  1.8
                 ],
-                "lens": 35
+                "lens": 29
               }
             }
           ]
@@ -3865,25 +3901,47 @@
           "held": false,
           "shots": [
             {
-              "plate": "narrator_house",
+              "plate": "townhall_long",
               "shot": "CLOSE-UP",
               "cast": [
-                "narrator_extra"
+                "narrator_extra",
+                "guests"
               ],
               "focus": "narrator_extra",
-              "action": "Joe looks at the hopping crowd",
+              "action": "Joe on the sidewalk, the hopping crowd soft behind him; a far-off poof over his shoulder",
               "props": [],
               "guest_pos": {
                 "narrator_extra": [
-                  -1.4,
-                  0.4,
+                  -4.5,
+                  -4.0,
                   0.0
                 ]
               },
               "camera": "creep",
               "lens": 40,
               "creep_per_s": 0.03,
-              "light": "still"
+              "light": "still",
+              "frame_x": 0.66,
+              "crowd": 10,
+              "bg_crowd": 0,
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "poof_far": [
+                {
+                  "at": 0.85,
+                  "pos": [
+                    3.0,
+                    40.0,
+                    4.0
+                  ],
+                  "scale": 2.5
+                }
+              ]
             }
           ]
         },
@@ -4129,7 +4187,7 @@
                 },
                 {
                   "who": "narrator_extra",
-                  "act": "idle",
+                  "act": "deadpan_idle",
                   "start": 0
                 },
                 {
@@ -4164,23 +4222,41 @@
                   0.0
                 ],
                 "narrator_extra": [
-                  0.2,
-                  1.0,
+                  0.0,
+                  -0.4,
                   0.0
                 ]
               },
               "wide_loc": [
-                -2.2,
-                -9.6,
-                3.0
+                0.2,
+                -8.0,
+                2.2
               ],
               "wide_target": [
-                -2.2,
-                1.4,
-                3.7
+                -3.0,
+                1.0,
+                3.2
               ],
               "creep_per_s": 0.03,
-              "light": "uncanny"
+              "light": "uncanny",
+              "wide_target_end": [
+                -2.0,
+                0.0,
+                5.6
+              ],
+              "lens": 28,
+              "gate_exempt": [
+                "L26",
+                "L9"
+              ],
+              "expressions": {
+                "narrator_extra": "deadpan"
+              },
+              "hide_tags": true,
+              "no_lip_flap": true,
+              "guest_yaw": {
+                "g_empty": -35
+              }
             }
           ],
           "twist": true
