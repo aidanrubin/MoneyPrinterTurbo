@@ -63,7 +63,8 @@ def check_sequence(jobs: list[dict]) -> tuple[list[str], list[str]]:
     errs, warns = [], []
     jobs = sorted(jobs, key=lambda j: j.get("index", 0))
     setup = lambda j: (j.get("plate", {}).get("id") if isinstance(j.get("plate"), dict) else j.get("plate"),  # noqa: E731
-                       j.get("shot"), j.get("focus"))
+                       j.get("shot"), j.get("focus"), j.get("lens"), str(j.get("orbit")),
+                       str((j.get("cam") or {}).get("loc")))  # L39: a new lens, orbit or camera is a new setup
     run = 1
     for a, b in zip(jobs, jobs[1:]):
         run = run + 1 if setup(a) == setup(b) else 1
@@ -80,7 +81,7 @@ def check_sequence(jobs: list[dict]) -> tuple[list[str], list[str]]:
     # L12: no lone-shot light flip (one shot lit sunset between day shots made a white Guest read as brown)
     skies = [j.get("sky_preset", "day") for j in jobs]
     for k in range(1, len(skies) - 1):
-        if skies[k] not in ("night",) and skies[k] != skies[k - 1] and skies[k] != skies[k + 1]:
+        if skies[k] not in ("night", "dawn") and skies[k] != skies[k - 1] and skies[k] != skies[k + 1]:
             errs.append(f"L12 shot {jobs[k]['index']}: lit '{skies[k]}' between '{skies[k - 1]}' and '{skies[k + 1]}' shots")
     if len(skies) >= 3 and skies[-1] != "night" and skies.count(skies[-1]) == 1:
         errs.append(f"L12 shot {jobs[-1]['index']}: the last shot alone is lit '{skies[-1]}'")

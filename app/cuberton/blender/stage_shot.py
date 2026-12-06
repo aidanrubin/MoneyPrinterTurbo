@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: E402
 from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 import actions as A  # noqa: E402
 import common as C  # noqa: E402
@@ -75,7 +75,13 @@ SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
     "day": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.96, 0.88), 5.0),
     "sunset": ("#6B3FA0", "#FF8A3D", 0.8, (1.0, 0.62, 0.35), 3.5),
     "night": ("#0B1535", "#24376B", 0.35, (0.55, 0.65, 1.0), 0.8),
+    # cinematic director moods (DIRECTOR-SHOT-SPECS-ep011.md): change only at story turns (L12)
+    "morning": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.9, 0.74), 4.4),
+    "dawn": ("#7FA6D9", "#FFC48A", 0.85, (1.0, 0.8, 0.6), 3.2),
+    "still": ("#5E93D6", "#B9D6F0", 0.9, (1.0, 0.97, 0.92), 3.5),
+    "uncanny": ("#8FA3BF", "#C9D3E0", 0.85, (0.92, 0.95, 1.0), 3.0),
 }
+UNITS_PER_M = 2.4  # a Cuberton character is ~4.3 units tall; director heights are given in metres
 
 
 def sunny_look(scene, preset="day"):
@@ -1367,6 +1373,20 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
                     for m in rig.children_recursive:
                         m.hide_render = True
                     break
+    loc, tgt = Vector(loc), Vector(tgt)
+    if job.get("orbit"):  # director: swing round the focus by yaw (+ = counter-clockwise from above), set height
+        yaw, h = job["orbit"]
+        off = Matrix.Rotation(math.radians(yaw), 3, "Z") @ (loc - tgt)
+        base_z = focus_rig.matrix_world.translation.z if focus_rig is not None else 0.0
+        loc = tgt + off
+        loc.z = base_z + float(h) * UNITS_PER_M
+    if job.get("lens") and not job.get("cam"):  # same framing, new lens: distance scales with the focal length
+        loc = tgt + (loc - tgt) * (float(job["lens"]) / lens)
+        lens = float(job["lens"])
+        moves = []
+    if job.get("cam"):  # an exact camera (matched frames: L38 match_cam copies it from another shot)
+        loc, tgt, lens = Vector(job["cam"]["loc"]), Vector(job["cam"]["target"]), float(job["cam"]["lens"])
+        moves = []
     want = (Vector(loc) - Vector(tgt)).length
     loc = clear_camera(Vector(loc), Vector(tgt))
     got = (Vector(loc) - Vector(tgt)).length
@@ -1577,15 +1597,16 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
             _hide_all(body, f - 1, False)
             _hide_all(body, f + 2, True)
     drop_crowd_tags(job, rigs, cam, frames)
-    if flick is not None and "narrator_extra" in rigs:  # beat 20: a faint empty tag over Joe, 3 frames
+    if flick is not None and "narrator_extra" in rigs:  # beat 20: a faint empty tag over Joe, on 4 / off 4 / on 4
         root, parts = make_tag("joe", rigs["narrator_extra"], "", cam, coll)
         faint = C.material("#FFFFFF", 0.5, emissive=0.15)
         for o in parts:
             o.data.materials[0] = faint
         f = to_f(flick)
         _hide_all(parts, 1, True)
-        _hide_all(parts, f, False)
-        _hide_all(parts, f + 3, True)
+        n = max(1, round(4 * fps / 30))  # director rev 1 + reviewer: 4 f on, 4 off, 4 on (3 f read as a glitch)
+        for k, hide in ((0, False), (n, True), (2 * n, False), (3 * n, True)):
+            _hide_all(parts, f + k, hide)
 
 def _in_frame(scene, cam, pt, margin=0.0):
     p = world_to_camera_view(scene, cam, pt)
@@ -1610,7 +1631,7 @@ def preflight(job, scene, cam, rigs, frames, report):
     is_wide = job.get("shot") in ("WIDE", "LOOP", "TOP-DOWN")
     # L27: a flat move crops the rendered frame in the comp by up to zmax, so edge checks add that crop
     total_s = max(1, frames - 1) / float(job.get("fps", 15))
-    zmax = (1.0 + (PULL_PER_S if job.get("camera") == "pull" else CREEP_PER_S) * total_s) if job.get("flat_move") else 1.0
+    zmax = (1.0 + (PULL_PER_S if job.get("camera") == "pull" else float(job.get("creep_per_s", CREEP_PER_S))) * total_s) if job.get("flat_move") else 1.0
     crop = (1.0 - 1.0 / zmax) / 2
     tags = [o for o in bpy.data.objects if o.name.startswith("TAG_") and o.type == "EMPTY" and o.name != "TAG_joe"]
     for f in samples:
@@ -1831,6 +1852,7 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
     flight that lands on the framing). A punch zoom (sine bell, then a dead hold to the cut) can sit on a
     locked or creeping shot."""
     mode = job.get("camera") or "creep"
+    creep_s = float(job.get("creep_per_s", CREEP_PER_S))  # director: the dread half creeps at 3%/s
     pad = float(job.get("pad_seconds", 0))
     end_f = max(2, frames)
     start, lens0 = cam_obj.location.copy(), cam_obj.data.lens
@@ -1844,7 +1866,7 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
     total_s = (end_f - 1) / fps
 
     def creep_loc(f):  # linear 5%/s push that ENDS on the planned framing (starts a touch wider: heads never crop)
-        return tgt + off * (1.0 + CREEP_PER_S * total_s) / (1.0 + CREEP_PER_S * (f - 1) / fps)
+        return tgt + off * (1.0 + creep_s * total_s) / (1.0 + creep_s * (f - 1) / fps)
 
     if mode == "fly" and job.get("fly"):
         cam_obj.data.dof.use_dof = False  # focus would smear the whole town on the way down
@@ -1861,7 +1883,7 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
             if k + 1 < len(mult):
                 m = m + (mult[k + 1] - m) * (i30 - k)
             if i30 >= len(mult) - 1:  # landed: the slow creep takes over
-                m = 1.0 / (1.0 + CREEP_PER_S * (i30 - len(mult) + 1) / 30.0)
+                m = 1.0 / (1.0 + creep_s * (i30 - len(mult) + 1) / 30.0)
             u = max(0.0, min(1.0, (m - 1.0) / (m_max - 1.0)))
             d = (v_end * (1 - u) + v_high * u).normalized()
             # Ep 11 check: an uncapped start sat ~200 units out, past the edge of the dressed town (half the frame
@@ -1907,7 +1929,7 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
         _key_cam(cam_obj, 1)
         cam_obj.location = tgt + off
         _key_cam(cam_obj, kick)
-        cam_obj.location = tgt + off / (1.0 + CREEP_PER_S * (end_f - kick) / fps)
+        cam_obj.location = tgt + off / (1.0 + creep_s * (end_f - kick) / fps)
         _key_cam(cam_obj, end_f)
         _interp(cam_obj)
         for fc in _fcurves(cam_obj):
@@ -2069,7 +2091,7 @@ def plan_travel(job, rigs, pad, fps):
                 break
             rig.rotation_euler.z -= turn
         if not ok:
-            act["act"] = "hop"
+            act["act"] = "idle" if act["who"] == "narrator_extra" else "hop"  # L35: Joe never hops
             still.append(rig.location.copy())
     bpy.context.view_layer.update()
 

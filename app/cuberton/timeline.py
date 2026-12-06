@@ -146,7 +146,7 @@ PUNCH_GAP_S = 6.5  # section 2c: about one punch zoom every 6-8 s
 PUNCH_SHOTS = ("REACTION", "CLOSE-UP", "REVEAL HOLD", "MEDIUM", "LOW ANGLE")
 
 
-def camera_plan(shots: list[dict]) -> list[dict]:
+def camera_plan(shots: list[dict], manual_punches: bool = False) -> list[dict]:
     """Give each shot a camera state (locked, creep, pull, track, fly, establish) and place the punch zooms.
     A shot's own "camera" wins. Punches land on reactions and close-ups about every 6.5 s, never in the
     first 3 frames of the shot, and leave a dead hold of at least 4 frames before the cut."""
@@ -168,7 +168,8 @@ def camera_plan(shots: list[dict]) -> list[dict]:
         d, t0 = float(s.get("duration", 0)), float(s.get("start", 0))
         named = [c for c in s.get("cast") or [] if c not in ("crowd", "extra")]
         single = len(named) == 1 or (s.get("focus") in named and s.get("shot") in ("CLOSE-UP", "REACTION"))
-        if (s.get("punch_at") is None and mode in ("locked", "creep") and d >= 0.6 and single
+        # L41 (director): a directed episode places its punches on the comedy lines itself; none are added
+        if (not manual_punches and s.get("punch_at") is None and mode in ("locked", "creep") and d >= 0.6 and single
                 and t0 - last_punch >= PUNCH_GAP_S and s.get("shot") in PUNCH_SHOTS):
             # after 0.5-1 s of calm (or as early as the shot allows), with >= 8 frames of hold left before the cut
             s["punch_at"] = round(min(max(0.2, d - 0.5), max(0.2, d * 0.45)), 3)
@@ -285,7 +286,7 @@ def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
 
 def run(episode: dict, work_dir: str) -> dict:
     timing = render_beats(episode, work_dir)
-    shots = camera_plan(shot_times(episode, timing["beats"]))
+    shots = camera_plan(shot_times(episode, timing["beats"]), bool(episode.get("manual_punches")))
     timing["shots"] = shots
     lo, hi = voiceover.MIN_NARRATION_SECONDS, voiceover.MAX_NARRATION_SECONDS
     total = timing["planned_total"]

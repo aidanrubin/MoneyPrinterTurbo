@@ -2711,7 +2711,7 @@
             },
             {
               "plate": "townhall_long",
-              "shot": "WIDE",
+              "shot": "PULL-BACK REVEAL",
               "cast": [
                 "narrator_extra",
                 "dog",
@@ -2722,7 +2722,8 @@
               "action": "Joe talks, Guests hop",
               "props": [],
               "bg_crowd": 0,
-              "camera": "creep"
+              "camera": "pull",
+              "lens": 50
             }
           ]
         },
@@ -2754,7 +2755,12 @@
                 }
               ],
               "bg_crowd": 3,
-              "camera": "creep"
+              "camera": "locked",
+              "orbit": [
+                -15,
+                1.6
+              ],
+              "lens": 65
             },
             {
               "plate": "townhall_long",
@@ -2767,7 +2773,8 @@
               "action": "its tag pops in",
               "props": [],
               "bg_crowd": 3,
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 85
             }
           ]
         },
@@ -2794,7 +2801,12 @@
                   "at": "start"
                 }
               ],
-              "camera": "locked"
+              "camera": "locked",
+              "orbit": [
+                30,
+                1.8
+              ],
+              "lens": 40
             },
             {
               "plate": "townhall_long",
@@ -2811,7 +2823,8 @@
                   "at": "start"
                 }
               ],
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 65
             },
             {
               "plate": "townhall_long",
@@ -2828,7 +2841,12 @@
                   "at": "start"
                 }
               ],
-              "camera": "locked"
+              "camera": "locked",
+              "orbit": [
+                -30,
+                0.6
+              ],
+              "lens": 24
             }
           ]
         },
@@ -2856,7 +2874,8 @@
                 }
               ],
               "bg_crowd": 0,
-              "camera": "creep"
+              "camera": "locked",
+              "lens": 24
             },
             {
               "plate": "townhall_long",
@@ -2868,7 +2887,19 @@
               "action": "the street of hopping Guests",
               "props": [],
               "bg_crowd": 0,
-              "camera": "creep"
+              "camera": "creep",
+              "wide_loc": [
+                0.0,
+                -14.0,
+                12.0
+              ],
+              "wide_target": [
+                0.0,
+                12.0,
+                0.5
+              ],
+              "lens": 20,
+              "punch_at": 2.02
             }
           ]
         },
@@ -2915,7 +2946,9 @@
                   0.0
                 ]
               },
-              "camera": "locked"
+              "camera": "locked",
+              "lens": 32,
+              "light": "morning"
             },
             {
               "plate": "narrator_house",
@@ -2939,7 +2972,9 @@
                   0.0
                 ]
               },
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 50,
+              "light": "morning"
             },
             {
               "plate": "narrator_house",
@@ -2958,7 +2993,10 @@
                   0.0
                 ]
               },
-              "camera": "locked"
+              "camera": "creep",
+              "lens": 28,
+              "punch_at": 0.05,
+              "light": "morning"
             }
           ]
         },
@@ -3005,7 +3043,9 @@
                   2.0,
                   0.0
                 ]
-              }
+              },
+              "lens": 40,
+              "light": "morning"
             },
             {
               "plate": "townhall_long",
@@ -3023,14 +3063,16 @@
                   "at": "start"
                 }
               ],
-              "camera": "creep",
+              "camera": "locked",
               "guest_pos": {
                 "g_50": [
                   1.5,
                   9.0,
                   0.0
                 ]
-              }
+              },
+              "lens": 28,
+              "light": "morning"
             },
             {
               "plate": "townhall_long",
@@ -3054,7 +3096,7 @@
               ],
               "action": "she lands from the circle",
               "props": [],
-              "camera": "locked",
+              "camera": "creep",
               "guest_act": "circle_jump",
               "guest_pos": {
                 "g_50": [
@@ -3062,7 +3104,10 @@
                   9.0,
                   0.0
                 ]
-              }
+              },
+              "lens": 45,
+              "punch_at": 1.13,
+              "light": "morning"
             }
           ]
         },
@@ -3081,7 +3126,6 @@
                 "guests"
               ],
               "crowd": 14,
-              "sky_preset": "night",
               "poof_all_at": 1.0,
               "action": "midnight, every Guest poofs",
               "props": [],
@@ -3092,7 +3136,21 @@
                   "at": "start"
                 }
               ],
-              "camera": "creep"
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  0.0,
+                  -12.0,
+                  2.9
+                ],
+                "target": [
+                  0.0,
+                  12.0,
+                  4.0
+                ],
+                "lens": 22
+              },
+              "light": "night"
             },
             {
               "plate": "townhall_long",
@@ -3111,7 +3169,22 @@
                   "at": "start"
                 }
               ],
-              "camera": "creep"
+              "camera": "locked",
+              "match_cam": "7.1",
+              "light": "dawn",
+              "cam": {
+                "loc": [
+                  0.0,
+                  -12.0,
+                  2.9
+                ],
+                "target": [
+                  0.0,
+                  12.0,
+                  4.0
+                ],
+                "lens": 22
+              }
             }
           ]
         },
@@ -3158,7 +3231,8 @@
                   0.0
                 ]
               },
-              "bg_crowd": 0
+              "bg_crowd": 0,
+              "light": "morning"
             },
             {
               "plate": "narrator_house",
@@ -3187,7 +3261,9 @@
                   0.0
                 ]
               },
-              "bg_crowd": 0
+              "bg_crowd": 0,
+              "lens": 65,
+              "light": "morning"
             }
           ]
         },
@@ -3232,7 +3308,21 @@
                   0.0
                 ]
               },
-              "camera": "locked"
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -4.0,
+                  -6.5,
+                  3.8
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  3.6
+                ],
+                "lens": 35
+              },
+              "light": "morning"
             },
             {
               "plate": "narrator_house",
@@ -3262,7 +3352,21 @@
                 ]
               },
               "camera": "locked",
-              "sky_preset": "day"
+              "match_cam": "9.1",
+              "light": "morning",
+              "cam": {
+                "loc": [
+                  -4.0,
+                  -6.5,
+                  3.8
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  3.6
+                ],
+                "lens": 35
+              }
             }
           ]
         },
@@ -3330,7 +3434,9 @@
                   0.0
                 ]
               },
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 24,
+              "light": "morning"
             },
             {
               "plate": "narrator_house",
@@ -3388,7 +3494,10 @@
                   0.0
                 ]
               },
-              "camera": "locked"
+              "camera": "locked",
+              "lens": 45,
+              "punch_at": 1.59,
+              "light": "morning"
             }
           ]
         },
@@ -3417,7 +3526,9 @@
                   0.0
                 ]
               },
-              "camera": "locked"
+              "camera": "locked",
+              "lens": 50,
+              "light": "morning"
             },
             {
               "plate": "narrator_house",
@@ -3443,7 +3554,10 @@
                 ]
               },
               "camera": "creep",
-              "hide_tags": true
+              "hide_tags": true,
+              "lens": 50,
+              "punch_at": 1.63,
+              "light": "morning"
             }
           ]
         },
@@ -3457,7 +3571,7 @@
           "shots": [
             {
               "plate": "narrator_house",
-              "shot": "INSERT",
+              "shot": "MEDIUM",
               "cast": [
                 "guest#2035"
               ],
@@ -3491,7 +3605,22 @@
               "invisible": [
                 "g_2035"
               ],
-              "camera": "creep"
+              "camera": "locked",
+              "match_cam": "9.1",
+              "light": "still",
+              "cam": {
+                "loc": [
+                  -4.0,
+                  -6.5,
+                  3.8
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  3.6
+                ],
+                "lens": 35
+              }
             }
           ]
         },
@@ -3513,7 +3642,10 @@
               "action": "the crowd hops; far off, a tiny poof",
               "props": [],
               "bg_crowd": 0,
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 35,
+              "creep_per_s": 0.03,
+              "light": "still"
             },
             {
               "plate": "townhall_long",
@@ -3525,7 +3657,10 @@
               "action": "the far-off poof puff drifting away",
               "props": [],
               "bg_crowd": 0,
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 50,
+              "creep_per_s": 0.03,
+              "light": "still"
             }
           ]
         },
@@ -3557,7 +3692,9 @@
                   0.0
                 ]
               },
-              "camera": "pull"
+              "camera": "pull",
+              "lens": 50,
+              "light": "still"
             }
           ]
         },
@@ -3585,7 +3722,13 @@
                   "at": "start"
                 }
               ],
-              "camera": "locked"
+              "camera": "locked",
+              "orbit": [
+                20,
+                2.2
+              ],
+              "lens": 85,
+              "light": "still"
             },
             {
               "plate": "townhall_long",
@@ -3603,7 +3746,13 @@
                   "at": "start"
                 }
               ],
-              "camera": "locked"
+              "camera": "creep",
+              "orbit": [
+                -20,
+                2.2
+              ],
+              "lens": 85,
+              "light": "still"
             },
             {
               "plate": "townhall_long",
@@ -3621,7 +3770,10 @@
                   "at": "start"
                 }
               ],
-              "camera": "locked"
+              "camera": "locked",
+              "lens": 85,
+              "punch_at": 0.6,
+              "light": "still"
             },
             {
               "plate": "townhall_long",
@@ -3635,7 +3787,10 @@
               "action": "Joe scans a crowd of hopping tags",
               "props": [],
               "bg_crowd": 0,
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 50,
+              "creep_per_s": 0.03,
+              "light": "still"
             }
           ]
         },
@@ -3649,7 +3804,7 @@
           "shots": [
             {
               "plate": "narrator_house",
-              "shot": "DICE LOW",
+              "shot": "MEDIUM",
               "cast": [
                 "dog"
               ],
@@ -3681,7 +3836,23 @@
                   0.0
                 ]
               },
-              "camera": "locked"
+              "camera": "locked",
+              "match_cam": "9.1",
+              "cam_dz": -2.4,
+              "light": "still",
+              "cam": {
+                "loc": [
+                  -4.0,
+                  -6.5,
+                  1.4
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  3.6
+                ],
+                "lens": 35
+              }
             }
           ]
         },
@@ -3709,7 +3880,10 @@
                   0.0
                 ]
               },
-              "camera": "creep"
+              "camera": "creep",
+              "lens": 40,
+              "creep_per_s": 0.03,
+              "light": "still"
             }
           ]
         },
@@ -3723,7 +3897,7 @@
           "shots": [
             {
               "plate": "narrator_house",
-              "shot": "WIDE",
+              "shot": "MEDIUM",
               "cast": [
                 "dog",
                 "guest#empty",
@@ -3766,8 +3940,23 @@
                   0.0
                 ]
               },
-              "camera": "creep",
-              "sky_preset": "day"
+              "camera": "locked",
+              "match_cam": "9.1",
+              "lens": 28,
+              "light": "uncanny",
+              "cam": {
+                "loc": [
+                  -4.0,
+                  -6.5,
+                  3.8
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  3.6
+                ],
+                "lens": 28
+              }
             },
             {
               "plate": "narrator_house",
@@ -3814,7 +4003,8 @@
                 ]
               },
               "camera": "locked",
-              "sky_preset": "day"
+              "lens": 40,
+              "light": "uncanny"
             }
           ],
           "silence": true
@@ -3871,7 +4061,13 @@
                 ]
               },
               "camera": "creep",
-              "sky_preset": "day"
+              "orbit": [
+                -20,
+                1.2
+              ],
+              "lens": 40,
+              "creep_per_s": 0.03,
+              "light": "uncanny"
             },
             {
               "plate": "narrator_house",
@@ -3894,7 +4090,9 @@
                 ]
               },
               "camera": "creep",
-              "sky_preset": "day"
+              "lens": 85,
+              "creep_per_s": 0.03,
+              "light": "uncanny"
             }
           ],
           "silence": true
@@ -3917,7 +4115,7 @@
               ],
               "focus": "g_empty",
               "other": "narrator_extra",
-              "camera": "locked",
+              "camera": "creep",
               "actions": [
                 {
                   "who": "g_empty",
@@ -3971,7 +4169,6 @@
                   0.0
                 ]
               },
-              "sky_preset": "day",
               "wide_loc": [
                 -2.2,
                 -9.6,
@@ -3981,7 +4178,9 @@
                 -2.2,
                 1.4,
                 3.7
-              ]
+              ],
+              "creep_per_s": 0.03,
+              "light": "uncanny"
             }
           ],
           "twist": true
@@ -4003,7 +4202,8 @@
         "A Guest with no number sat down next to Dice. It didn't jump. It looked at the space above Joe's head, where an empty tag flickered for a moment."
       ],
       "source_prompt": true,
-      "everyone_guest": true
+      "everyone_guest": true,
+      "manual_punches": true
     }
   ]
 }

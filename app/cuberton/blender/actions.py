@@ -216,7 +216,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
                     _key_rot(rig, "Hips", fr, y=turn + 180.0 * (fr - f) / period)
             if a == "circle_jump":
                 turn += 180.0
-            airs.append((up, down))
+            airs.append((up, top, down))
             f += period
         if travel:  # hops forward the way the Guest faces, ~1.2 units a second, feet planted between hops
             import mathutils
@@ -226,13 +226,14 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
             pos = loc0.copy()
             rig.location = pos
             rig.keyframe_insert("location", frame=start)
-            for up, down in airs:
+            for up, top, down in airs:
                 if up > end:
                     break
                 if down - up < 3:
                     continue
                 rig.location = pos
-                rig.keyframe_insert("location", frame=max(start, up + 1))  # moves only once both feet are up
+                # L33: moves only once both feet are well clear (halfway to the top), lands still
+                rig.keyframe_insert("location", frame=max(start, up + max(1, (top - up) // 2)))
                 pos = pos + step
                 rig.location = pos
                 rig.keyframe_insert("location", frame=down - 1)

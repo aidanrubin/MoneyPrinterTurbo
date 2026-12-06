@@ -850,6 +850,26 @@ def write_report(episode: dict, ctx: dict, warnings: list[str], fails: list[str]
     return path
 
 
+def resolve_match_cams(episode: dict) -> None:
+    """L38 (director): a shot with match_cam "B.N" gets the exact camera ("cam") of beat B's shot N, so repeat
+    and payoff beats (the mat frame, midnight/sunrise) are the same frame. A `lens` on the matching shot still
+    wins (the 18.1 wider variant). Fails when the source has no explicit cam or the id doesn't exist."""
+    by_id = {f"{b['id']}.{n}": s for b in episode["beats"] for n, s in enumerate(b.get("shots") or [], 1)}
+    for sid, s in by_id.items():
+        ref = s.get("match_cam")
+        if not ref:
+            continue
+        src = by_id.get(str(ref))
+        if src is None or not src.get("cam"):
+            raise ValueError(f"L38 shot {sid}: match_cam '{ref}' has no explicit cam to copy")
+        cam = dict(src["cam"])
+        if s.get("lens"):
+            cam["lens"] = s["lens"]
+        if s.get("cam_dz") is not None:  # the same frame family, lowered (16.1: Dice small in the doorway)
+            cam["loc"] = [cam["loc"][0], cam["loc"][1], cam["loc"][2] + float(s["cam_dz"])]
+        s["cam"] = cam
+
+
 def make(prompt_path: str, from_stage: str | None = None, stop_at: str | None = None, extra: dict | None = None,
          parse_only: bool = False) -> dict:
     t0 = time.time()
@@ -895,6 +915,7 @@ def make(prompt_path: str, from_stage: str | None = None, stop_at: str | None = 
             shots = plan.get("beats", {}).get(str(beat["id"]))
             if shots is not None:
                 beat["shots"] = [dict(s) for s in shots]
+        resolve_match_cams(episode)
         warnings.append(f"hand shot plan applied: {os.path.basename(plan_path)}")
     fails, warns = format_checks(episode)
     warnings += warns + lore_conflicts(episode)

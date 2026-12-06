@@ -292,6 +292,8 @@ def fx_bursts(shot: dict, actions: list, dur: float) -> list[dict]:
 def sky_preset_for(episode: dict, shot: dict) -> str:
     """One sky change per episode: sunset from the twist beat on. The LOOP shot goes back to day so the
     last frame still matches the first. A shot's own sky_preset wins."""
+    if shot.get("light"):  # cinematic director's mood presets (stage_shot SKY_PRESETS)
+        return shot["light"]
     if shot.get("sky_preset"):
         return shot["sky_preset"]
     if (shot.get("shot") or "").upper() == "LOOP":
@@ -466,6 +468,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
                 if a["who"] == m["uid"] and a["act"] in ("idle_still", "jump", "hop", "circle_jump", "stare", "hop_travel",
                                                                "wander", "cheer"):
                     a["act"] = "idle" if a["act"] == "idle_still" else "talk"
+                elif a["who"] == m["uid"] and a["act"] == "walk_cycle":  # L33: Joe's walk is planted (no crab skate)
+                    a["act"] = "wander"
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
     # Background townspeople (Drizzle-Style-Specs: 5-15 per wide or medium shot), standing behind the action.
@@ -579,7 +583,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         if k in ov:
             job[k] = ov[k]
     job["invisible"] = list(shot.get("invisible", []))
-    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target"):  # only when set: keeps old hashes
+    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s"):  # only when set
         if shot.get(k):
             job[k] = shot[k]
     if episode.get("everyone_guest"):
