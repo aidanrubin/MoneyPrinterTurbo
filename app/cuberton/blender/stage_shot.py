@@ -1327,8 +1327,11 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             if tag_focus:  # L46: a tagged Guest reaction is framed like its close-up (tag ~24%, face ~45%)
                 loc, tgt = span_frame(rot, head_top0 - 5.1 * body_s, head_top0 + TAG_HEIGHT + 1.4, lens, min_span=2.6)
             else:
-                loc, tgt = span_frame(rot, base_z + 2.63 * body_s, top_z + 0.53 * body_s + (1.6 if focus_hops else 0.0),
-                                      lens, look_down=0.02, min_span=3.0)  # review 5: eye level, not up under the chin
+                lo_z, hi_z = base_z + 2.63 * body_s, top_z + 0.53 * body_s
+                if focus_hops:  # L49 apex room on top; L51: matching room below keeps the resting face off the caption band
+                    hi_z += 1.6
+                    lo_z -= 0.15 * (hi_z - lo_z)
+                loc, tgt = span_frame(rot, lo_z, hi_z, lens, look_down=0.02, min_span=3.0)  # review 5: eye level
         elif shot == "CLOSE-UP" and focus_rig is not None:
             # Head and shoulders, with headroom: chest line to just above the hat.
             lens = 40
@@ -1336,8 +1339,9 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             if tag_focus:  # L19/L46: waist to hop apex; resting tag ~24% from the top, face ~45% (both off the caption band)
                 loc, tgt = span_frame(flat, head_top0 - 5.1 * body_s, head_top0 + TAG_HEIGHT + 1.4, lens, min_span=2.6)
             else:
-                # L9 revised: chin 56-59% from the top (face clear of the fixed caption band, shoulders fill it)
-                loc, tgt = span_frame(flat, top_z - 2.7 * body_s, top_z + 0.1 * body_s, lens, min_span=2.6)
+                # L9 revised: chin 56-59% from the top (face clear of the fixed caption band, shoulders fill it).
+                # L51: 15% wider about the chin line so Joe's hair stays 3%+ inside the side edges (was 2.7..0.1)
+                loc, tgt = span_frame(flat, top_z - 2.88 * body_s, top_z + 0.34 * body_s, lens, min_span=2.6)
         elif shot in ("CLOSE-UP", "REACTION"):
             loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
         elif shot == "INSERT":
@@ -1823,7 +1827,9 @@ def preflight(job, scene, cam, rigs, frames, report):
         facing = nrm.dot((cam.matrix_world.translation - ctr).normalized())
         # L50 (gate 05): a tagged Guest that is the focus shows its face (4.1 showed backs and undersides)
         tagged_focus = any(m.get("uid") == uid and m.get("tag") is not None for m in job.get("cast", []))
-        if tagged_focus and facing < 0.3 and uid not in job.get("invisible", []):
+        # L51: only where the focus is featured (a wide's or top-down's focus is one face in the crowd)
+        if tagged_focus and facing < 0.3 and uid not in job.get("invisible", []) \
+                and job.get("shot") not in ("WIDE", "LOOP", "TOP-DOWN"):
             errs.append(f"L50 focus {uid} faces away from the camera (facing {facing:.2f}, min 0.3)")
         x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
         y0, y1 = 1 - max(p.y for p in pts), 1 - min(p.y for p in pts)
@@ -1853,10 +1859,12 @@ def preflight(job, scene, cam, rigs, frames, report):
             if pf is not None and f >= pf:  # the punch crops (1 - 1/1.27)/2 off each side, around the face
                 m += 0.11
             if x0 < m or x1 > 1 - m or y0 < m or y1 > 1 - m:
-                bad.append(f)
+                edge = min((x0 - m, "left", x0), (1 - m - x1, "right", 1 - x1), (y0 - m, "top", y0),
+                           (1 - m - y1, "bottom", 1 - y1))
+                bad.append((f, edge[1], round(edge[2], 3)))
         if bad:
             errs.append(f"L49 {job.get('focus')}'s head comes within 3% of the frame edge on {len(bad)} frames "
-                        f"(first {bad[0]})")
+                        f"(first {bad[0][0]}: {bad[0][1]} edge {bad[0][2]} away)")
     # L46 (gate): the featured face (eyes and mouth decal) never sits on the caption band (60-72% from the top)
     if fo_focus is not None and job.get("shot") not in ("WIDE", "LOOP", "TOP-DOWN"):
         hits, band = [], job.get("caption_band", CAPTION_BAND)
