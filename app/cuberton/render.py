@@ -595,6 +595,9 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt", "frame_x", "poof_far"):  # only when set
         if shot.get(k):
             job[k] = shot[k]
+    ov = (episode.get("set_overrides") or {}).get(job["set_id"])
+    if ov:  # an episode-only recolour of set pieces; the shared set kit file is never changed
+        job["set_override"] = ov
     if episode.get("everyone_guest"):
         job["guest_rev"] = 3  # hop arms, mute Guests, tag outline, capped fly start (Ep 11 self-check)
     values = sorted({str(m["tag"]) for m in job.get("cast", []) if m.get("tag") not in (None, "")})

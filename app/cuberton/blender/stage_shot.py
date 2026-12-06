@@ -2086,6 +2086,7 @@ def preflight(job, scene, cam, rigs, frames, report):
         if ox0 > ix0 + 0.01 or ox1 < ix1 - 0.01 or ix0 - ox0 > 0.25 * w or ox1 - ix1 > 0.25 * w \
                 or iy0 - oy0 > 0.35 or oy1 - iy1 > 0.35:
             errs.append(f"L21 tag {t.name[4:]}: outline does not match the digits (stray stroke or a gap)")
+    errs += report.get("set_override_errs") or []  # L55: every episode set-override rule hit something
     # L53 (gate 06): nothing named sweeps across the lens (crowd movers there were removed in clear_lens_cone)
     if report.get("lens_cone_named"):
         errs.append(f"L53 within {LENS_CONE} units of the lens: {', '.join(report['lens_cone_named'])}")
@@ -2591,9 +2592,41 @@ def build_prop(spec, coll, rigs, frames, fps, pad, job):
 
 # ---------------------------------------------------------------- main
 
+def apply_set_override(job: dict) -> list:
+    """Episode-only set recolour (Aidan, Dec 6: the warm house for the Guest episode only). Each rule is
+    [object-name prefix, original colour, new colour]: objects with that prefix get a new material in place of
+    the one with the original colour. The set's .blend on disk is never saved, so other episodes keep the kit."""
+    errs, made = [], {}
+    for prefix, src, dst in job.get("set_override") or []:
+        hits = 0
+        for o in bpy.data.objects:
+            if not o.name.startswith(prefix):
+                continue
+            for slot in getattr(o, "material_slots", []):
+                m = slot.material
+                if m is None or not m.name.upper().startswith(src.upper()):
+                    continue
+                key = (m.name, dst)
+                if key not in made:
+                    nm = m.copy()
+                    nm.name = f"{m.name}_ov_{dst}"
+                    col = C.hex_to_linear(dst)
+                    b = nm.node_tree.nodes.get("Principled BSDF") if nm.use_nodes and nm.node_tree else None
+                    if b is not None:
+                        b.inputs["Base Color"].default_value = col
+                    nm.diffuse_color = col
+                    made[key] = nm
+                slot.material = made[key]
+                hits += 1
+        if not hits:  # L55: a rule that matches nothing is a typo or a renamed kit piece, not a silent no-op
+            errs.append(f"L55 set override {prefix} {src}->{dst} matched no object")
+    return errs
+
+
 def render_job(job: dict) -> dict:
     t0 = time.time()
     bpy.ops.wm.open_mainfile(filepath=job["set_blend"])
+    override_errs = apply_set_override(job)
     scene = bpy.context.scene
     C.configure(job.get("look", {}))
     fps = job["fps"]
@@ -2821,6 +2854,7 @@ def render_job(job: dict) -> dict:
         report["hidden_head_outside"] = ok
         report["heads"][hid]["hidden"] = True
 
+    report["set_override_errs"] = override_errs
     preflight(job, scene, cam, rigs, frames, report)
     if os.environ.get("CUBERTON_PREFLIGHT_ONLY"):  # dry run: every guard on every shot, no frames
         C.log(f"[cuberton] preflight PASS shot {job['index']}")

@@ -4279,7 +4279,36 @@
       ],
       "source_prompt": true,
       "everyone_guest": true,
-      "manual_punches": true
+      "manual_punches": true,
+      "set_overrides": {
+        "narrator_house": [
+          [
+            "BLD_narrator_house_body",
+            "#9AA0A6",
+            "#F3E6C4"
+          ],
+          [
+            "BLD_narrator_house_roof",
+            "#1C1E22",
+            "#2A63BC"
+          ],
+          [
+            "BLD_narrator_house_roof",
+            "#202227",
+            "#2F6FD1"
+          ],
+          [
+            "BLD_narrator_house_roof",
+            "#26282E",
+            "#3A7BE0"
+          ],
+          [
+            "BLD_narrator_house_door",
+            "#5A5F66",
+            "#C8322A"
+          ]
+        ]
+      }
     }
   ]
 }
