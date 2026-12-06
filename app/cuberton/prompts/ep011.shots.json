@@ -1295,7 +1295,10 @@
      "narrator_extra": "deadpan"
     },
     "hide_tags": true,
-    "no_lip_flap": true
+    "no_lip_flap": true,
+    "guest_yaw": {
+     "g_empty": -35
+    }
    }
   ]
  }

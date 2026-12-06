@@ -414,6 +414,8 @@ def guest_layout(members: list[dict], shot: dict) -> list[dict]:
         if m.get("uid") in fixed:
             m = dict(m, pos=list(fixed[m["uid"]]))
             m.pop("background", None)
+            if m["uid"] in (shot.get("guest_yaw") or {}):  # director: turn a pinned character (20.1 sit reads 3/4)
+                m["yaw"] = float(shot["guest_yaw"][m["uid"]])
         elif m.get("id") == "guest" and not str(m.get("uid", "")).startswith("g_") and slots:
             if k >= len(slots):
                 continue
