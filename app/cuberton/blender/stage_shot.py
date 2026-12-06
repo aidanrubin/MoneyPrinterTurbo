@@ -1440,6 +1440,13 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     if job.get("cam"):  # an exact camera (matched frames: L38 match_cam copies it from another shot)
         loc, tgt, lens = Vector(job["cam"]["loc"]), Vector(job["cam"]["target"]), float(job["cam"]["lens"])
         moves = []
+    if job.get("frame_x") is not None and not job.get("cam"):  # director: subject on a third (17.1: x 0.62-0.70)
+        d = Vector(tgt) - Vector(loc)
+        side = d.normalized().cross(Vector((0, 0, 1))).normalized()  # screen-right
+        hfov = 2 * math.atan(math.tan(math.atan(18.0 / lens)) * 9 / 16)
+        shift = (float(job["frame_x"]) - 0.5) * 2 * d.length * math.tan(hfov / 2)
+        loc, tgt = Vector(loc) - side * shift, Vector(tgt) - side * shift
+        moves = []
     if job.get("wide_target_end"):  # director rev 3 (20.1): creep in while the aim tilts up to an empty spot
         dur = max(1, frames - 1) / float(fps)
         end_loc = Vector(loc) + (Vector(tgt) - Vector(loc)) * float(job.get("creep_per_s", CREEP_PER_S)) * dur
@@ -1631,11 +1638,14 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
     if job.get("hide_tags"):  # review: a close-up that isn't about the number shows no tag (no half-cropped tags)
         members = [m for m in members if m.get("uid") in job.get("show_tags", [])]
     flick = job.get("joe_tag_flicker")
-    if not members and flick is None and job.get("poof_all_at") is None:
+    if not members and flick is None and job.get("poof_all_at") is None and not job.get("poof_far"):
         return
     coll = bpy.data.collections.new("GUEST_FX")
     bpy.context.scene.collection.children.link(coll)
     to_f = lambda t: 1 + int(round((t + pad) * fps))  # noqa: E731
+    for pf in job.get("poof_far") or []:  # L10: the "tiny far-off poof" the narration names is on screen
+        PL.make_poof(coll, Vector(pf["pos"]), frame_start=to_f(float(pf.get("at", 0))), fps=fps,
+                     scale=float(pf.get("scale", 1.5)))
     for m in members:
         uid = m.get("uid", m["id"])
         rig = rigs.get(uid)
@@ -1811,6 +1821,10 @@ def preflight(job, scene, cam, rigs, frames, report):
         nrm = (fo.matrix_world.to_3x3() @ fo.data.polygons[0].normal).normalized()
         ctr = sum((fo.matrix_world @ v.co for v in fo.data.vertices), Vector()) / len(fo.data.vertices)
         facing = nrm.dot((cam.matrix_world.translation - ctr).normalized())
+        # L50 (gate 05): a tagged Guest that is the focus shows its face (4.1 showed backs and undersides)
+        tagged_focus = any(m.get("uid") == uid and m.get("tag") is not None for m in job.get("cast", []))
+        if tagged_focus and facing < 0.3 and uid not in job.get("invisible", []):
+            errs.append(f"L50 focus {uid} faces away from the camera (facing {facing:.2f}, min 0.3)")
         x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
         y0, y1 = 1 - max(p.y for p in pts), 1 - min(p.y for p in pts)
         if facing > 0.6 and y1 - y0 > 0.03 and 0 <= x0 and x1 <= 1 and 0 <= y0 and y1 <= 1 and min(p.z for p in pts) > 0:

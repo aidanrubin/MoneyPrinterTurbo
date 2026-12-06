@@ -460,8 +460,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         if m["id"] == "guest":  # Guests are never frozen: they hop unless the shot says otherwise
             mine = [a for a in actions if a["who"] == m["uid"]]
             act = (shot.get("guest_acts") or {}).get(m["uid"], shot.get("guest_act", "hop"))
-            if not str(m["uid"]).startswith("g_") and m["uid"] != shot.get("focus"):
-                act = crowd_motion(m, act, j, shot["index"])
+            if not str(m["uid"]).startswith("g_") and m["uid"] != shot.get("focus") and shot.get("crowd_mix", True):
+                act = crowd_motion(m, act, j, shot["index"])  # crowd_mix false: a row hopping in place at camera
             for a in mine:  # L7/L1: a Guest only ever hops, circle-jumps or sits (a derived "jump" keyed hips only)
                 if a["act"] not in GUEST_ACTS or (a["act"] == "hop" and act in ("hop_travel", "wander")):
                     a["act"] = act
@@ -592,7 +592,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     from app.cuberton import captions as _cap
     if _cap.caption_raised(shot):  # L46: captions sit above the face here; the preflight checks that band
         job["caption_band"] = list(_cap.caption_band(shot))
-    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt"):  # only when set
+    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt", "frame_x", "poof_far"):  # only when set
         if shot.get(k):
             job[k] = shot[k]
     if episode.get("everyone_guest"):
