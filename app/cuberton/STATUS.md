@@ -1,4 +1,10 @@
-# Cuberton builder status (Dec 4, 2026, paused for storage)
+# Cuberton builder status
+
+**Current (Dec 6, 2026):** Ep 11 "Everyone Is a Guest" part 1 is gating: director shot specs applied, all 42 shots
+dry-run through the preflight guards, then the full 30 fps render and the reviewer's frame-by-frame gate before Aidan.
+The body below is the Dec 4 snapshot.
+
+## Dec 4, 2026 snapshot (paused for storage)
 
 ## Done (on branch claude/cuberton-followup, PR 2)
 - Roblox-style look in Blender (EEVEE): sky gradient + 3D clouds, warm sun, soft shadows, DOF, sunset sky from

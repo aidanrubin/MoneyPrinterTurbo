@@ -40,8 +40,7 @@
     "action": "Joe talks, Guests hop",
     "props": [],
     "bg_crowd": 0,
-    "camera": "pull",
-    "lens": 50
+    "camera": "pull"
    }
   ],
   "2": [

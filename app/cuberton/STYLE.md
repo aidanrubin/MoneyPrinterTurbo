@@ -5,11 +5,12 @@ checks a .blend against it: `python -m app.cuberton.style_rules path/to/file.ble
 
 ## Look
 - A chunky toy-block town. Boxes, cylinders and wedges only. Bevels 0.02-0.05.
-- Flat SmoothPlastic colors (roughness 0.4). No textures except the face decals.
+- Textures per Goopie-Style-Rulebook.md (cuberton-visual-research); face decals stay flat (no specular, L29).
 - No realistic detail, dirt, noise or sharp edges.
 
 ## Scale (measured from the Paste 4 / Paste 8 builds, 1 Blender unit = 1 stud)
-- R6 townsperson: legs 2, torso 2 (2 wide, 1 deep), head 1.2 tall; about 5.2 studs to the top of the head.
+- Townsperson: the R15 kit body (blender/r15.py), heights varied per character; a Guest stands about 4.3 units.
+  (Historical R6 base: legs 2, torso 2, head 1.2; about 5.2 studs to the top of the head.)
 - Doors: 6.5 tall, 3.0 wide (`kit.DOOR_H`, `kit.DOOR_W`).
 - One storey: 9.0 studs (`kit.STOREY`).
 - Roads: 10 wide with a road_line center dash; sidewalks 3 wide, 0.25 high.
@@ -46,7 +47,7 @@ Never copy another game's or creator's map, building, character or logo.
 Borrow mechanics only.
 
 ## Characters (Paste 15)
-- Body: always the Paste 4 R6 base rig (same proportions and bone names as the cast). No new body shapes, no extra limbs.
+- Body: always the R15 kit rig (blender/r15.py, same bone names as the cast). No new body shapes, no extra limbs.
 - Readability: told apart from every cast member at phone size in under a second. ONE signature color (the shirt
   or whole outfit) and ONE signature item (a hat, a held prop or a big accessory). The signature color must be at
   least ΔE 20 (CIE76) from every cast member's main color; the silhouette with the item must differ from the cast's.

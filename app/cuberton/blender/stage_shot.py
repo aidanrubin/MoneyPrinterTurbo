@@ -1204,11 +1204,14 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     else:
         face = T
         chest = T
+    tag_focus = False
     if focus_rig is not None:
         base_z, top_z = rig_bounds(focus_rig)
         body_s = max(0.2, (top_z - base_z) / 5.6)  # 1.0 for a full-size R6 with hair (feet to hair top about 5.6)
         top_z += 0.1 * body_s
+        head_top0 = top_z
         tagged = {m.get("uid") for m in job.get("cast", []) if m.get("tag") is not None}
+        tag_focus = job.get("focus") in tagged and (not job.get("hide_tags") or job.get("focus") in job.get("show_tags", []))
         if job.get("focus") in tagged and (not job.get("hide_tags") or job.get("focus") in job.get("show_tags", [])):
             top_z += TAG_HEIGHT + 2.3  # the tag is part of the subject: inside the frame even at the hop apex (G3)
         if os.environ.get("CUBERTON_CAM_DEBUG"):
@@ -1290,7 +1293,10 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             # Head and shoulders, with headroom: chest line to just above the hat.
             lens = 40
             # gate G4 / FIX #12: chin well off the frame middle; eye line above centre (was chin at 50%)
-            loc, tgt = span_frame(flat, top_z - 2.25 * body_s, top_z + 0.55 * body_s, lens, min_span=2.6)
+            if tag_focus:  # L19/L40: chest to tag + hop apex; resting tag ~34% from the top (off the caption band), face ~65% (L9)
+                loc, tgt = span_frame(flat, head_top0 - 2.45 * body_s, head_top0 + TAG_HEIGHT + 1.38, lens, min_span=2.6)
+            else:
+                loc, tgt = span_frame(flat, top_z - 2.25 * body_s, top_z + 0.55 * body_s, lens, min_span=2.6)
         elif shot in ("CLOSE-UP", "REACTION"):
             loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
         elif shot == "INSERT":
@@ -1324,8 +1330,14 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
                 loc, tgt, lens = face + flat * 7.5 + Vector((1.2, 0, 0.8)), face + Vector((0, 0, -0.6)), 35
         elif shot == "PULL-BACK REVEAL":
             start = (face + flat * 6.5, face + Vector((0, 0, -0.55)))
-            loc, tgt = P, T
-            moves = [(1, start[0], start[1], 50), (frames, P, T, job["plate"].get("lens", 24))]
+            if tag_focus:  # L8: the opening tight frame keeps the hopping tag inside the top margin
+                start = (face + flat * 8.5, face + Vector((0, 0, 0.6)))
+            # L41: townhall_long's target is 150 units up the street; clear_camera(P, T) then walked the camera
+            # back from the far end to the town hall wall (108 units out). Aim 24 units ahead, as WIDE does.
+            d_pt = T - P
+            end_loc, end_tgt = P, (P + d_pt.normalized() * min(d_pt.length, 24.0)) if d_pt.length > 1e-3 else T
+            loc, tgt = end_loc, end_tgt
+            moves = [(1, start[0], start[1], 50), (frames, end_loc, end_tgt, job["plate"].get("lens", 24))]
         elif shot == "REVEAL HOLD":
             end_loc = chest + flat * 8.0 + Vector((0, 0, 0.8))
             loc, tgt = P, T
@@ -1762,28 +1774,38 @@ def preflight(job, scene, cam, rigs, frames, report):
                 for v, q in pos.items():
                     if v != u and (pos[u].xy - q.xy).length < TRAVEL_GAP - 0.4:
                         errs.append(f"L31 frame {f}: {u} walks into {v} ({(pos[u].xy - q.xy).length:.1f} apart)")
-        # L33 (gate a): a planted foot doesn't skate. For each mover, the lower foot's ground slide per frame
-        # while it is down; the mean is reported and fails above FOOT_SLIDE
+        # L33 (gate a): a planted foot doesn't skate. Checked structurally (L41): a pinned walker (pin_feet) is
+        # measured as the lower foot's ground slide per frame; any other mover may only change root xy while
+        # both feet are off the ground (mid-hop). Grounded travel frames are counted and fail.
         report["foot_slide"] = {}
         for u in movers:
             rig = rigs[u]
             bones = [rig.pose.bones.get(f"Shin.{k}") or rig.pose.bones.get(f"Leg.{k}") for k in ("L", "R")]
             if None in bones:
                 continue
-            prev, slides = None, []
+            prev, slides, grounded = None, [], 0
             for f in range(1, frames + 1):
                 scene.frame_set(f)
+                root = rig.matrix_world.translation.copy()
+                ground = root.z
                 feet = [rig.matrix_world @ b.tail for b in bones]
                 low = min(range(2), key=lambda i: feet[i].z)
-                ground = rig.matrix_world.translation.z
-                if prev is not None and prev[0] == low and feet[low].z < ground + 0.12:
-                    slides.append((feet[low].xy - prev[1]).length)
-                prev = (low, feet[low].xy.copy())
-            if slides:
+                down = feet[low].z < ground + 0.12
+                if "pin_walk" in rig:
+                    if prev is not None and prev[0] == low and down:
+                        slides.append((feet[low].xy - prev[1]).length)
+                elif prev is not None and down and (root.xy - prev[2]).length > 0.01:
+                    grounded += 1
+                prev = (low, feet[low].xy.copy(), root.xy.copy())
+            if "pin_walk" in rig and slides:
                 mean = sum(slides) / len(slides)
                 report["foot_slide"][u] = round(mean, 4)
                 if mean > FOOT_SLIDE:
                     errs.append(f"L33 {u}'s planted foot slides {mean:.3f} units a frame (max {FOOT_SLIDE})")
+            elif "pin_walk" not in rig:
+                report["foot_slide"][u] = f"{grounded} grounded travel frames"
+                if grounded > 0:
+                    errs.append(f"L33 {u} slides along the ground for {grounded} frames (travel only mid-hop)")
         C.log(f"[cuberton] foot slide shot {job['index']}: {report['foot_slide']}")
         # L32 (gate c): a moving Guest never crosses in front of the featured face for more than 3 frames
         fr = rigs.get(job.get("focus"))
