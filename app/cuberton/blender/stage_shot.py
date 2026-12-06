@@ -1837,6 +1837,10 @@ def preflight(job, scene, cam, rigs, frames, report):
             pts = [world_to_camera_view(scene, cam, fo_focus.matrix_world @ v.co) for v in fo_focus.data.vertices]
             if min(p.z for p in pts) <= 0:
                 continue
+            nrm = (fo_focus.matrix_world.to_3x3() @ fo_focus.data.polygons[0].normal).normalized()
+            ctr = sum((fo_focus.matrix_world @ v.co for v in fo_focus.data.vertices), Vector()) / len(fo_focus.data.vertices)
+            if nrm.dot((cam.matrix_world.translation - ctr).normalized()) < 0.5:  # side-on or turned away: arms
+                continue  # legitimately pass in front of the head's outline (crowd circle jumps, 7.2)
             x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
             y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
             d_face = min(p.z for p in pts) + 0.6  # the arm bone runs through the block's centre, behind its front
