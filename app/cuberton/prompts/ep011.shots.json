@@ -410,12 +410,12 @@
      "loc": [
       0.0,
       -12.0,
-      2.9
+      2.5
      ],
      "target": [
       0.0,
       12.0,
-      4.0
+      5.3
      ],
      "lens": 22
     },
@@ -560,7 +560,7 @@
       2.3,
       3.6
      ],
-     "lens": 35
+     "lens": 29
     },
     "light": "morning"
    },
@@ -808,9 +808,10 @@
     "invisible": [
      "g_2035"
     ],
-    "camera": "locked",
+    "camera": "creep",
     "match_cam": "9.1",
-    "light": "still"
+    "light": "still",
+    "creep_per_s": 0.03
    }
   ],
   "13": [
@@ -1228,7 +1229,7 @@
      },
      {
       "who": "narrator_extra",
-      "act": "idle",
+      "act": "deadpan_idle",
       "start": 0
      },
      {
@@ -1269,17 +1270,23 @@
      ]
     },
     "wide_loc": [
-     -2.2,
-     -9.6,
-     3.0
+     -6.2,
+     1.0,
+     1.0
     ],
     "wide_target": [
-     -2.2,
-     1.4,
-     3.7
+     0.2,
+     1.0,
+     5.2
     ],
     "creep_per_s": 0.03,
-    "light": "uncanny"
+    "light": "uncanny",
+    "wide_target_end": [
+     0.2,
+     1.0,
+     6.4
+    ],
+    "lens": 35
    }
   ]
  }

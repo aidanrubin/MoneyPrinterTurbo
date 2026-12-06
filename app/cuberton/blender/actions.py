@@ -16,7 +16,7 @@ import random
 
 R = math.radians
 
-ACTION_NAMES = ("idle", "idle_still", "walk_cycle", "turn_head_left", "turn_head_right", "look_down", "look_up",
+ACTION_NAMES = ("idle", "idle_still", "deadpan_idle", "walk_cycle", "turn_head_left", "turn_head_right", "look_down", "look_up",
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
                 "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
@@ -141,6 +141,15 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     elif a in ("idle_still", "stare"):
         for b in ("Head",):
             _hold(rig, b, start, end)
+    elif a == "deadpan_idle":
+        # director rev 3 (20.1): Joe in the dread hold. Arms hang (no idle-style talk arm), a slow breath and a
+        # tiny arm drift so he never freezes (L1/L7), head level, looking out.
+        _bob(rig, start, end, fps, 0.025, rnd.uniform(1.0, 1.2), "Hips")
+        _loop(rig, "Arm.R", start, end, 2.2, [{"x": -3, "z": 4}, {"x": 2, "z": 5}], fps)
+        _loop(rig, "Arm.L", start, end, 2.2, [{"x": 2, "z": -4}, {"x": -3, "z": -5}], fps)
+        _hold(rig, "Forearm.R", start, end, x=-6)
+        _hold(rig, "Forearm.L", start, end, x=-6)
+        _hold(rig, "Head", start, end)
     elif a in ("walk_cycle", "run"):
         period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
         speed = 1.6 if a == "walk_cycle" else 3.2
@@ -212,7 +221,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
             keys = [(f, 0.0, 0, 10), (up, -0.18, -25, 15)]
             for i in range(1, air):  # a real parabola, keyed every frame of the air
                 u = i / air
-                arm = 165 if 0.2 <= u <= 0.8 else 90
+                arm = 165 if 0.2 <= u <= 0.8 else 125  # gate 8.1: no arms-out-sideways A-pose between poses
                 keys.append((up + i, 4 * H * u * (1 - u), -12, arm))
             keys += [(down, -0.12, -18, 20), (down + land, 0.0, 0, 10)]  # land squash, then stand
             for fr, h, leg, arm in keys:
@@ -220,7 +229,8 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
                 for side, k in (("L", 1), ("R", -1)):
                     _key_rot(rig, f"Leg.{side}", fr, x=leg)
                     _key_rot(rig, f"Shin.{side}", fr, x=-2 * leg)
-                    _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=-k * arm * 0.06)
+                    # gate 9.1: at the apex the upper arms spread ~20 deg so they clear the head's corners
+                    _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=-k * (arm * 0.06 + (20 if arm > 150 else 0)))
                 if a == "circle_jump":  # one linear 360 spin per jump, only in the air
                     _key_rot(rig, "Hips", fr, y=turn + 360.0 * min(1.0, max(0.0, (fr - up) / air)))
             if a == "circle_jump":

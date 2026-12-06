@@ -79,7 +79,7 @@ SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
     "morning": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.9, 0.74), 4.4),
     "dawn": ("#7FA6D9", "#FFC48A", 0.85, (1.0, 0.8, 0.6), 3.2),
     "still": ("#5E93D6", "#B9D6F0", 0.9, (1.0, 0.97, 0.92), 3.5),
-    "uncanny": ("#8FA3BF", "#C9D3E0", 0.85, (0.92, 0.95, 1.0), 3.0),
+    "uncanny": ("#7F8FA8", "#B8C2D0", 0.75, (0.85, 0.9, 1.0), 2.6),  # rev 3: reads cold and flat, not morning
 }
 UNITS_PER_M = 2.4  # a Cuberton character is ~4.3 units tall; director heights are given in metres
 
@@ -929,8 +929,9 @@ def add_face_fill(scene, cam, preset="day"):
     """A soft shadowless fill from the camera's side (review 3: faces under caps and brims went dark).
     Parented to the camera so it follows every move; it lights what we look at, the way a bounce card does."""
     light = bpy.data.lights.new("FX_face_fill", type="SUN")
-    light.energy = {"night": 0.25, "sunset": 0.55}.get(preset, 0.8)
-    light.color = (1.0, 0.97, 0.92)
+    # L47 (gate B6): coloured moods keep a front fill of at least 30% of the key; night and uncanny fill cool
+    light.energy = {"night": 0.6, "sunset": 0.55, "dawn": 1.05, "uncanny": 1.1}.get(preset, 0.8)
+    light.color = (0.62, 0.71, 1.0) if preset in ("night", "uncanny") else (1.0, 0.97, 0.92)
     try:
         light.use_shadow = False
         light.angle = math.radians(30)
@@ -941,6 +942,39 @@ def add_face_fill(scene, cam, preset="day"):
     obj.parent = cam
     obj.rotation_euler = (math.radians(-12), math.radians(8), 0)  # from a little above and to the side
     return obj
+
+
+def mood_dressing(scene, preset):
+    """L47 (director rev 3, 7.1): at night and dawn the town is lit from inside. Shop windows and door glass glow
+    warm (#FFB35C, strength 6 at night, 1.5 at dawn), every lamp bulb glows and throws a warm pool on the ground,
+    and Guest tags glow (1.5) so the numbers read at phone size."""
+    if preset not in ("night", "dawn"):
+        return
+    night = preset == "night"
+    glow = C.material("#FFB35C", 0.5, emissive=6.0 if night else 1.5)
+    bulb = C.material("#FFE2A8", 0.5, emissive=8.0 if night else 2.0)
+    for o in list(bpy.data.objects):
+        if o.type != "MESH":
+            continue
+        n = o.name.lower()
+        if n.startswith("bld_") and (re.search(r"_window(\.\d+)?$", n) or "door_glass" in n):
+            o.data.materials.clear()
+            o.data.materials.append(glow)
+        elif "lamp" in n and ("bulb" in n or "head" in n or "globe" in n):
+            o.data.materials.clear()
+            o.data.materials.append(bulb)
+            if night:
+                ld = bpy.data.lights.new(f"FX_pool_{o.name}", type="POINT")
+                ld.energy, ld.color, ld.shadow_soft_size = 180.0, (1.0, 0.78, 0.5), 0.6
+                lo = bpy.data.objects.new(f"FX_pool_{o.name}", ld)
+                scene.collection.objects.link(lo)
+                lo.location = o.matrix_world.translation + Vector((0, 0, -0.3))
+    tag_mat = C.material("#FFFFFF", 0.5, emissive=1.5)
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o.parent is not None and o.parent.name.startswith("TAG_") and night:
+            for slot in o.material_slots:
+                if slot.material and slot.material.name.startswith("#FFFFFF"):
+                    slot.material = tag_mat
 
 
 def add_sun_disk(scene, coll):
@@ -1403,6 +1437,10 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
     if job.get("cam"):  # an exact camera (matched frames: L38 match_cam copies it from another shot)
         loc, tgt, lens = Vector(job["cam"]["loc"]), Vector(job["cam"]["target"]), float(job["cam"]["lens"])
         moves = []
+    if job.get("wide_target_end"):  # director rev 3 (20.1): creep in while the aim tilts up to an empty spot
+        dur = max(1, frames - 1) / float(fps)
+        end_loc = Vector(loc) + (Vector(tgt) - Vector(loc)) * float(job.get("creep_per_s", CREEP_PER_S)) * dur
+        moves = [(1, Vector(loc), Vector(tgt), lens), (frames, end_loc, Vector(job["wide_target_end"]), lens)]
     want = (Vector(loc) - Vector(tgt)).length
     loc = clear_camera(Vector(loc), Vector(tgt))
     got = (Vector(loc) - Vector(tgt)).length
@@ -2567,6 +2605,7 @@ def render_job(job: dict) -> dict:
         scene.frame_set(1)
         add_sun_disk(scene, clouds)
     add_face_fill(scene, cam, job.get("sky_preset", "day"))
+    mood_dressing(scene, job.get("sky_preset", "day"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)
 
     # Projected heads: faces 20-60% from the top, hidden heads outside the frame.
