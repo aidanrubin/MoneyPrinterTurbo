@@ -1239,6 +1239,9 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         face = T
         chest = T
     tag_focus = False
+    # L49: a hopping focus character's close framing includes its hop apex (2035's head left the top of 11.2)
+    focus_hops = any(a.get("who") == job.get("focus") and a.get("act") in ("hop", "circle_jump", "jump", "hop_travel")
+                     for a in job.get("actions", []))
     if focus_rig is not None:
         base_z, top_z = rig_bounds(focus_rig)
         body_s = max(0.2, (top_z - base_z) / 5.6)  # 1.0 for a full-size R6 with hair (feet to hair top about 5.6)
@@ -1324,8 +1327,8 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             if tag_focus:  # L46: a tagged Guest reaction is framed like its close-up (tag ~24%, face ~45%)
                 loc, tgt = span_frame(rot, head_top0 - 5.1 * body_s, head_top0 + TAG_HEIGHT + 1.4, lens, min_span=2.6)
             else:
-                loc, tgt = span_frame(rot, base_z + 2.63 * body_s, top_z + 0.53 * body_s, lens, look_down=0.02,
-                                      min_span=3.0)  # review 5: eye level, not up under the chin
+                loc, tgt = span_frame(rot, base_z + 2.63 * body_s, top_z + 0.53 * body_s + (1.6 if focus_hops else 0.0),
+                                      lens, look_down=0.02, min_span=3.0)  # review 5: eye level, not up under the chin
         elif shot == "CLOSE-UP" and focus_rig is not None:
             # Head and shoulders, with headroom: chest line to just above the hat.
             lens = 40
@@ -1813,6 +1816,33 @@ def preflight(job, scene, cam, rigs, frames, report):
         if facing > 0.6 and y1 - y0 > 0.03 and 0 <= x0 and x1 <= 1 and 0 <= y0 and y1 <= 1 and min(p.z for p in pts) > 0:
             report["face_boxes"].append({"uid": uid, "frame": fmid, "facing": round(facing, 2),
                                          "box": [round(v, 4) for v in (x0, y0, x1, y1)]})
+    # L49 (gate 04): in a close-up or reaction the focus head stays 3%+ inside every edge on every frame, counting
+    # the comp's punch crop after the punch (centred on the face box recorded here)
+    if fo_focus is not None and job.get("shot") in ("CLOSE-UP", "REACTION") and "L49" not in (job.get("gate_exempt") or []):
+        fps_ = int(job.get("fps", 30))
+        pf = 1 + int(round((float(job.get("pad_seconds", 0)) + float(job["punch_at"])) * fps_)) \
+            if job.get("punch_at") is not None else None
+        frig = rigs.get(job.get("focus"))
+        bad = []
+        for f in range(1, frames + 1):
+            scene.frame_set(f)
+            pts = [world_to_camera_view(scene, cam, fo_focus.matrix_world @ v.co) for v in fo_focus.data.vertices]
+            if frig is not None:
+                pts.append(world_to_camera_view(scene, cam, head_point(frig, top=True)))
+            if min(p.z for p in pts) <= 0:
+                continue
+            x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+            y0, y1 = 1 - max(p.y for p in pts), 1 - min(p.y for p in pts)
+            if pf is not None and f == pf:
+                report["punch_box"] = [round(v, 4) for v in (x0, y0, x1, y1)]
+            m = 0.03
+            if pf is not None and f >= pf:  # the punch crops (1 - 1/1.27)/2 off each side, around the face
+                m += 0.11
+            if x0 < m or x1 > 1 - m or y0 < m or y1 > 1 - m:
+                bad.append(f)
+        if bad:
+            errs.append(f"L49 {job.get('focus')}'s head comes within 3% of the frame edge on {len(bad)} frames "
+                        f"(first {bad[0]})")
     # L46 (gate): the featured face (eyes and mouth decal) never sits on the caption band (60-72% from the top)
     if fo_focus is not None and job.get("shot") not in ("WIDE", "LOOP", "TOP-DOWN"):
         hits, band = [], job.get("caption_band", CAPTION_BAND)

@@ -627,8 +627,14 @@ def punch_vf(job: dict) -> str:
     span = PUNCH_FRAMES / FPS
     z = (f"if(lt(t,{t0:.4f}),1,if(lt(t,{t0 + span:.4f}),1+{PUNCH_PCT}*(1-cos(PI*(t-{t0:.4f})/{span:.4f}))/2,"
          f"{1 + PUNCH_PCT}))")
+    cx, cy = 0.5, 0.5  # L49: the punch zooms on the face (it scaled off-centre from the frame middle on 11.2)
+    rep = os.path.join(job.get("out_dir", ""), "report.json")
+    box = json.load(open(rep)).get("punch_box") if os.path.isfile(rep) else None
+    if box:
+        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
     return (f",scale=w='trunc({WIDTH}*({z})/2)*2':h='trunc({HEIGHT}*({z})/2)*2':eval=frame:flags=bicubic,"
-            f"crop={WIDTH}:{HEIGHT}")
+            f"crop={WIDTH}:{HEIGHT}:x='max(0,min(in_w-{WIDTH},in_w*{cx:.4f}-{WIDTH}/2))'"
+            f":y='max(0,min(in_h-{HEIGHT},in_h*{cy:.4f}-{HEIGHT}/2))'")
 
 
 MOVING_CAMERAS = ("creep", "pull", "track", "fly", "establish")
