@@ -218,6 +218,26 @@ WORD_OUTLINE_COLOR = "#1E1B2E"
 SAFE_MARGIN_L, SAFE_MARGIN_R = 108, 200
 ROLE_COLORS = {"INNOCENT": "#48C45C", "SHERIFF": "#347AEB", "MURDERER": "#EB4034"}
 ROLE_TITLE_Y_PCT = 65
+RAISED_Y_PCT = 26  # L46: close-ups put the face on the 60-72% band, so their captions sit above the face
+
+
+def caption_raised(shot: dict) -> bool:
+    """L46: a person close-up or reaction fills the caption band with the face (chin 66-80%, L9), so its captions
+    move up to RAISED_Y_PCT. A tagged Guest close-up or reaction is framed waist to tag (face ~45%) and keeps the
+    normal band. A shot can force either with caption_y: raised | normal."""
+    if shot.get("caption_y") in ("raised", "normal"):  # a per-shot override from the shot plan
+        return shot["caption_y"] == "raised"
+    if shot.get("shot") not in ("CLOSE-UP", "REACTION"):
+        return False
+    tag_framed = str(shot.get("focus", "")).startswith("g_") and (
+        not shot.get("hide_tags") or shot.get("focus") in shot.get("show_tags", []))
+    return not tag_framed and shot.get("focus") not in (None, "dog")
+
+
+def caption_band(shot: dict) -> tuple[float, float]:
+    """The caption band (fraction of the height from the top) the preflight keeps faces and tags out of."""
+    y = (RAISED_Y_PCT if caption_raised(shot) else 66) / 100.0
+    return (round(y - 0.06, 2), round(y + 0.06, 2))
 _NUMBERS = {"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
             "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30",
             "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
@@ -301,7 +321,7 @@ WORD_POP = _word_pop()
 WORD_LEAD_S = 3 / 30  # Aidan: captions felt a split second late; full size now lands on the word's sound
 
 
-def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
+def _render_ass_words(words, ass_path, font, y_pct, fill, lowered, raised=()) -> dict:
     """One word at a time: Fredoka, yellow fill, thick dark outline, soft drop shadow, a bouncy pop on every word."""
     cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
     header = [
@@ -325,6 +345,8 @@ def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
         if w1 <= w0 or not tokens[k].strip():
             continue
         y = ROLE_TITLE_Y_PCT if any(a <= w0 < b for a, b in lowered) else y_pct
+        if any(a <= w0 < b for a, b in raised):  # L46
+            y = RAISED_Y_PCT
         positions.append(y)
         tok = _ass_escape(tokens[k])
         role = re.sub(r"[^A-Z]", "", tok)
@@ -338,7 +360,8 @@ def _render_ass_words(words, ass_path, font, y_pct, fill, lowered) -> dict:
 
 
 def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | None = None,
-                    highlight: str | None = None, lowered: list[tuple[float, float]] | None = None) -> dict:
+                    highlight: str | None = None, lowered: list[tuple[float, float]] | None = None,
+                    raised: list[tuple[float, float]] | None = None) -> dict:
     """Paste 12 captions: 2-4 word chunks, centered y_pct from the top, MarginL 108 /
     MarginR 200, the spoken word in the highlight color, a pop on each new chunk."""
     from app.cuberton import settings as _s
@@ -347,7 +370,7 @@ def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | 
     highlight = highlight or _s.caption_highlight()
     lowered = lowered or []
     if _s.caption_chunk() == "word":
-        return _render_ass_words(words, ass_path, font, y_pct, highlight, lowered)
+        return _render_ass_words(words, ass_path, font, y_pct, highlight, lowered, raised or [])
     cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
     header = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {ASS_WIDTH}", f"PlayResY: {ASS_HEIGHT}", "WrapStyle: 2",
@@ -427,7 +450,8 @@ def run_v2(timing: dict, work_dir: str, episode: dict) -> dict:
                if any((p if isinstance(p, str) else p.get("id")) == "role_title" for p in s.get("props", []))]
     font, font_dir = find_font()
     ass_path = os.path.join(work_dir, "captions.ass")
-    info = render_ass_safe(words, ass_path, font, lowered=lowered)
+    raised = [(s["start"], s["start"] + s["duration"]) for s in timing["shots"] if caption_raised(s)]
+    info = render_ass_safe(words, ass_path, font, lowered=lowered, raised=raised)
     logger.info(f"captions: {len(words)} words (timing: {source}), {info['events']} events, "
                 f"y {info['y_min_pct']}-{info['y_max_pct']}%, font {font}")
     hook_end = words[len(hook) - 1]["end"]

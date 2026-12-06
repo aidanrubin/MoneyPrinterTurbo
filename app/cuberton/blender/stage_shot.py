@@ -1287,14 +1287,17 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             ang = math.radians(28 if (job.get("index", 0) % 2) else -28)
             rot = Vector((flat.x * math.cos(ang) - flat.y * math.sin(ang),
                           flat.x * math.sin(ang) + flat.y * math.cos(ang), 0)).normalized()
-            loc, tgt = span_frame(rot, base_z + 2.5 * body_s, top_z + 0.4 * body_s, lens, look_down=0.02,
-                                  min_span=3.0)  # review 5: eye level, not up under the chin
+            if tag_focus:  # L46: a tagged Guest reaction is framed like its close-up (tag ~24%, face ~45%)
+                loc, tgt = span_frame(rot, head_top0 - 5.1 * body_s, head_top0 + TAG_HEIGHT + 1.4, lens, min_span=2.6)
+            else:
+                loc, tgt = span_frame(rot, base_z + 2.5 * body_s, top_z + 0.4 * body_s, lens, look_down=0.02,
+                                      min_span=3.0)  # review 5: eye level, not up under the chin
         elif shot == "CLOSE-UP" and focus_rig is not None:
             # Head and shoulders, with headroom: chest line to just above the hat.
             lens = 40
             # gate G4 / FIX #12: chin well off the frame middle; eye line above centre (was chin at 50%)
-            if tag_focus:  # L19/L40: chest to tag + hop apex; resting tag ~34% from the top (off the caption band), face ~65% (L9)
-                loc, tgt = span_frame(flat, head_top0 - 2.45 * body_s, head_top0 + TAG_HEIGHT + 1.38, lens, min_span=2.6)
+            if tag_focus:  # L19/L46: waist to hop apex; resting tag ~24% from the top, face ~45% (both off the caption band)
+                loc, tgt = span_frame(flat, head_top0 - 5.1 * body_s, head_top0 + TAG_HEIGHT + 1.4, lens, min_span=2.6)
             else:
                 loc, tgt = span_frame(flat, top_z - 2.25 * body_s, top_z + 0.55 * body_s, lens, min_span=2.6)
         elif shot in ("CLOSE-UP", "REACTION"):
@@ -1331,7 +1334,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         elif shot == "PULL-BACK REVEAL":
             start = (face + flat * 6.5, face + Vector((0, 0, -0.55)))
             if tag_focus:  # L8: the opening tight frame keeps the hopping tag inside the top margin
-                start = (face + flat * 8.5, face + Vector((0, 0, 0.6)))
+                start = (face + flat * 11.0, face + Vector((0, 0, -0.5)))  # L46: face ~44%, hop tag inside 5%
             # L41: townhall_long's target is 150 units up the street; clear_camera(P, T) then walked the camera
             # back from the far end to the town hall wall (108 units out). Aim 24 units ahead, as WIDE does.
             d_pt = T - P
@@ -1462,6 +1465,7 @@ def _interp(cam_obj, kind="LINEAR", easing=None):
 TAG_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "resource", "fonts", "cuberton",
                         "Fredoka-Bold.ttf")
 TAG_HEIGHT = 0.95  # above the top of the head
+CAPTION_BAND = (0.60, 0.72)  # caption band, fraction of the frame height from the top (L19, L46)
 
 
 def _tag_text(name, body, coll, mat, offset=0.0, z=0.0, bevel=0.0, scale=1.0):
@@ -1551,7 +1555,8 @@ def drop_crowd_tags(job, rigs, cam, frames):
             if abs(top.y - p.y) * h_px * (1920 / max(1, h_px)) < 40:  # gate G11 / L25: under 40 px is a smudge
                 bad.add(t)
                 continue
-            if 0.58 <= 1 - p.y <= 0.74:
+            band = job.get("caption_band", CAPTION_BAND)
+            if band[0] - 0.02 <= 1 - p.y <= band[1] + 0.02:
                 bad.add(t)
                 continue
             d_tag = (t.matrix_world.translation - cam.matrix_world.translation).length
@@ -1669,7 +1674,8 @@ def preflight(job, scene, cam, rigs, frames, report):
             ok, p = _in_frame(scene, cam, t.matrix_world.translation)
             if not ok:
                 continue
-            if 0.60 <= 1 - p.y <= 0.72:
+            band = job.get("caption_band", CAPTION_BAND)
+            if band[0] <= 1 - p.y <= band[1]:
                 errs.append(f"L19 frame {f}: tag {t.name[4:]} on the caption band ({1 - p.y:.2f} from the top)")
             d_tag = (t.matrix_world.translation - cam.matrix_world.translation).length
             for uid, rig in rigs.items():
@@ -1742,6 +1748,7 @@ def preflight(job, scene, cam, rigs, frames, report):
     # focus face box at mid shot so the encode can check its eyes reach black (render.face_black_errors)
     fmid = 1 + frames // 2
     report["face_boxes"] = []
+    fo_focus = None
     for uid, rig in rigs.items():
         fo = next((o for o in bpy.data.objects if o.type == "MESH" and re.search(r"_face(\.\d+)?$", o.name)
                    and (o.parent == rig or o.find_armature() == rig)), None)
@@ -1755,6 +1762,7 @@ def preflight(job, scene, cam, rigs, frames, report):
                 errs.append(f"L29 {uid}'s face decal has specular {spec.default_value:.2f} (black eyes turn grey)")
         if uid != job.get("focus") or not fo.data.polygons or fo.hide_render:
             continue
+        fo_focus = fo
         pts = [world_to_camera_view(scene, cam, fo.matrix_world @ v.co) for v in fo.data.vertices]
         nrm = (fo.matrix_world.to_3x3() @ fo.data.polygons[0].normal).normalized()
         ctr = sum((fo.matrix_world @ v.co for v in fo.data.vertices), Vector()) / len(fo.data.vertices)
@@ -1764,6 +1772,20 @@ def preflight(job, scene, cam, rigs, frames, report):
         if facing > 0.6 and y1 - y0 > 0.03 and 0 <= x0 and x1 <= 1 and 0 <= y0 and y1 <= 1 and min(p.z for p in pts) > 0:
             report["face_boxes"].append({"uid": uid, "frame": fmid, "facing": round(facing, 2),
                                          "box": [round(v, 4) for v in (x0, y0, x1, y1)]})
+    # L46 (gate): the featured face (eyes and mouth decal) never sits on the caption band (60-72% from the top)
+    if fo_focus is not None and job.get("shot") not in ("WIDE", "LOOP", "TOP-DOWN"):
+        hits, band = [], job.get("caption_band", CAPTION_BAND)
+        for f in samples:
+            scene.frame_set(f)
+            pts = [world_to_camera_view(scene, cam, fo_focus.matrix_world @ v.co) for v in fo_focus.data.vertices]
+            if min(p.z for p in pts) <= 0 or not all(0 <= p.x <= 1 for p in pts):
+                continue
+            y0, y1 = 1 - max(p.y for p in pts), 1 - min(p.y for p in pts)
+            if y1 > band[0] and y0 < band[1]:
+                hits.append((f, round(y0, 2), round(y1, 2)))
+        if hits:
+            errs.append(f"L46 {job.get('focus')}'s face is on the caption band in {len(hits)} frames, e.g. "
+                        f"frame {hits[0][0]} face {hits[0][1]}-{hits[0][2]} from the top (band {band})")
     # L31: a travelling Guest never walks through another character (or a wall, checked in plan_travel)
     movers = {u for u, r in rigs.items() if any(fc.data_path == "location" for fc in _fcurves(r))}
     if movers:

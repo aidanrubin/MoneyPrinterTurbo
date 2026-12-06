@@ -585,6 +585,9 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         if k in ov:
             job[k] = ov[k]
     job["invisible"] = list(shot.get("invisible", []))
+    from app.cuberton import captions as _cap
+    if _cap.caption_raised(shot):  # L46: captions sit above the face here; the preflight checks that band
+        job["caption_band"] = list(_cap.caption_band(shot))
     for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s"):  # only when set
         if shot.get(k):
             job[k] = shot[k]

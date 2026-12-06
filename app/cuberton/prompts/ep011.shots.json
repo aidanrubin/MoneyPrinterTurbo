@@ -768,6 +768,7 @@
     "hide_tags": true,
     "lens": 50,
     "punch_at": 1.63,
+    "caption_y": "normal",
     "light": "morning"
    }
   ],
@@ -997,6 +998,7 @@
     "camera": "locked",
     "match_cam": "9.1",
     "cam_dz": -2.4,
+    "caption_y": "raised",
     "light": "still"
    }
   ],
