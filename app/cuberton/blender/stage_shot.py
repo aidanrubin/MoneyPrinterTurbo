@@ -1893,6 +1893,10 @@ def move_camera(job, cam_obj, tgt: Vector, frames: int, fps: int, focus_rig):
                 m = 1.0 + (m - 1.0) * (m_cap - 1.0) / (m_max - 1.0)
             cam_obj.location = tgt + d * d_end * m
             C.look_at(cam_obj, tgt)
+            dive = job["fly"].get("dive")
+            if dive and job["fly"].get("lens_from"):  # 9c: wide 20 mm over the street, 35 mm on landing
+                u = min(1.0, max(0.0, (i30 - dive[0]) / max(1, dive[1] - dive[0])))
+                cam_obj.data.lens = lens0 * (job["fly"]["lens_from"] + (1 - job["fly"]["lens_from"]) * u)
             _key_cam(cam_obj, f, rot=True)
         _interp(cam_obj)
         return

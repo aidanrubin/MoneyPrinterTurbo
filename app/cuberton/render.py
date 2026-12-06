@@ -345,16 +345,18 @@ def fly_schedule(fps: int) -> dict:
     """v2 2d fly-through: the per-frame zoom rate (at 30 fps) ramps exponentially 0.2% -> 25%, then cruises at
     25% until the camera lands. Returns the distance multiplier per 30 fps frame (landing = 1.0) and the
     seconds where the rate is above 10% (speed lines on)."""
-    # review 4: 0.55 s read as a jump, so the flight is about 1.6 s: a longer exponential ramp, then a cruise
-    ramp = [0.002 * 1.32 ** i for i in range(18)]  # 0.2% -> about 23% per frame
-    rates = [r for r in ramp if r < 0.12] + [0.12] * 24 + [0.08, 0.05, 0.025]  # cruise, then settle onto the subject
+    # motion study 9c (measured goopie open): an 8 f settle-in push (~+8%), a 0.2%/f creep hold to ~frame 24 so
+    # the street reads, then ONE dive ramping 0.5 -> 24 %/f and a fast 3 f ease-out onto Joe's MEDIUM
+    settle = [0.021, 0.012, 0.010, 0.008, 0.008, 0.004, 0.005, 0.002]
+    rates = settle + [0.002] * 16 + [0.005, 0.01, 0.02, 0.04, 0.07, 0.12, 0.18, 0.24] + [0.12, 0.05, 0.01]
     mult, m = [], 1.0
     for r in reversed(rates):
         m *= 1.0 + r
         mult.append(m)
     mult = list(reversed(mult)) + [1.0]
     fast = [i for i, r in enumerate(rates) if r > 0.10]
-    return {"mult": [round(x, 4) for x in mult], "lines": [fast[0] / 30.0, (fast[-1] + 1) / 30.0]}
+    return {"mult": [round(x, 4) for x in mult], "lines": [fast[0] / 30.0, (fast[-1] + 1) / 30.0],
+            "dive": [len(settle) + 16, len(rates)], "lens_from": 20.0 / 35.0}  # lens 20 -> 35 mm over the dive
 
 
 # Everyone Is a Guest: crowd slots per plate, front to back, staggered and at least 3 units apart so arms

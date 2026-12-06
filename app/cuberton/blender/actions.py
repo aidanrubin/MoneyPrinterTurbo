@@ -196,26 +196,35 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     elif a in ("hop", "circle_jump") and not dog:
         # Everyone Is a Guest: the old-game newcomer jump. Crouch 3 f, launch, arms up at the top, land soft.
         # hop: one hop every ~0.55 s on the spot; circle_jump: hops while turning one full circle per 1.2 s.
-        period = int(round((0.6 if a == "circle_jump" else 0.55) * fps))
-        f = start + rnd.randint(0, period - 1)  # crowds never hop in lockstep
+        # motion study §9 (Roblox-default jump): 2 f crouch, 11 f parabolic air (12 f with the full spin), 2 f land
+        # squash; ~15 f a cycle at 30 fps; height 1.2 +-10% per Guest; crowd phase offset 0-14 f
+        k30 = fps / 30.0
+        crouch, air, land = max(1, round(2 * k30)), max(3, round((12 if a == "circle_jump" else 11) * k30)), \
+            max(1, round(2 * k30))
+        period = crouch + air + land
+        H = 1.2 * rnd.uniform(0.9, 1.1)
+        f = start + rnd.randint(0, min(period - 1, round(14 * k30)))  # crowds never hop in lockstep
         turn = 0.0
-        airs = []  # (lift-off, landing) frames: a travelling hop moves only while its feet are off the ground
-        while f <= end:
-            up, top, down = f + max(1, period // 6), f + period // 2, f + period - 1
-            # Ep 11 check: the apex arms swung inward and crossed through each other in front of the chest.
-            # Now the old-game jump: both arms straight up overhead and a little apart, never crossing.
-            for fr, h, leg, arm in ((f, 0.0, 0, 0), (up, -0.18, -25, 15), (top, 1.4, -12, 165), (down, 0.0, 0, 10)):
-                if fr > end + period:
-                    break
+        airs = []  # (lift-off, apex, landing) frames: a travelling hop moves only while its feet are off the ground
+        while f <= end + period:
+            up, down = f + crouch, f + crouch + air
+            top = up + air // 2
+            keys = [(f, 0.0, 0, 10), (up, -0.18, -25, 15)]
+            for i in range(1, air):  # a real parabola, keyed every frame of the air
+                u = i / air
+                arm = 165 if 0.2 <= u <= 0.8 else 90
+                keys.append((up + i, 4 * H * u * (1 - u), -12, arm))
+            keys += [(down, -0.12, -18, 20), (down + land, 0.0, 0, 10)]  # land squash, then stand
+            for fr, h, leg, arm in keys:
                 _key_loc(rig, "Hips", fr, 0, h, 0)
                 for side, k in (("L", 1), ("R", -1)):
                     _key_rot(rig, f"Leg.{side}", fr, x=leg)
                     _key_rot(rig, f"Shin.{side}", fr, x=-2 * leg)
                     _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=-k * arm * 0.06)
-                if a == "circle_jump":
-                    _key_rot(rig, "Hips", fr, y=turn + 180.0 * (fr - f) / period)
+                if a == "circle_jump":  # one linear 360 spin per jump, only in the air
+                    _key_rot(rig, "Hips", fr, y=turn + 360.0 * min(1.0, max(0.0, (fr - up) / air)))
             if a == "circle_jump":
-                turn += 180.0
+                turn += 360.0
             airs.append((up, top, down))
             f += period
         if travel:  # hops forward the way the Guest faces, ~1.2 units a second, feet planted between hops

@@ -221,13 +221,15 @@ class MotionSpecV2Test(unittest.TestCase):
     def test_fly_schedule_accelerates(self):
         from app.cuberton import render
 
-        m = render.fly_schedule(15)["mult"]
+        sched = render.fly_schedule(15)
+        m = sched["mult"]
         rates = [a / b - 1 for a, b in zip(m, m[1:])]
         self.assertEqual(m[-1], 1.0)
         peak = rates.index(max(rates))
-        self.assertTrue(all(b >= a - 1e-3 for a, b in zip(rates[:peak], rates[1:peak + 1])))  # accelerates
+        d0 = sched["dive"][0]  # motion study 9c: settle and hold first, then the dive only accelerates
+        self.assertTrue(all(b >= a - 1e-3 for a, b in zip(rates[d0:peak], rates[d0 + 1:peak + 1])))
         self.assertLessEqual(max(rates), 0.3)
-        self.assertGreaterEqual(len(m) / 30.0, 1.4)  # review 4: a flight, not a jump
+        self.assertGreaterEqual(len(m) / 30.0, 1.1)  # 9c: hold + dive lands on Joe by ~1.2 s ("Guest")
 
 if __name__ == "__main__":
     unittest.main()
