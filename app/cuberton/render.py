@@ -588,7 +588,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     from app.cuberton import captions as _cap
     if _cap.caption_raised(shot):  # L46: captions sit above the face here; the preflight checks that band
         job["caption_band"] = list(_cap.caption_band(shot))
-    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end"):  # only when set
+    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt"):  # only when set
         if shot.get(k):
             job[k] = shot[k]
     if episode.get("everyone_guest"):

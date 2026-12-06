@@ -145,10 +145,11 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         # director rev 3 (20.1): Joe in the dread hold. Arms hang (no idle-style talk arm), a slow breath and a
         # tiny arm drift so he never freezes (L1/L7), head level, looking out.
         _bob(rig, start, end, fps, 0.025, rnd.uniform(1.0, 1.2), "Hips")
-        _loop(rig, "Arm.R", start, end, 2.2, [{"x": -3, "z": 4}, {"x": 2, "z": 5}], fps)
-        _loop(rig, "Arm.L", start, end, 2.2, [{"x": 2, "z": -4}, {"x": -3, "z": -5}], fps)
-        _hold(rig, "Forearm.R", start, end, x=-6)
-        _hold(rig, "Forearm.L", start, end, x=-6)
+        for side, k in (("L", 1), ("R", -1)):  # the Guest stand_still arms (gate-approved): hanging, a slight drift
+            _key_rot(rig, f"Arm.{side}", start, x=-4, z=k * 4)
+            _key_rot(rig, f"Arm.{side}", start + max(2, min(end - start, int(1.4 * fps))), x=3, z=k * 5)
+            _key_rot(rig, f"Forearm.{side}", start, x=0)
+            _key_rot(rig, f"Forearm.{side}", end, x=0)
         _hold(rig, "Head", start, end)
     elif a in ("walk_cycle", "run"):
         period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
@@ -229,8 +230,9 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
                 for side, k in (("L", 1), ("R", -1)):
                     _key_rot(rig, f"Leg.{side}", fr, x=leg)
                     _key_rot(rig, f"Shin.{side}", fr, x=-2 * leg)
-                    # gate 9.1: at the apex the upper arms spread ~20 deg so they clear the head's corners
-                    _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=-k * (arm * 0.06 + (20 if arm > 150 else 0)))
+                    # gate 9.1: at the apex the upper arms spread ~35 deg so the hands clear the head's corners (gate rev 3)
+                    # (rev 4: +z on Arm.L / -z on Arm.R swings outward; the old -k sign pulled the hands over the head)
+                    _key_rot(rig, f"Arm.{side}", fr, x=-arm, z=k * (20 if arm > 150 else -arm * 0.06))
                 if a == "circle_jump":  # one linear 360 spin per jump, only in the air
                     _key_rot(rig, "Hips", fr, y=turn + 360.0 * min(1.0, max(0.0, (fr - up) / air)))
             if a == "circle_jump":
@@ -264,10 +266,10 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _hold(rig, "Shin.R", start, end, x=90)
         # gate G10: hands rest on the knees (upper arm down-forward, forearm bent onto the thigh); straight
         # forearms stuck out level and read as a couch
-        _hold(rig, "Arm.R", start, end, x=-22, z=3)
-        _hold(rig, "Arm.L", start, end, x=-22, z=-3)
-        _hold(rig, "Forearm.R", start, end, x=-38)
-        _hold(rig, "Forearm.L", start, end, x=-38)
+        _hold(rig, "Arm.R", start, end, x=-45, z=3)  # gate 20.1: hands reach the knees, forearms angle down
+        _hold(rig, "Arm.L", start, end, x=-45, z=-3)
+        _hold(rig, "Forearm.R", start, end, x=-12)
+        _hold(rig, "Forearm.L", start, end, x=-12)
         _key_loc(rig, "Hips", start, 0, -1.25, 0)
         _key_loc(rig, "Hips", end, 0, -1.25, 0)
         # one slow breath (gate G1): a lean that always moves, even in a shot shorter than one breath

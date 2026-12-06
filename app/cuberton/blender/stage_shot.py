@@ -1922,6 +1922,10 @@ def preflight(job, scene, cam, rigs, frames, report):
     if job.get("joe_tag_flicker") is not None and "narrator_extra" in rigs:
         if not _in_frame(scene, cam, head_point(rigs["narrator_extra"], top=True), 0.03)[0]:
             errs.append("L10 Joe's head is out of frame on the beat whose picture is the tag over his head")
+    exempt = set(job.get("gate_exempt") or [])  # director-approved per-shot exemptions, named in the shot plan
+    if exempt:
+        report["exempted"] = [e for e in errs if e.split()[0] in exempt]
+        errs = [e for e in errs if e.split()[0] not in exempt]
     report["preflight"] = errs
     if errs:
         msg = "preflight failed (see app/cuberton/LESSONS.md):\n  " + "\n  ".join(errs[:12])
