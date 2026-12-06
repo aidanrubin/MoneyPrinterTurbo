@@ -867,6 +867,8 @@ def resolve_match_cams(episode: dict) -> None:
             cam["lens"] = s["lens"]
         if s.get("cam_dz") is not None:  # the same frame family, lowered (16.1: Dice small in the doorway)
             cam["loc"] = [cam["loc"][0], cam["loc"][1], cam["loc"][2] + float(s["cam_dz"])]
+        if s.get("cam_tdz") is not None:  # L46: aim lower in the same frame family (16.1 keeps Dice off the captions)
+            cam["target"] = [cam["target"][0], cam["target"][1], cam["target"][2] + float(s["cam_tdz"])]
         s["cam"] = cam
 
 

@@ -87,23 +87,17 @@ class GuardTests(unittest.TestCase):
 
 
 class TestCaptionBand(unittest.TestCase):
-    """L46: captions move above the face on person close-ups; tag-framed Guests keep the normal band."""
+    """L46 / M8.13: captions never move unless the plan asks."""
 
-    def test_person_closeup_raised(self):
+    def test_default_never_raised(self):
         from app.cuberton import captions
-        self.assertTrue(captions.caption_raised({"shot": "CLOSE-UP", "focus": "narrator_extra"}))
-        self.assertEqual(captions.caption_band({"shot": "CLOSE-UP", "focus": "narrator_extra"}), (0.2, 0.32))
-
-    def test_tagged_guest_keeps_band(self):
-        from app.cuberton import captions
-        self.assertFalse(captions.caption_raised({"shot": "REACTION", "focus": "g_50"}))
-        self.assertTrue(captions.caption_raised({"shot": "REACTION", "focus": "g_50", "hide_tags": True}))
+        for shot in ({"shot": "CLOSE-UP", "focus": "narrator_extra"}, {"shot": "REACTION", "focus": "g_50"}):
+            self.assertFalse(captions.caption_raised(shot))
+            self.assertEqual(captions.caption_band(shot), (0.6, 0.72))
 
     def test_override(self):
         from app.cuberton import captions
         self.assertTrue(captions.caption_raised({"shot": "MEDIUM", "focus": "dog", "caption_y": "raised"}))
-        self.assertFalse(captions.caption_raised({"shot": "CLOSE-UP", "focus": "narrator_extra", "caption_y": "normal"}))
-
 
 if __name__ == "__main__":
     unittest.main()

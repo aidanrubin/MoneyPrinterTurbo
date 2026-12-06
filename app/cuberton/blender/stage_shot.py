@@ -1290,7 +1290,7 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             if tag_focus:  # L46: a tagged Guest reaction is framed like its close-up (tag ~24%, face ~45%)
                 loc, tgt = span_frame(rot, head_top0 - 5.1 * body_s, head_top0 + TAG_HEIGHT + 1.4, lens, min_span=2.6)
             else:
-                loc, tgt = span_frame(rot, base_z + 2.5 * body_s, top_z + 0.4 * body_s, lens, look_down=0.02,
+                loc, tgt = span_frame(rot, base_z + 2.63 * body_s, top_z + 0.53 * body_s, lens, look_down=0.02,
                                       min_span=3.0)  # review 5: eye level, not up under the chin
         elif shot == "CLOSE-UP" and focus_rig is not None:
             # Head and shoulders, with headroom: chest line to just above the hat.
@@ -1299,7 +1299,8 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             if tag_focus:  # L19/L46: waist to hop apex; resting tag ~24% from the top, face ~45% (both off the caption band)
                 loc, tgt = span_frame(flat, head_top0 - 5.1 * body_s, head_top0 + TAG_HEIGHT + 1.4, lens, min_span=2.6)
             else:
-                loc, tgt = span_frame(flat, top_z - 2.25 * body_s, top_z + 0.55 * body_s, lens, min_span=2.6)
+                # L9 revised: chin 56-59% from the top (face clear of the fixed caption band, shoulders fill it)
+                loc, tgt = span_frame(flat, top_z - 2.7 * body_s, top_z + 0.1 * body_s, lens, min_span=2.6)
         elif shot in ("CLOSE-UP", "REACTION"):
             loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
         elif shot == "INSERT":
@@ -1465,6 +1466,7 @@ def _interp(cam_obj, kind="LINEAR", easing=None):
 TAG_FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "resource", "fonts", "cuberton",
                         "Fredoka-Bold.ttf")
 TAG_HEIGHT = 0.95  # above the top of the head
+CHIN_BAND = (0.56, 0.59)  # L9: person close-up/reaction chin, fraction from the top (clears the captions)
 CAPTION_BAND = (0.60, 0.72)  # caption band, fraction of the frame height from the top (L19, L46)
 
 
@@ -1731,14 +1733,15 @@ def preflight(job, scene, cam, rigs, frames, report):
         if uid == job.get("focus") and job.get("shot") in ("CLOSE-UP", "REACTION") and vis and 1 - p.y > limit \
                 and rig.pose.bones.get("Forearm.R") is not None:  # people; a pet's face sits low in its frame
             errs.append(f"L9 close-up on {uid}: face {1 - p.y:.2f} from the top (must be above {limit})")
-        if uid == job.get("focus") and job.get("shot") == "CLOSE-UP" and vis and not tagged \
+        if uid == job.get("focus") and job.get("shot") in ("CLOSE-UP", "REACTION") and vis and not tagged \
                 and rig.pose.bones.get("Head") is not None and rig.pose.bones.get("Forearm.R") is not None:
-            # L9 (gate A4): chin 66-80% from the top (target 70-75), hair top inside the frame
+            # L9 (gate A4, revised Dec 6 for L46/M8.13): chin 56-59% from the top, so the face clears the fixed
+            # 60-72% caption band and the shoulders fill it; hair top inside the frame
             chin = world_to_camera_view(scene, cam, rig.matrix_world @ rig.pose.bones["Head"].head)
             top = world_to_camera_view(scene, cam, head_point(rig, top=True))
             report["closeup"] = {"chin_from_top": round(1 - chin.y, 3), "hair_top_from_top": round(1 - top.y, 3)}
-            if not 0.66 <= 1 - chin.y <= 0.80 or 1 - top.y < 0.02:
-                errs.append(f"L9 close-up on {uid}: chin {1 - chin.y:.2f} from the top (66-80%), hair top {1 - top.y:.2f}")
+            if not CHIN_BAND[0] <= 1 - chin.y <= CHIN_BAND[1] or 1 - top.y < 0.02:
+                errs.append(f"L9 close-up on {uid}: chin {1 - chin.y:.2f} from the top ({CHIN_BAND}), hair top {1 - top.y:.2f}")
         # L7 stiff A-pose: a humanoid in frame never stands with both arms at the rest pose all shot
         if vis and rig.pose.bones.get("Forearm.R") is not None:
             arm_keys = [fc for fc in _fcurves(rig) if 'Arm.' in fc.data_path or 'Forearm.' in fc.data_path]
@@ -2596,6 +2599,8 @@ def render_job(job: dict) -> dict:
     preflight(job, scene, cam, rigs, frames, report)
     if os.environ.get("CUBERTON_PREFLIGHT_ONLY"):  # dry run: every guard on every shot, no frames
         C.log(f"[cuberton] preflight PASS shot {job['index']}")
+        with open(os.path.join(job["out_dir"], "report.json"), "w") as fh:
+            json.dump(report, fh, default=str)
         return report
 
     # Render.

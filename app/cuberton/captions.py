@@ -222,16 +222,10 @@ RAISED_Y_PCT = 26  # L46: close-ups put the face on the 60-72% band, so their ca
 
 
 def caption_raised(shot: dict) -> bool:
-    """L46: a person close-up or reaction fills the caption band with the face (chin 66-80%, L9), so its captions
-    move up to RAISED_Y_PCT. A tagged Guest close-up or reaction is framed waist to tag (face ~45%) and keeps the
-    normal band. A shot can force either with caption_y: raised | normal."""
-    if shot.get("caption_y") in ("raised", "normal"):  # a per-shot override from the shot plan
-        return shot["caption_y"] == "raised"
-    if shot.get("shot") not in ("CLOSE-UP", "REACTION"):
-        return False
-    tag_framed = str(shot.get("focus", "")).startswith("g_") and (
-        not shot.get("hide_tags") or shot.get("focus") in shot.get("show_tags", []))
-    return not tag_framed and shot.get("focus") not in (None, "dog")
+    """L46: captions stay at 66% on every shot unless the plan sets caption_y: raised."""
+    # Reviewer (M8.13): goopie's captions never move, so the default is never; framing keeps faces off the band
+    # (L9: person close-up chin 56-59% from the top). Only an explicit caption_y: raised moves them.
+    return shot.get("caption_y") == "raised"
 
 
 def caption_band(shot: dict) -> tuple[float, float]:
