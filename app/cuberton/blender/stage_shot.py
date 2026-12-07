@@ -765,7 +765,7 @@ def background_spot(job, k):
 CLOUD_TINTS = {"day": ("#FFFFFF", "#B9C6DA"), "sunset": ("#FFE2C4", "#A8789A")}
 
 
-DIM_PUFFS = {"uncanny": ("#D3D8E0", 0.18, "#AEB6C3", 0.12)}  # L58 (director rev 7): desaturated, never frozen-bright
+DIM_PUFFS = {"uncanny": ("#E4E8EE", 0.32, "#C8CFD9", 0.22)}  # L58 (director rev 7): desaturated, never frozen-bright
 
 
 def puff_materials(preset="day"):
@@ -777,12 +777,12 @@ def puff_mesh():
     import bmesh
 
     bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
     ico = bpy.data.meshes.new("FX_puff_ico")
     bm.to_mesh(ico)
     bm.free()
-    for poly in ico.polygons:
-        poly.use_smooth = False
+    for poly in ico.polygons:  # set thread: faceted grey lumps read as floating rocks; soft painted puffs
+        poly.use_smooth = True
     return ico
 
 
@@ -1931,11 +1931,19 @@ def preflight(job, scene, cam, rigs, frames, report):
     if job.get("set_id") == "narrator_house" and tg and abs(tg[0] + 4.0) < 0.6 and abs(tg[1] - 2.3) < 0.6:
         # L60 (set fixes 3b): the mat frame always shows both porch posts, the planter and the porch lamp
         scene.frame_set(1)
-        for nm in ("KIT_porch_post_l", "KIT_porch_post_r", "KIT_planter_pot", "BLD_narrator_house_lamp_plate"):
+        for nm in ("KIT_porch_post_l", "KIT_porch_post_r", "KIT_planter_pot", "BLD_narrator_house_lamp_plate",
+                   "BLD_narrator_house_lamp_bulb"):
             ob = bpy.data.objects.get(nm)
-            p_ = world_to_camera_view(scene, cam, ob.matrix_world.translation) if ob else None
-            if p_ is None or not (0.02 <= p_.x <= 0.98 and 0.0 <= p_.y <= 1.0 and p_.z > 0):
-                errs.append(f"L60 mat frame: {nm} is not in frame")
+            ps = [world_to_camera_view(scene, cam, ob.matrix_world @ Vector(c)) for c in ob.bound_box] if ob else []
+            if not ps:
+                errs.append(f"L60 mat frame: {nm} is missing")
+                continue
+            if nm.startswith("BLD_"):  # the lamp: its whole box, 3% inside the left/right edges
+                ok = all(0.03 <= q.x <= 0.97 and q.z > 0 for q in ps)
+            else:  # posts run past the top of the frame; their x and the pot's box stay inside
+                ok = all(0.0 <= q.x <= 1.0 and q.z > 0 for q in ps)
+            if not ok:
+                errs.append(f"L60 mat frame: {nm} is not wholly in frame")
     if "L57" not in (job.get("gate_exempt") or []):
         bad = void_rays(scene, cam, samples)
         if bad:

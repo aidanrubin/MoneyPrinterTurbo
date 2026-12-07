@@ -28,7 +28,7 @@ POSTS_X = (-6.15, -1.85)  # left and right of the door; both inside the 28-30 mm
 POST_Y = 1.85  # under the eave fascia (y 1.9)
 FENCE_Y, FENCE_H = -6.85, 1.8  # just inside the sidewalk curb
 GATE_X, GATE_W = -4.0, 2.4
-PLANTER = (-5.95, 2.5)  # on the step slab, left of the mat, clear of a Guest sitting at x -4.8
+PLANTER = (-5.65, 2.62)  # on the step slab, left of the mat, clear of a Guest sitting at x -4.8
 
 
 def _blob(name, r, loc, hexc):
@@ -58,9 +58,9 @@ def porch():
 
 def planter():
     x, y = PLANTER
-    K.cyl("KIT_planter_pot", 0.34, 0.55, (x, y, STEP_TOP + 0.275), POT, segments=20)
-    K.cyl("KIT_planter_rim", 0.38, 0.1, (x, y, STEP_TOP + 0.55), POT, segments=20)
-    K.cyl("KIT_planter_soil", 0.3, 0.04, (x, y, STEP_TOP + 0.58), SOIL, segments=20)
+    K.cyl("KIT_planter_pot", 0.3, 0.55, (x, y, STEP_TOP + 0.275), POT, segments=20)
+    K.cyl("KIT_planter_rim", 0.33, 0.1, (x, y, STEP_TOP + 0.55), POT, segments=20)
+    K.cyl("KIT_planter_soil", 0.27, 0.04, (x, y, STEP_TOP + 0.58), SOIL, segments=20)
     for k, (dx, dy, r) in enumerate(((0, 0, 0.3), (0.14, 0.05, 0.22), (-0.13, -0.04, 0.22))):
         _blob(f"KIT_planter_leaves{k}", r, (x + dx, y + dy, STEP_TOP + 0.78 + 0.08 * (k == 0)), LEAF[k % 2])
     for k, a in enumerate((0.4, 2.2, 4.1)):
@@ -149,6 +149,12 @@ def build(scene, job):
     rnd = random.Random(1207)
     porch()
     planter()
+    # the porch lamp moves onto the front of the right post: on the wall it sat behind the post or at the frame
+    # edge in the mat frame (set thread, Dec 7); same height, plate against the post, bulb in front
+    for nm, dy in (("BLD_narrator_house_lamp_plate", 0.0), ("BLD_narrator_house_lamp_bulb", -0.25)):
+        ob = bpy.data.objects.get(nm)
+        if ob is not None:
+            ob.location.x, ob.location.y = POSTS_X[1], POST_Y - 0.25 + dy
     pickets = fence()
     stones = path(rnd)
     K.use_collection(None)
@@ -189,8 +195,8 @@ def soft_tuft_meshes():
     for v, col in enumerate(("#5CC93B", "#48A82E", "#5CC93B", "#48A82E")):
         verts, faces = [], []
         for b in range(rnd.randint(3, 5)):
-            h = rnd.uniform(0.3, 0.5)
-            w = rnd.uniform(0.15, 0.19)
+            h = rnd.uniform(0.18, 0.28)  # set thread: half the first height, so no blade reads as a spike
+            w = rnd.uniform(0.18, 0.24)
             a = b / 5 * 2 * math.pi + rnd.uniform(-0.3, 0.3)
             lean = rnd.uniform(0.12, 0.3)
             base = Vector((math.cos(a) * 0.06, math.sin(a) * 0.06, 0))
@@ -199,7 +205,7 @@ def soft_tuft_meshes():
             tip = base + d * lean * h + Vector((0, 0, h))
             mid = base + d * lean * h * 0.4 + Vector((0, 0, h * 0.6))
             i = len(verts)
-            verts += [base - side, base + side, mid + side * 0.95, tip + side * 0.45, tip - side * 0.45, mid - side * 0.95]
+            verts += [base - side, base + side, mid + side * 0.95, tip + side * 0.75, tip - side * 0.75, mid - side * 0.95]
             faces.append(tuple(range(i, i + 6)))
         me = bpy.data.meshes.new(f"KIT_soft_tuft{v}")
         me.from_pydata([tuple(p) for p in verts], [], faces)
