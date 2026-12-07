@@ -11,7 +11,7 @@ import os
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 
-TAG_CARD_VERSION = 2
+TAG_CARD_VERSION = 3
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "resource", "fonts", "cuberton",
                     "Fredoka-Bold.ttf")
 EM_PX = 256  # the font size in pixels; stage_shot.py's 0.62-unit text size maps to this
@@ -26,10 +26,29 @@ def card_dir() -> str:
 
 
 def card_path(value: str) -> str:
-    return os.path.join(card_dir(), f"{value}.png")
+    return os.path.join(card_dir(), f"{value or '_empty'}.png")
+
+
+EMPTY_W, EMPTY_H, EMPTY_LINE = 400, 220, 26  # px; about a 2-digit tag's size (TAG_UNITS_PER_PX)
+
+
+def draw_empty() -> Image.Image:
+    """L59 (director, batch 4/5): the EMPTY tag (no digits) in the same white-with-#111111-outline style as the
+    number cards. The old thin 3D pill frame read as a black rectangle painted on the red door."""
+    o = STROKE_PX
+    w, h = EMPTY_W + 2 * (o + PAD_PX), EMPTY_H + 2 * (o + PAD_PX)
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    box = (PAD_PX, PAD_PX, w - 1 - PAD_PX, h - 1 - PAD_PX)
+    d.rounded_rectangle(box, radius=(h - 2 * PAD_PX) // 2, outline=BLACK, width=EMPTY_LINE + 2 * o)
+    inset = (box[0] + o, box[1] + o, box[2] - o, box[3] - o)
+    d.rounded_rectangle(inset, radius=(inset[3] - inset[1]) // 2, outline=WHITE, width=EMPTY_LINE)
+    return img
 
 
 def draw_card(value: str) -> Image.Image:
+    if value == "":
+        return draw_empty()
     font = ImageFont.truetype(FONT, EM_PX)
     probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     x0, y0, x1, y1 = probe.textbbox((0, 0), value, font=font, stroke_width=STROKE_PX)

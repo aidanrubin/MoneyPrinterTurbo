@@ -831,13 +831,13 @@ def add_view_puffs(scene, coll, preset, frames, n=3):
     top, base = puff_materials(preset)
     ico = puff_mesh()
     a = math.atan2(flat.y, flat.x)
-    for i, (sx, sy) in enumerate(((-0.55, 0.62), (0.15, 0.80), (0.6, 0.55))[:n]):
+    for i, (sx, sy) in enumerate(((-0.6, 0.72), (0.1, 0.88), (0.62, 0.66))[:n]):
         elev = pitch + vfov / 2 * sy
         d = 180.0
         hz = math.cos(elev) * d
         c = cam.matrix_world.translation + flat * hz + right * math.tan(hfov / 2 * sx) * hz \
             + Vector((0, 0, math.sin(elev) * d))
-        add_puff(coll, ico, f"FX_viewpuff{i}", c, hz * math.tan(hfov / 2) * 0.32, a, top, base, rnd)
+        add_puff(coll, ico, f"FX_viewpuff{i}", c, hz * math.tan(hfov / 2) * 0.17, a, top, base, rnd)
     scene.frame_set(1)
     return n
 
@@ -1687,10 +1687,10 @@ def make_tag(uid, rig, value, cam, coll, card_dir=None):
     root.location = (0, 0, TAG_HEIGHT)
     r = root.constraints.new("COPY_ROTATION")
     r.target = cam
-    if value == "":
+    if card_dir:  # L52: a 2D card; the 3D text outline tore 8s and 9s (gate 06). L59: the EMPTY tag too
+        parts = [_tag_card(f"TAG_{uid}_card", coll, os.path.join(card_dir, f"{value or '_empty'}.png"))]
+    elif value == "":  # Joe's faint flicker (beat 20) keeps the thin frame
         parts = [_tag_frame(f"TAG_{uid}_out", coll, black, 0.07, -0.02), _tag_frame(f"TAG_{uid}_in", coll, white, 0.035)]
-    elif card_dir:  # L52: a 2D card; the 3D text outline tore 8s and 9s (gate 06)
-        parts = [_tag_card(f"TAG_{uid}_card", coll, os.path.join(card_dir, f"{value}.png"))]
     else:
         parts = [_tag_text(f"TAG_{uid}_out", value, coll, black, 0.0, -0.1, scale=1.16),
                  _tag_text(f"TAG_{uid}_in", value, coll, white)]
@@ -1827,6 +1827,7 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
         for k, hide in ((0, False), (n, True), (2 * n, False), (3 * n, True)):
             _hide_all(parts, f + k, hide)
 
+HOUSE_EXPOSURE = 0.25  # L60 (set thread, Dec 7): lightness 162 vs 130-140 on the house, so -0.25 stop
 LENS_CONE = 2.5  # L53: no body part within this many units in front of the lens
 
 
@@ -1926,6 +1927,15 @@ def preflight(job, scene, cam, rigs, frames, report):
     zmax = (1.0 + (PULL_PER_S if job.get("camera") == "pull" else float(job.get("creep_per_s", CREEP_PER_S))) * total_s) if job.get("flat_move") else 1.0
     crop = (1.0 - 1.0 / zmax) / 2
     tags = [o for o in bpy.data.objects if o.name.startswith("TAG_") and o.type == "EMPTY" and o.name != "TAG_joe"]
+    tg = (job.get("cam") or {}).get("target")
+    if job.get("set_id") == "narrator_house" and tg and abs(tg[0] + 4.0) < 0.6 and abs(tg[1] - 2.3) < 0.6:
+        # L60 (set fixes 3b): the mat frame always shows both porch posts, the planter and the porch lamp
+        scene.frame_set(1)
+        for nm in ("KIT_porch_post_l", "KIT_porch_post_r", "KIT_planter_pot", "BLD_narrator_house_lamp_plate"):
+            ob = bpy.data.objects.get(nm)
+            p_ = world_to_camera_view(scene, cam, ob.matrix_world.translation) if ob else None
+            if p_ is None or not (0.02 <= p_.x <= 0.98 and 0.0 <= p_.y <= 1.0 and p_.z > 0):
+                errs.append(f"L60 mat frame: {nm} is not in frame")
     if "L57" not in (job.get("gate_exempt") or []):
         bad = void_rays(scene, cam, samples)
         if bad:
@@ -2791,11 +2801,16 @@ def render_job(job: dict) -> dict:
         if job.get("sky", True):
             add_sky(scene)
     else:
+        import house_kit
+
+        house_kit.build(scene, job)  # Joe's porch and yard (Aidan, Dec 7: every episode), before dressing
         if job.get("dress", True):
             import dressing
 
             dressing.dress(scene, job)
         sunny_look(scene, job.get("sky_preset", "day"))
+        if job.get("set_id") == "narrator_house" and job.get("sky_preset", "day") != "uncanny":
+            scene.view_settings.exposure -= HOUSE_EXPOSURE  # L60: the house measured ~15% over goopie's lightness
     if job.get("backdrop"):
         add_backdrop(job)
     coll = bpy.data.collections.new("SHOT")
@@ -2980,6 +2995,9 @@ def render_job(job: dict) -> dict:
     mood_dressing(scene, job.get("sky_preset", "day"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)
     clear_lens_cone(job, scene, cam, rigs, colls, frames, report)
+    import house_kit
+
+    report["fence_hidden"] = house_kit.clear_near_lens(scene, cam, frames)
 
     # Projected heads: faces 20-60% from the top, hidden heads outside the frame.
     scene.frame_set(1 + int(frames / 2))

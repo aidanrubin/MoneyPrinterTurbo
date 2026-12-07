@@ -157,5 +157,17 @@ class TestSparkleAvoidNamedFaces(unittest.TestCase):
         self.assertIn([0.1, 0.2, 0.3, 0.4], sparkle_avoid({"out_dir": d}))
 
 
+class TestEmptyTagCard(unittest.TestCase):
+    """L59 (director): the EMPTY tag is a card in the number tags' white + #111111 style, never a thin black frame."""
+
+    def test_empty_card(self):
+        from app.cuberton import tag_cards
+        img = tag_cards.draw_card("")
+        self.assertEqual(tag_cards.card_problems(img), [])
+        self.assertTrue(tag_cards.card_path("").endswith("_empty.png"))
+        w, h = img.size
+        self.assertEqual(img.getpixel((w // 2, h // 2))[3], 0)  # the middle stays clear: no digits, no fill
+
+
 if __name__ == "__main__":
     unittest.main()

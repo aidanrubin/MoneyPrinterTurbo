@@ -195,9 +195,15 @@ def _is_green(obj):
     return g > r * 1.25 and g > bl * 1.15
 
 
-def scatter_grass(coll, cam, look, right, up, vfov, hfov, dg, rnd, n_rays=900):
-    """Grass tufts, pebbles and tiny flowers on every visible lawn (shared meshes, so cheap)."""
+def scatter_grass(coll, cam, look, right, up, vfov, hfov, dg, rnd, n_rays=900, soft=False):
+    """Grass tufts, pebbles and tiny flowers on every visible lawn (shared meshes, so cheap). soft: the rounded
+    3-5 blade clumps of the house kit (Part1-Set-Fixes 3) in place of the spiky cones, and fewer pebbles."""
     tuft_src = None
+    soft_srcs = []
+    if soft:
+        import house_kit
+
+        soft_srcs = house_kit.soft_tuft_meshes()
     pebble_src = None
     flower_srcs = []
     count = 0
@@ -213,7 +219,14 @@ def scatter_grass(coll, cam, look, right, up, vfov, hfov, dg, rnd, n_rays=900):
         if not _is_green(obj):
             continue
         roll = rnd.random()
-        if roll < 0.75:
+        if soft and roll < 0.85:
+            o = bpy.data.objects.new("DRS_soft_tuft", rnd.choice(soft_srcs))
+            o.location = loc + Vector((0, 0, -0.02))
+            o.rotation_euler.z = rnd.uniform(0, 2 * math.pi)
+            s_ = rnd.uniform(0.9, 1.1)
+            o.scale = (s_, s_, s_)
+            coll.objects.link(o)
+        elif roll < 0.75:
             if tuft_src is None:
                 bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.12, radius2=0.0, depth=0.45)
                 tuft_src = bpy.context.object.data
@@ -387,7 +400,7 @@ def dress(scene, job, budget=70):
         placed += 1
         if os.environ.get("CUBERTON_CAM_DEBUG") and placed <= 6:
             C.log(f"dressing put {kind} at {tuple(round(x, 1) for x in p)}")
-    tufts = scatter_grass(coll, cam, look, right, up, vfov, hfov, dg, rnd)
+    tufts = scatter_grass(coll, cam, look, right, up, vfov, hfov, dg, rnd, soft=job.get("set_id") == "narrator_house")
     K.use_collection(None)
     C.log(f"dressing: {placed} props, {tufts} grass bits on {job.get('set_id')}")
     return placed

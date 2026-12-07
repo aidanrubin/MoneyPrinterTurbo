@@ -600,7 +600,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         job["set_override"] = ov
     if episode.get("everyone_guest"):
         job["guest_rev"] = 3  # hop arms, mute Guests, tag outline, capped fly start (Ep 11 self-check)
-    values = sorted({str(m["tag"]) for m in job.get("cast", []) if m.get("tag") not in (None, "")})
+    values = sorted({str(m["tag"]) for m in job.get("cast", []) if m.get("tag") is not None})  # "" = EMPTY (L59)
     if values:  # L52 (gate 06): number tags are 2D cards with a true offset outline, checked before the render
         from app.cuberton import tag_cards
         for v in values:
