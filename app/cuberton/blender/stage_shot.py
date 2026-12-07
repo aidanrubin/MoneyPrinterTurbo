@@ -79,7 +79,7 @@ SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
     "morning": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.9, 0.74), 4.4),
     "dawn": ("#7FA6D9", "#FFC48A", 0.85, (1.0, 0.8, 0.6), 3.2),
     "still": ("#5E93D6", "#B9D6F0", 0.9, (1.0, 0.97, 0.92), 3.5),
-    "uncanny": ("#7F8FA8", "#B8C2D0", 0.75, (0.85, 0.9, 1.0), 2.6),  # rev 3: reads cold and flat, not morning
+    "uncanny": ("#7F93B3", "#C9CFD8", 0.75, (0.85, 0.9, 1.0), 2.6),  # rev 7: cool gradient + dim clouds (L58)
 }
 UNITS_PER_M = 2.4  # a Cuberton character is ~4.3 units tall; director heights are given in metres
 
@@ -99,7 +99,7 @@ def sunny_look(scene, preset="day"):
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.0
     ramp.color_ramp.elements[0].color = C.hex_to_linear(horizon)
-    ramp.color_ramp.elements[1].position = 0.45
+    ramp.color_ramp.elements[1].position = 0.22 if preset == "uncanny" else 0.45  # L58: the gradient shows in a slice of sky
     ramp.color_ramp.elements[1].color = C.hex_to_linear(top)
     sky = nt.nodes.new("ShaderNodeBackground")
     sky.inputs["Strength"].default_value = strength
@@ -146,7 +146,7 @@ def sunny_look(scene, preset="day"):
     bpy.data.collections.new("CLOUDS")  # sun disk goes here once the camera is set
     scene.collection.children.link(bpy.data.collections["CLOUDS"])
     if preset != "night" and LOOK["clouds"] == "puffs":
-        add_cloud_puffs(scene, bpy.data.collections["CLOUDS"])
+        add_cloud_puffs(scene, bpy.data.collections["CLOUDS"], preset=preset)
     add_horizon(scene)
     texture_set_materials(scene)
     add_post(scene, horizon)
@@ -765,14 +765,90 @@ def background_spot(job, k):
 CLOUD_TINTS = {"day": ("#FFFFFF", "#B9C6DA"), "sunset": ("#FFE2C4", "#A8789A")}
 
 
-def add_cloud_puffs(scene, coll, seed=5):
+DIM_PUFFS = {"uncanny": ("#D3D8E0", 0.18, "#AEB6C3", 0.12)}  # L58 (director rev 7): desaturated, never frozen-bright
+
+
+def puff_materials(preset="day"):
+    t, te, b, be = DIM_PUFFS.get(preset, ("#FFFFFF", 0.45, "#E6EEF8", 0.3))
+    return C.material(t, 0.8, emissive=te), C.material(b, 0.85, emissive=be)
+
+
+def puff_mesh():
+    import bmesh
+
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    ico = bpy.data.meshes.new("FX_puff_ico")
+    bm.to_mesh(ico)
+    bm.free()
+    for poly in ico.polygons:
+        poly.use_smooth = False
+    return ico
+
+
+def add_puff(coll, ico, name, c, w, a, top, base, rnd):
+    """One goopie cloud puff: 3-5 flat-shaded lumps on a flat base, long axis across the view direction a."""
+    side = Vector((-math.sin(a), math.cos(a), 0))
+    n = rnd.randint(3, 5)
+    for k in range(n):
+        f = (k / (n - 1)) - 0.5
+        r = w * (0.55 - abs(f) * 0.45) * rnd.uniform(0.9, 1.15)
+        me = ico.copy()
+        me.materials.append(top)
+        o = bpy.data.objects.new(f"{name}_{k}", me)
+        coll.objects.link(o)
+        o.location = c + side * f * w * 1.6 + Vector((0, 0, r * 0.25))
+        o.scale = (r, r, r * 0.85)
+        o.rotation_euler = (rnd.uniform(0, 3), rnd.uniform(0, 3), rnd.uniform(0, 3))
+        o.visible_shadow = False
+    me = ico.copy()
+    me.materials.append(base)
+    o = bpy.data.objects.new(f"{name}_base", me)
+    coll.objects.link(o)
+    o.location = c - Vector((0, 0, w * 0.12))
+    o.rotation_euler.z = a + math.pi / 2
+    o.scale = (w * 0.45, w * 1.05, w * 0.22)
+    o.visible_shadow = False
+
+
+def add_view_puffs(scene, coll, preset, frames, n=3):
+    """L58 (gate 08 #33): a mood sky that fills a frame (20.1's tilt ends on sky) gets 2-3 dim puffs placed in
+    the camera's upper view at the shot's last frame, so it never reads as a flat grey card."""
+    cam = scene.camera
+    if cam is None or preset not in DIM_PUFFS:
+        return 0
+    scene.frame_set(frames)
+    fwd = cam.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+    flat = Vector((fwd.x, fwd.y, 0))
+    if flat.length < 1e-3:
+        return 0
+    flat.normalize()
+    right = Vector((flat.y, -flat.x, 0))
+    pitch = math.asin(max(-1.0, min(1.0, fwd.z)))
+    vfov = getattr(cam.data, "angle_y", 0.9) or 0.9
+    hfov = getattr(cam.data, "angle_x", 0.6) or 0.6
+    rnd = random.Random(58)
+    top, base = puff_materials(preset)
+    ico = puff_mesh()
+    a = math.atan2(flat.y, flat.x)
+    for i, (sx, sy) in enumerate(((-0.55, 0.62), (0.15, 0.80), (0.6, 0.55))[:n]):
+        elev = pitch + vfov / 2 * sy
+        d = 180.0
+        hz = math.cos(elev) * d
+        c = cam.matrix_world.translation + flat * hz + right * math.tan(hfov / 2 * sx) * hz \
+            + Vector((0, 0, math.sin(elev) * d))
+        add_puff(coll, ico, f"FX_viewpuff{i}", c, hz * math.tan(hfov / 2) * 0.32, a, top, base, rnd)
+    scene.frame_set(1)
+    return n
+
+
+def add_cloud_puffs(scene, coll, seed=5, preset="day"):
     """Goopie-style sky: small chunky low-poly cloud puffs (3-5 flat-shaded white lumps on a flat base),
     scattered in a dome at mid distance so every outdoor shot has a few in frame."""
     import bmesh
 
     rnd = random.Random(seed)
-    top = C.material("#FFFFFF", 0.8, emissive=0.45)
-    base = C.material("#E6EEF8", 0.85, emissive=0.3)
+    top, base = puff_materials(preset)
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
     ico = bpy.data.meshes.new("FX_puff_ico")
@@ -1584,7 +1660,11 @@ def _tag_card(name, coll, png):
                 nt.links.new(tex.outputs["Color"], bsdf.inputs[name_in])
                 break
         bsdf.inputs["Emission Strength"].default_value = 0.6
-        bsdf.inputs["Roughness"].default_value = 0.6
+        bsdf.inputs["Roughness"].default_value = 1.0
+        for spec_in in ("Specular IOR Level", "Specular"):  # gate 07: the sheen lifted the black outline to grey
+            if spec_in in bsdf.inputs:
+                bsdf.inputs[spec_in].default_value = 0.0
+                break
         for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
             try:
                 setattr(mat, attr, val)
@@ -1626,6 +1706,24 @@ def _hide_all(objs, frame, hidden):
         o.keyframe_insert("hide_render", frame=frame)
 
 
+def _tag_occluded(scene, cam, root) -> bool:
+    """Any of the tag card's centre and four inset corners is hidden behind other geometry."""
+    card = next((c for c in root.children if c.type == "MESH"), None)
+    if card is None:
+        return False
+    own = {root, *root.children_recursive}
+    eye = cam.matrix_world.translation
+    ctr = card.matrix_world.translation
+    pts = [ctr] + [ctr + (card.matrix_world @ v.co - ctr) * 0.8 for v in card.data.vertices]
+    dg = bpy.context.evaluated_depsgraph_get()
+    for pt in pts:
+        d = pt - eye
+        hit, _loc, _n, _i, ob, _m = scene.ray_cast(dg, eye, d.normalized(), distance=d.length - 0.05)
+        if hit and ob is not None and ob.original not in own and not ob.hide_render:
+            return True
+    return False
+
+
 def drop_crowd_tags(job, rigs, cam, frames):
     """L19: a crowd Guest's tag that lands on the caption band (60-72% from the top) or over a nearer face in any
     sampled frame is removed. Named Guests (g_*) keep theirs; the preflight then fails if a named tag still clashes."""
@@ -1655,6 +1753,9 @@ def drop_crowd_tags(job, rigs, cam, frames):
                 continue
             band = job.get("caption_band", CAPTION_BAND)
             if band[0] - 0.02 <= 1 - p.y <= band[1] + 0.02:
+                bad.add(t)
+                continue
+            if _tag_occluded(scene, cam, t):  # gate 07: a tag half hidden behind a building reads as a stray mark
                 bad.add(t)
                 continue
             d_tag = (t.matrix_world.translation - cam.matrix_world.translation).length
@@ -1786,6 +1887,34 @@ def _moving(rig) -> bool:
     return False
 
 
+def void_rays(scene, cam, samples, rows=(0.03, 0.12, 0.22), cols=(0.1, 0.3, 0.5, 0.7, 0.9), limit=0.04):
+    """L57 (gate 08 #32): rays through the bottom quarter of the frame that point below the horizon must hit
+    something. 13.2's lens dolly pulled the camera 65 units back, past the end of the street, and 45% of the
+    bottom of the frame was the pale world colour. Returns a short description when too many miss."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    miss = total = 0
+    worst = None
+    for f in samples[::2] + [samples[-1]]:
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        mw = cam.matrix_world
+        tr, br, bl, tl = [mw @ v for v in cam.data.view_frame(scene=scene)]
+        o = mw.translation
+        for y in rows:
+            for x in cols:
+                p = bl.lerp(br, x).lerp(tl.lerp(tr, x), y)
+                d = (p - o).normalized()
+                if d.z >= -0.01:
+                    continue
+                total += 1
+                if not scene.ray_cast(dg, o, d, distance=2000.0)[0]:
+                    miss += 1
+                    worst = worst or (f, x, y)
+    if total and miss / total > limit:
+        return f"{miss}/{total} rays miss, first at frame {worst[0]} x {worst[1]} y {worst[2]}"
+    return ""
+
+
 def preflight(job, scene, cam, rigs, frames, report):
     """Release-gate guards that run BEFORE any frame renders (app/cuberton/LESSONS.md). Each one exists because
     an error shipped to review once; a failure stops the shot with the lesson id. CUBERTON_GATE=warn logs only."""
@@ -1797,6 +1926,11 @@ def preflight(job, scene, cam, rigs, frames, report):
     zmax = (1.0 + (PULL_PER_S if job.get("camera") == "pull" else float(job.get("creep_per_s", CREEP_PER_S))) * total_s) if job.get("flat_move") else 1.0
     crop = (1.0 - 1.0 / zmax) / 2
     tags = [o for o in bpy.data.objects if o.name.startswith("TAG_") and o.type == "EMPTY" and o.name != "TAG_joe"]
+    if "L57" not in (job.get("gate_exempt") or []):
+        bad = void_rays(scene, cam, samples)
+        if bad:
+            errs.append(f"L57 the bottom quarter of the frame looks past the set into the void ({bad}); keep the "
+                        "camera over dressed ground (an explicit `cam` instead of a lens dolly)")
     for f in samples:
         scene.frame_set(f)
         # L3 camera never leaves the dressed town (fly start 200 units out = half the frame empty void)
@@ -1907,6 +2041,25 @@ def preflight(job, scene, cam, rigs, frames, report):
             spec = bs.inputs.get("Specular IOR Level") if bs else None
             if spec is not None and spec.default_value > 0.01:
                 errs.append(f"L29 {uid}'s face decal has specular {spec.default_value:.2f} (black eyes turn grey)")
+        named = uid == job.get("focus") or uid in ("narrator_extra", "dog") or str(uid).startswith("g_")
+        if named and fo.data.polygons and not fo.hide_render:  # L54: every named face, for sparkles to keep off
+            ub, f_keep = None, scene.frame_current
+            for f_ in sorted({1, *range(1, frames + 1, max(1, frames // 8)), frames}):
+                scene.frame_set(f_)
+                n_ = (fo.matrix_world.to_3x3() @ fo.data.polygons[0].normal).normalized()
+                c_ = sum((fo.matrix_world @ v.co for v in fo.data.vertices), Vector()) / len(fo.data.vertices)
+                if n_.dot((cam.matrix_world.translation - c_).normalized()) < 0.3:
+                    continue
+                ps = [world_to_camera_view(scene, cam, fo.matrix_world @ v.co) for v in fo.data.vertices]
+                if min(p_.z for p_ in ps) <= 0:
+                    continue
+                b_ = (min(p_.x for p_ in ps), 1 - max(p_.y for p_ in ps), max(p_.x for p_ in ps), 1 - min(p_.y for p_ in ps))
+                if b_[2] < 0 or b_[0] > 1 or b_[3] < 0 or b_[1] > 1:
+                    continue
+                ub = b_ if ub is None else (min(ub[0], b_[0]), min(ub[1], b_[1]), max(ub[2], b_[2]), max(ub[3], b_[3]))
+            if ub is not None:
+                report.setdefault("named_face_boxes", []).append({"uid": uid, "box": [round(v, 4) for v in ub]})
+            scene.frame_set(f_keep)
         if uid != job.get("focus") or not fo.data.polygons or fo.hide_render:
             continue
         fo_focus = fo
@@ -2822,6 +2975,7 @@ def render_job(job: dict) -> dict:
     if clouds is not None and job.get("sky_preset", "day") != "night":
         scene.frame_set(1)
         add_sun_disk(scene, clouds)
+        report["view_puffs"] = add_view_puffs(scene, clouds, job.get("sky_preset", "day"), frames)
     add_face_fill(scene, cam, job.get("sky_preset", "day"))
     mood_dressing(scene, job.get("sky_preset", "day"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)

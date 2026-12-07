@@ -850,6 +850,23 @@ def write_report(episode: dict, ctx: dict, warnings: list[str], fails: list[str]
     return path
 
 
+def apply_hand_plan(episode: dict, plan: dict) -> None:
+    """A beat's hand-planned shots (epNNN.shots.json) replace its auto shots. L56: a planned plate brings its
+    own set as the shot location (17.1 on townhall_long rendered at the house, the beat's location)."""
+    from app.cuberton.blender.plates import PLATE_CAMERAS
+
+    episode.update(plan.get("episode", {}))
+    for beat in episode["beats"]:
+        shots = plan.get("beats", {}).get(str(beat["id"]))
+        if shots is None:
+            continue
+        beat["shots"] = [dict(s) for s in shots]
+        for s in beat["shots"]:
+            if s.get("plate") in PLATE_CAMERAS and not s.get("location"):
+                s["location"] = PLATE_CAMERAS[s["plate"]]["set"]
+    resolve_match_cams(episode)
+
+
 def resolve_match_cams(episode: dict) -> None:
     """L38 (director): a shot with match_cam "B.N" gets the exact camera ("cam") of beat B's shot N, so repeat
     and payoff beats (the mat frame, midnight/sunrise) are the same frame. A `lens` on the matching shot still
@@ -912,12 +929,7 @@ def make(prompt_path: str, from_stage: str | None = None, stop_at: str | None = 
     if plan_path != prompt_path and os.path.exists(plan_path):
         with open(plan_path, encoding="utf-8") as f:
             plan = json.load(f)
-        episode.update(plan.get("episode", {}))
-        for beat in episode["beats"]:
-            shots = plan.get("beats", {}).get(str(beat["id"]))
-            if shots is not None:
-                beat["shots"] = [dict(s) for s in shots]
-        resolve_match_cams(episode)
+        apply_hand_plan(episode, plan)
         warnings.append(f"hand shot plan applied: {os.path.basename(plan_path)}")
     fails, warns = format_checks(episode)
     warnings += warns + lore_conflicts(episode)

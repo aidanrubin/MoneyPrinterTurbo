@@ -130,5 +130,32 @@ class TestSparkleAvoid(unittest.TestCase):
         self.assertTrue(any(im.getbbox() for im in frames))
 
 
+class TestHandPlanSet(unittest.TestCase):
+    """L56 (director, batch 5): a hand-planned plate renders on its own set, not the beat's location."""
+
+    def test_plate_brings_its_set(self):
+        from app.cuberton.make import apply_hand_plan
+        from app.cuberton.render import build_job  # noqa: F401  (build_job keeps a shot location over the plate)
+        ep = {"beats": [{"id": 17, "location": "narrator_house", "shots": []}]}
+        apply_hand_plan(ep, {"beats": {"17": [{"plate": "townhall_long", "shot": "CLOSE-UP"},
+                                              {"plate": "narrator_house", "shot": "MEDIUM"}]}})
+        self.assertEqual([s["location"] for s in ep["beats"][0]["shots"]], ["main_street", "narrator_house"])
+
+
+class TestSparkleAvoidNamedFaces(unittest.TestCase):
+    """L58 (gate 07, shot 13): sparkles keep off every named face, not only the focus."""
+
+    def test_named_faces_in_avoid(self):
+        import json
+        import os
+        import tempfile
+
+        from app.cuberton.render import sparkle_avoid
+        d = tempfile.mkdtemp()
+        json.dump({"face_boxes": [], "named_face_boxes": [{"uid": "narrator_extra", "box": [0.1, 0.2, 0.3, 0.4]}]},
+                  open(os.path.join(d, "report.json"), "w"))
+        self.assertIn([0.1, 0.2, 0.3, 0.4], sparkle_avoid({"out_dir": d}))
+
+
 if __name__ == "__main__":
     unittest.main()

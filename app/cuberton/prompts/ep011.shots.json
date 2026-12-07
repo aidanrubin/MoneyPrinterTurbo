@@ -275,7 +275,8 @@
     },
     "camera": "locked",
     "lens": 32,
-    "light": "morning"
+    "light": "morning",
+    "bg_crowd": 0
    },
    {
     "plate": "narrator_house",
@@ -758,7 +759,8 @@
     "camera": "locked",
     "lens": 45,
     "punch_at": 1.59,
-    "light": "morning"
+    "light": "morning",
+    "frame_x": 0.42
    }
   ],
   "11": [
@@ -907,7 +909,20 @@
       ],
       "scale": 2.5
      }
-    ]
+    ],
+    "cam": {
+     "loc": [
+      0.0,
+      -12.0,
+      2.2
+     ],
+     "target": [
+      0.0,
+      11.98,
+      3.12
+     ],
+     "lens": 50
+    }
    }
   ],
   "14": [
@@ -955,7 +970,7 @@
     ],
     "camera": "locked",
     "orbit": [
-     20,
+     24,
      2.2
     ],
     "lens": 85,
@@ -1107,6 +1122,37 @@
        4.0
       ],
       "scale": 2.5
+     }
+    ]
+   },
+   {
+    "plate": "townhall_long",
+    "shot": "MEDIUM",
+    "cast": [
+     "narrator_extra",
+     "guests"
+    ],
+    "focus": "narrator_extra",
+    "action": "Joe stands still on the sidewalk while the crowd hops around him",
+    "props": [],
+    "guest_pos": {
+     "narrator_extra": [
+      -4.5,
+      -4.0,
+      0.0
+     ]
+    },
+    "camera": "locked",
+    "lens": 28,
+    "light": "still",
+    "frame_x": 0.66,
+    "crowd": 10,
+    "bg_crowd": 0,
+    "actions": [
+     {
+      "who": "narrator_extra",
+      "act": "deadpan_idle",
+      "start": 0
      }
     ]
    }
@@ -1350,7 +1396,7 @@
       0.0
      ],
      "narrator_extra": [
-      0.0,
+      -0.4,
       -0.4,
       0.0
      ]
@@ -1370,7 +1416,7 @@
     "wide_target_end": [
      -2.0,
      0.0,
-     5.6
+     5.0
     ],
     "lens": 28,
     "gate_exempt": [

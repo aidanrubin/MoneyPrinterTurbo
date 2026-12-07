@@ -11,13 +11,13 @@ import os
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 
-TAG_CARD_VERSION = 1
+TAG_CARD_VERSION = 2
 FONT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "resource", "fonts", "cuberton",
                     "Fredoka-Bold.ttf")
 EM_PX = 256  # the font size in pixels; stage_shot.py's 0.62-unit text size maps to this
 STROKE_PX = 24  # black outline width (about the old 1.16x copy's visible rim)
 PAD_PX = 6
-WHITE, BLACK = (255, 255, 255, 255), (17, 18, 20, 255)
+WHITE, BLACK = (255, 255, 255, 255), (17, 17, 17, 255)  # outline #111111 (gate 07)
 
 
 def card_dir() -> str:

@@ -652,13 +652,15 @@ def sparkle_avoid(job: dict) -> list:
     mapped through the punch zoom and its face-centred crop; other faces come from preflight's face_boxes."""
     rep = os.path.join(job.get("out_dir", ""), "report.json")
     r = json.load(open(rep)) if os.path.isfile(rep) else {}
-    out = [b["box"] for b in r.get("face_boxes", [])]
+    # gate 07: every visible named face (Joe, the dog, any g_*), not only the focus (13's sparkles hid Joe)
+    out = [b["box"] for b in r.get("face_boxes", [])] + [b["box"] for b in r.get("named_face_boxes", [])]
     pb = r.get("punch_box")
     if pb and job.get("punch_at") is not None:
         z = 1 + PUNCH_PCT
         cx, cy = (pb[0] + pb[2]) / 2, (pb[1] + pb[3]) / 2
         ox = max(0.0, min(z - 1, z * cx - 0.5))  # crop origin, in output-frame widths
         oy = max(0.0, min(z - 1, z * cy - 0.5))
+        out += [[b[0] * z - ox, b[1] * z - oy, b[2] * z - ox, b[3] * z - oy] for b in out]  # after the punch
         out.append([pb[0] * z - ox, pb[1] * z - oy, pb[2] * z - ox, pb[3] * z - oy])
     return out
 
