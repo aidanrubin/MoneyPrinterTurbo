@@ -2707,7 +2707,8 @@
                   "at": "start"
                 }
               ],
-              "bg_crowd": 0
+              "bg_crowd": 0,
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -2722,7 +2723,8 @@
               "action": "Joe talks, Guests hop",
               "props": [],
               "bg_crowd": 0,
-              "camera": "pull"
+              "camera": "pull",
+              "location": "main_street"
             }
           ]
         },
@@ -2759,7 +2761,8 @@
                 -15,
                 1.6
               ],
-              "lens": 65
+              "lens": 65,
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -2773,7 +2776,8 @@
               "props": [],
               "bg_crowd": 3,
               "camera": "creep",
-              "lens": 85
+              "lens": 85,
+              "location": "main_street"
             }
           ]
         },
@@ -2805,7 +2809,8 @@
                 30,
                 1.8
               ],
-              "lens": 40
+              "lens": 40,
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -2823,7 +2828,8 @@
                 }
               ],
               "camera": "creep",
-              "lens": 65
+              "lens": 65,
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -2845,7 +2851,8 @@
                 -30,
                 0.6
               ],
-              "lens": 24
+              "lens": 24,
+              "location": "main_street"
             }
           ]
         },
@@ -2887,7 +2894,8 @@
                   4.5
                 ],
                 "lens": 28
-              }
+              },
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -2911,7 +2919,8 @@
                 0.5
               ],
               "lens": 20,
-              "punch_at": 2.02
+              "punch_at": 2.02,
+              "location": "main_street"
             }
           ]
         },
@@ -2960,7 +2969,9 @@
               },
               "camera": "locked",
               "lens": 32,
-              "light": "morning"
+              "light": "morning",
+              "bg_crowd": 0,
+              "location": "narrator_house"
             },
             {
               "plate": "narrator_house",
@@ -2986,7 +2997,8 @@
               },
               "camera": "creep",
               "lens": 50,
-              "light": "morning"
+              "light": "morning",
+              "location": "narrator_house"
             },
             {
               "plate": "narrator_house",
@@ -3008,7 +3020,8 @@
               "camera": "creep",
               "lens": 28,
               "punch_at": 0.05,
-              "light": "morning"
+              "light": "morning",
+              "location": "narrator_house"
             }
           ]
         },
@@ -3057,7 +3070,8 @@
                 ]
               },
               "lens": 40,
-              "light": "morning"
+              "light": "morning",
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -3084,7 +3098,8 @@
                 ]
               },
               "lens": 28,
-              "light": "morning"
+              "light": "morning",
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -3119,7 +3134,8 @@
               },
               "lens": 45,
               "punch_at": 1.13,
-              "light": "morning"
+              "light": "morning",
+              "location": "main_street"
             }
           ]
         },
@@ -3162,7 +3178,8 @@
                 ],
                 "lens": 22
               },
-              "light": "night"
+              "light": "night",
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -3184,6 +3201,7 @@
               "camera": "locked",
               "match_cam": "7.1",
               "light": "dawn",
+              "location": "main_street",
               "cam": {
                 "loc": [
                   0.0,
@@ -3244,7 +3262,9 @@
                 ]
               },
               "bg_crowd": 0,
-              "light": "morning"
+              "light": "morning",
+              "grade_ev": -0.3,
+              "location": "narrator_house"
             },
             {
               "plate": "narrator_house",
@@ -3275,7 +3295,8 @@
               },
               "bg_crowd": 0,
               "lens": 65,
-              "light": "morning"
+              "light": "morning",
+              "location": "narrator_house"
             }
           ]
         },
@@ -3334,7 +3355,9 @@
                 ],
                 "lens": 29
               },
-              "light": "morning"
+              "light": "morning",
+              "grade_ev": -0.3,
+              "location": "narrator_house"
             },
             {
               "plate": "narrator_house",
@@ -3366,6 +3389,8 @@
               "camera": "locked",
               "match_cam": "9.1",
               "light": "morning",
+              "grade_ev": -0.3,
+              "location": "narrator_house",
               "cam": {
                 "loc": [
                   -4.0,
@@ -3448,7 +3473,9 @@
               },
               "camera": "creep",
               "lens": 24,
-              "light": "morning"
+              "light": "morning",
+              "grade_ev": -0.3,
+              "location": "narrator_house"
             },
             {
               "plate": "narrator_house",
@@ -3509,7 +3536,10 @@
               "camera": "locked",
               "lens": 45,
               "punch_at": 1.59,
-              "light": "morning"
+              "light": "morning",
+              "frame_x": 0.42,
+              "grade_ev": -0.3,
+              "location": "narrator_house"
             }
           ]
         },
@@ -3540,7 +3570,8 @@
               },
               "camera": "locked",
               "lens": 50,
-              "light": "morning"
+              "light": "morning",
+              "location": "narrator_house"
             },
             {
               "plate": "narrator_house",
@@ -3569,7 +3600,8 @@
               "hide_tags": true,
               "lens": 50,
               "punch_at": 1.63,
-              "light": "morning"
+              "light": "morning",
+              "location": "narrator_house"
             }
           ]
         },
@@ -3621,6 +3653,8 @@
               "match_cam": "9.1",
               "light": "still",
               "creep_per_s": 0.03,
+              "grade_ev": -0.3,
+              "location": "narrator_house",
               "cam": {
                 "loc": [
                   -4.0,
@@ -3669,7 +3703,8 @@
                   ],
                   "scale": 2.5
                 }
-              ]
+              ],
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -3695,7 +3730,21 @@
                   ],
                   "scale": 2.5
                 }
-              ]
+              ],
+              "cam": {
+                "loc": [
+                  0.0,
+                  -12.0,
+                  4.2
+                ],
+                "target": [
+                  0.0,
+                  11.98,
+                  3.4
+                ],
+                "lens": 50
+              },
+              "location": "main_street"
             }
           ]
         },
@@ -3729,7 +3778,8 @@
               },
               "camera": "pull",
               "lens": 50,
-              "light": "still"
+              "light": "still",
+              "location": "narrator_house"
             }
           ]
         },
@@ -3759,11 +3809,12 @@
               ],
               "camera": "locked",
               "orbit": [
-                20,
+                24,
                 2.2
               ],
               "lens": 85,
-              "light": "still"
+              "light": "still",
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -3787,7 +3838,8 @@
                 2.2
               ],
               "lens": 85,
-              "light": "still"
+              "light": "still",
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -3808,7 +3860,8 @@
               "camera": "locked",
               "lens": 85,
               "punch_at": 0.6,
-              "light": "still"
+              "light": "still",
+              "location": "main_street"
             },
             {
               "plate": "townhall_long",
@@ -3825,7 +3878,8 @@
               "camera": "creep",
               "lens": 50,
               "creep_per_s": 0.03,
-              "light": "still"
+              "light": "still",
+              "location": "main_street"
             }
           ]
         },
@@ -3876,6 +3930,8 @@
               "cam_dz": -2.4,
               "cam_tdz": -1.8,
               "light": "still",
+              "grade_ev": -0.3,
+              "location": "narrator_house",
               "cam": {
                 "loc": [
                   -4.0,
@@ -3918,10 +3974,9 @@
                 ]
               },
               "camera": "creep",
-              "lens": 40,
               "creep_per_s": 0.03,
               "light": "still",
-              "frame_x": 0.66,
+              "frame_x": 0.62,
               "crowd": 10,
               "bg_crowd": 0,
               "actions": [
@@ -3935,13 +3990,51 @@
                 {
                   "at": 0.85,
                   "pos": [
-                    3.0,
+                    -6.3,
                     40.0,
-                    4.0
+                    13.5
                   ],
-                  "scale": 2.5
+                  "scale": 3.5
                 }
-              ]
+              ],
+              "orbit": [
+                -25,
+                null
+              ],
+              "cu_widen": 1.7,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "shot": "MEDIUM",
+              "cast": [
+                "narrator_extra",
+                "guests"
+              ],
+              "focus": "narrator_extra",
+              "action": "Joe stands still on the sidewalk while the crowd hops around him",
+              "props": [],
+              "guest_pos": {
+                "narrator_extra": [
+                  -4.5,
+                  -4.0,
+                  0.0
+                ]
+              },
+              "camera": "locked",
+              "lens": 28,
+              "light": "still",
+              "frame_x": 0.66,
+              "crowd": 10,
+              "bg_crowd": 0,
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "location": "main_street"
             }
           ]
         },
@@ -4002,6 +4095,7 @@
               "match_cam": "9.1",
               "lens": 28,
               "light": "uncanny",
+              "location": "narrator_house",
               "cam": {
                 "loc": [
                   -4.0,
@@ -4062,7 +4156,9 @@
               },
               "camera": "locked",
               "lens": 40,
-              "light": "uncanny"
+              "light": "uncanny",
+              "grade_ev": -0.3,
+              "location": "narrator_house"
             }
           ],
           "silence": true
@@ -4125,7 +4221,9 @@
               ],
               "lens": 40,
               "creep_per_s": 0.03,
-              "light": "uncanny"
+              "light": "uncanny",
+              "grade_ev": -0.3,
+              "location": "narrator_house"
             },
             {
               "plate": "narrator_house",
@@ -4150,7 +4248,8 @@
               "camera": "creep",
               "lens": 85,
               "creep_per_s": 0.03,
-              "light": "uncanny"
+              "light": "uncanny",
+              "location": "narrator_house"
             }
           ],
           "silence": true
@@ -4183,7 +4282,8 @@
                 {
                   "who": "g_empty",
                   "act": "slow_look_up",
-                  "start": 0.6
+                  "start": 0.6,
+                  "yaw": 30
                 },
                 {
                   "who": "narrator_extra",
@@ -4222,7 +4322,7 @@
                   0.0
                 ],
                 "narrator_extra": [
-                  0.0,
+                  -0.4,
                   -0.4,
                   0.0
                 ]
@@ -4242,7 +4342,7 @@
               "wide_target_end": [
                 -2.0,
                 0.0,
-                5.6
+                5.0
               ],
               "lens": 28,
               "gate_exempt": [
@@ -4256,7 +4356,8 @@
               "no_lip_flap": true,
               "guest_yaw": {
                 "g_empty": -35
-              }
+              },
+              "location": "narrator_house"
             }
           ],
           "twist": true

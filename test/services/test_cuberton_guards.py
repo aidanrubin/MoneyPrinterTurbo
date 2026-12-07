@@ -157,6 +157,40 @@ class TestSparkleAvoidNamedFaces(unittest.TestCase):
         self.assertIn([0.1, 0.2, 0.3, 0.4], sparkle_avoid({"out_dir": d}))
 
 
+class TestSparkleEveryFaceAndTag(unittest.TestCase):
+    """L64 (gate 9, shot 13): sparkles keep off every face and tag box on every burst frame, and refuse a stale report."""
+
+    def test_boxes_and_guard(self):
+        import json
+        import os
+        import tempfile
+
+        from app.cuberton.fx import sparkle_frames
+        from app.cuberton.render import RenderError, sparkle_avoid
+        d = tempfile.mkdtemp()
+        job = {"out_dir": d, "index": 13, "bursts": [{"kind": "sparkles", "at": 0.3}]}
+        json.dump({"face_boxes": []}, open(os.path.join(d, "report.json"), "w"))
+        with self.assertRaises(RenderError):
+            sparkle_avoid(job)
+        boxes = [[0.2, 0.3, 0.5, 0.5], [0.6, 0.1, 0.7, 0.2]]
+        json.dump({"face_boxes": [], "sparkle_boxes": boxes}, open(os.path.join(d, "report.json"), "w"))
+        avoid = sparkle_avoid(job)
+        for b in boxes:
+            self.assertIn(b, avoid)
+        last = sparkle_frames(200, 356, seed=7, avoid=avoid)[3]
+        for x0, y0, x1, y1 in boxes:  # no star pixel inside any box
+            crop = last.crop((int(x0 * 200), int(y0 * 356), int(x1 * 200), int(y1 * 356)))
+            self.assertLess(max(crop.getchannel("A").getdata()), 40)
+
+
+class TestNightLuma(unittest.TestCase):
+    """L63: only night shots get the luma floor."""
+
+    def test_day_skipped(self):
+        from app.cuberton.render import night_luma_errors
+        self.assertEqual(night_luma_errors({"sky_preset": "day"}, "/nonexistent.mp4"), [])
+
+
 class TestEmptyTagCard(unittest.TestCase):
     """L59 (director): the EMPTY tag is a card in the number tags' white + #111111 style, never a thin black frame."""
 

@@ -61,6 +61,9 @@ def _pb(rig, name):
     return pb
 
 
+LOOK_UP_PITCH, LOOK_UP_EASE_S = 25.0, 0.67  # L65: degrees; 20 frames at 30 fps
+
+
 def _key_rot(rig, bone, frame, x=0.0, y=0.0, z=0.0):
     pb = _pb(rig, bone)
     if pb is None:
@@ -193,12 +196,14 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         for side, k in (("L", 1), ("R", -1)):
             _key_rot(rig, f"Arm.{side}", start, x=-4, z=k * 4)
             _key_rot(rig, f"Arm.{side}", start + max(2, min(end - start, int(1.4 * fps))), x=3, z=k * 5)
-    elif a == "slow_look_up":  # beat 20: a slow 3 s tilt up, past Joe's face to the space above his head
+    elif a == "slow_look_up":  # beat 20: the head tilts up toward the space above Joe's head
+        # L65 (gate 9, shot 42): the old keys rolled the head (z) and kept drifting for 3 s, so it read as a
+        # tilt, not a look. Pitch only plus a yaw toward the target (rig["look_yaw"]), roll 0, eased in over
+        # ~20 frames at 30 fps, then held dead still.
+        yaw = float(rig.get("look_yaw", 0.0))
         _key_rot(rig, "Head", start)
-        mid = start + int(1.4 * fps)
-        _key_rot(rig, "Head", mid, x=-14, z=-8)
-        _key_rot(rig, "Head", start + int(3.0 * fps), x=-34, z=-14)
-        _key_rot(rig, "Head", end, x=-34, z=-14)
+        _key_rot(rig, "Head", start + max(2, int(round(LOOK_UP_EASE_S * fps))), x=-LOOK_UP_PITCH, y=yaw)
+        _key_rot(rig, "Head", end, x=-LOOK_UP_PITCH, y=yaw)
     elif a == "look_up":
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=-22)

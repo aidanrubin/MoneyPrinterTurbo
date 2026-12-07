@@ -12,6 +12,7 @@ render becomes a contract clip (1080x1920, H.264, 30 fps) with its sidecar.
 Writes the shot list work order and a numbered contact sheet.
 """
 
+import glob
 import hashlib
 import json
 import math
@@ -592,7 +593,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     from app.cuberton import captions as _cap
     if _cap.caption_raised(shot):  # L46: captions sit above the face here; the preflight checks that band
         job["caption_band"] = list(_cap.caption_band(shot))
-    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt", "frame_x", "poof_far"):  # only when set
+    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt", "frame_x", "poof_far", "cu_widen"):  # only when set
         if shot.get(k):
             job[k] = shot[k]
     ov = (episode.get("set_overrides") or {}).get(job["set_id"])
@@ -621,6 +622,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     key = json.dumps({k: v for k, v in job.items() if k not in ("set_blend",)}, sort_keys=True, default=str)
     job["hash"] = hashlib.sha1(key.encode()).hexdigest()[:16]
     job["out_dir"] = os.path.join(settings.resolve_path("storage/cuberton/cache"), job["hash"])
+    if shot.get("grade_ev"):  # L61: a comp-only exposure trim (outside the hash: the frames don't change)
+        job["grade_ev"] = float(shot["grade_ev"])
     job["_warnings"] = warnings
     return job
 
@@ -654,6 +657,11 @@ def sparkle_avoid(job: dict) -> list:
     r = json.load(open(rep)) if os.path.isfile(rep) else {}
     # gate 07: every visible named face (Joe, the dog, any g_*), not only the focus (13's sparkles hid Joe)
     out = [b["box"] for b in r.get("face_boxes", [])] + [b["box"] for b in r.get("named_face_boxes", [])]
+    if any(b.get("kind") == "sparkles" for b in job.get("bursts", [])) and "sparkle_boxes" not in r:
+        # L64 guard: a plate staged before per-frame face/tag boxes existed can't place sparkles safely
+        raise RenderError(f"L64 shot {job.get('index')}: sparkles but no per-frame face/tag boxes in report.json "
+                          "(re-stage the shot)")
+    out += [list(b) for b in r.get("sparkle_boxes", [])]  # L64: every face and tag, every burst frame
     pb = r.get("punch_box")
     if pb and job.get("punch_at") is not None:
         z = 1 + PUNCH_PCT
@@ -764,12 +772,31 @@ def stamp_plate(job: dict) -> None:
         f.write(plate_code())
 
 
+def grade_vf(job: dict) -> str:
+    """L61 (set thread, batch 6): an exposure trim in stops, applied in linear light (sRGB ~ gamma 2.2), so a
+    too-bright shot matches its neighbours without a re-render. Empty when the shot has none."""
+    ev = float(job.get("grade_ev") or 0.0)
+    if abs(ev) < 1e-6:
+        return ""
+    f = 2.0 ** ev
+    e = f"clip(255*pow(pow(val/255,2.2)*{f:.4f},1/2.2),0,255)"  # quoted, so the commas need no escape
+    return f",lutrgb=r='{e}':g='{e}':b='{e}'"
+
+
+def grade_of_clip(job: dict) -> float:
+    p = os.path.join(job["out_dir"], "grade.txt")
+    try:
+        return float(open(p).read().strip())
+    except (OSError, ValueError):
+        return 0.0
+
+
 def encode(job: dict, out_mp4: str) -> str:
     """PNG frames (render fps, maybe scaled) -> the 1080x1920 30 fps H.264 contract clip."""
     from app.cuberton import upscale
 
     pattern = upscale.frames(job, _base_size(job)) or os.path.join(job["out_dir"], "f%04d.png")
-    vf = f"{_to30(job)}{_base_scale(job)},fps={FPS}{flat_move_vf(job)}{punch_vf(job)},format=yuv420p"
+    vf = f"{_to30(job)}{_base_scale(job)},fps={FPS}{flat_move_vf(job)}{punch_vf(job)}{grade_vf(job)},format=yuv420p"
     cmd = ["ffmpeg", "-v", "error", "-y", "-framerate", str(job["fps"]), "-i", pattern, "-vf", vf,
            "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(FPS), "-movflags", "+faststart", out_mp4]
     if job.get("speed_lines") or job.get("bursts"):
@@ -777,7 +804,7 @@ def encode(job: dict, out_mp4: str) -> str:
 
         cache = os.path.dirname(job["out_dir"])
         pad = float(job.get("pad_seconds", 0))
-        inputs, chain, last = [], [f"[0:v]{_to30(job)}{_base_scale(job)},fps={FPS}{flat_move_vf(job)}{punch_vf(job)}[v0]"], "v0"
+        inputs, chain, last = [], [f"[0:v]{_to30(job)}{_base_scale(job)},fps={FPS}{flat_move_vf(job)}{punch_vf(job)}{grade_vf(job)}[v0]"], "v0"
         if job.get("speed_lines"):
             sl = fx.speed_lines_dir(WIDTH, HEIGHT, cache)
             t0 = pad + float(job.get("speed_lines_from", 0.0))
@@ -802,10 +829,30 @@ def encode(job: dict, out_mp4: str) -> str:
     proc = subprocess.run(cmd, capture_output=True, text=True)
     if proc.returncode != 0:
         raise RenderError(f"encode failed for shot {job['index']}: {proc.stderr[-600:]}")
-    bad = face_black_errors(job, pattern)
+    with open(os.path.join(job["out_dir"], "grade.txt"), "w") as gf:  # L61: what this clip was graded with
+        gf.write(str(float(job.get("grade_ev") or 0.0)))
+    bad = face_black_errors(job, pattern) + night_luma_errors(job, out_mp4)
     if bad and os.environ.get("CUBERTON_GATE", "fail") != "warn":
         raise RenderError("; ".join(bad))
     return out_mp4
+
+
+NIGHT_LUMA_MIN = 40  # L63: director/reviewer target 45-60 for the midnight wide (it measured 17)
+
+
+def night_luma_errors(job: dict, mp4: str) -> list[str]:
+    """L63: a night shot's mean luma (middle frame of the encoded clip) must reach NIGHT_LUMA_MIN."""
+    if job.get("sky_preset") != "night" or not os.path.isfile(mp4):
+        return []
+    t = max(0.0, (job["frames"] - 1) / job["fps"] / 2)
+    proc = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", mp4, "-frames:v", "1", "-vf",
+                           "scale=90:160,format=gray", "-f", "rawvideo", "-"], capture_output=True)
+    if not proc.stdout:
+        return []
+    mean = sum(proc.stdout) / len(proc.stdout)
+    if mean < NIGHT_LUMA_MIN:
+        return [f"L63 shot {job['index']}: night mean luma {mean:.0f} (min {NIGHT_LUMA_MIN})"]
+    return []
 
 
 def face_black_errors(job: dict, pattern: str) -> list[str]:
@@ -918,6 +965,9 @@ def run(ctx: dict) -> dict:
         if k in rerender and os.path.isdir(job["out_dir"]):
             shutil.rmtree(job["out_dir"])
         if os.path.isfile(clip) and plate_fresh(job):
+            if abs(grade_of_clip(job) - float(job.get("grade_ev") or 0.0)) > 1e-6 and \
+                    len(glob.glob(os.path.join(job["out_dir"], "f*.png"))) >= job["frames"]:
+                encode(job, clip)  # L61: the grade changed, the frames didn't: re-encode only
             stats["cache_hits"] += 1
             continue
         if os.path.isfile(clip):

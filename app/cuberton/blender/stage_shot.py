@@ -74,7 +74,7 @@ SKY_TOP, SKY_HORIZON = "#3E8BFF", "#A8D8FF"  # viral targets: deep blue overhead
 SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
     "day": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.96, 0.88), 5.0),
     "sunset": ("#6B3FA0", "#FF8A3D", 0.8, (1.0, 0.62, 0.35), 3.5),
-    "night": ("#0B1535", "#24376B", 0.35, (0.55, 0.65, 1.0), 0.8),
+    "night": ("#0B1535", "#24376B", 0.85, (0.55, 0.65, 1.0), 0.8),  # L63: 0.35 left the street at luma 17
     # cinematic director moods (DIRECTOR-SHOT-SPECS-ep011.md): change only at story turns (L12)
     "morning": (SKY_TOP, SKY_HORIZON, 1.0, (1.0, 0.9, 0.74), 4.4),
     "dawn": ("#7FA6D9", "#FFC48A", 0.85, (1.0, 0.8, 0.6), 3.2),
@@ -1020,6 +1020,85 @@ def add_face_fill(scene, cam, preset="day"):
     return obj
 
 
+SPARKLE_SECONDS = 0.45  # keep equal to fx.sparkle_frames' default
+
+
+def sparkle_boxes(job, scene, cam, rigs, frames):
+    """L64 (gate 9, shot 13): sparkles kept off one mid-shot box per named face, so a moving Joe, 802 and their
+    tags walked under the stars. Record the screen box of EVERY visible face and tag, named or not, on every frame
+    of each sparkle burst; the comp keeps every star off all of them (render.sparkle_avoid)."""
+    fps_ = int(job.get("fps", 30))
+    pad = float(job.get("pad_seconds", 0))
+    wins = []
+    for b in job.get("bursts") or []:
+        if b.get("kind") == "sparkles":
+            f0 = 1 + int(round((pad + float(b.get("at", 0))) * fps_))
+            wins += range(max(1, f0 - 1), min(frames, f0 + int(round(SPARKLE_SECONDS * fps_)) + 1) + 1)
+    if not wins:
+        return []
+    objs = []
+    for rig in rigs.values():
+        objs += [o for o in rig.children_recursive if o.type == "MESH" and re.search(r"_face(\.\d+)?$", o.name)]
+    objs += [o for o in bpy.data.objects if o.type == "MESH" and o.parent is not None
+             and o.parent.name.startswith("TAG_")]
+    out, f_keep = [], scene.frame_current
+    for f in sorted(set(wins)):
+        scene.frame_set(f)
+        for o in objs:
+            if o.hide_render or not o.visible_get() or not o.data.vertices:
+                continue
+            ps = [world_to_camera_view(scene, cam, o.matrix_world @ v.co) for v in o.data.vertices]
+            if min(p.z for p in ps) <= 0:
+                continue
+            b = (min(p.x for p in ps), 1 - max(p.y for p in ps), max(p.x for p in ps), 1 - min(p.y for p in ps))
+            if b[2] < 0 or b[0] > 1 or b[3] < 0 or b[1] > 1:
+                continue
+            if "_face" in o.name:  # the decal is the middle of the head: pad it out to the whole head
+                w_, h_ = b[2] - b[0], b[3] - b[1]
+                b = (b[0] - 0.35 * w_, b[1] - 0.9 * h_, b[2] + 0.35 * w_, b[3] + 0.9 * h_)
+            out.append([round(v, 3) for v in b])
+    scene.frame_set(f_keep)
+    uniq = sorted({tuple(b) for b in out})
+    return [list(b) for b in uniq]
+
+
+NIGHT_KEY = ("#AFC3FF", 12.0, 35.0)  # L63 (director, gate 9 shot 17): cool moon key, elevation in degrees
+NIGHT_RIM = ("#FFD9A0", 5.0, 14.0)  # warm rim from the far end of the street
+
+
+def night_lights(scene, cam, preset):
+    """L63: the night key came from a fixed sun angle at 0.8, so the midnight wide measured mean luma 17
+    (target 45-60). Aim the moon key from behind the camera's left at 35 degrees and add a warm rim from the far
+    end of the street, both set from the camera so every night shot gets the same shape of light."""
+    if preset != "night":
+        return None
+    scene.frame_set(1)
+    fwd = cam.matrix_world.to_quaternion() @ Vector((0, 0, -1))
+    fwd.z = 0
+    fwd = fwd.normalized() if fwd.length > 1e-4 else Vector((0, 1, 0))
+    left = Vector((0, 0, 1)).cross(fwd).normalized()
+
+    def aim(obj, src_h, elev):
+        src = src_h.normalized() * math.cos(math.radians(elev)) + Vector((0, 0, math.sin(math.radians(elev))))
+        obj.rotation_euler = (-src).to_track_quat("-Z", "Y").to_euler()
+
+    keys = [o for o in scene.objects if o.type == "LIGHT" and o.data.type == "SUN" and not o.name.startswith("FX_")]
+    if not keys:
+        sun = bpy.data.lights.new("Sun", type="SUN")
+        keys = [bpy.data.objects.new("Sun", sun)]
+        scene.collection.objects.link(keys[0])
+    for i, o in enumerate(keys):
+        o.data.color = C.hex_to_linear(NIGHT_KEY[0])[:3]
+        o.data.energy = NIGHT_KEY[1] if i == 0 else 0.0
+        aim(o, -fwd + left, NIGHT_KEY[2])
+    rim = bpy.data.lights.new("FX_night_rim", type="SUN")
+    rim.color, rim.energy = C.hex_to_linear(NIGHT_RIM[0])[:3], NIGHT_RIM[1]
+    ro = bpy.data.objects.new("FX_night_rim", rim)
+    scene.collection.objects.link(ro)
+    aim(ro, fwd, NIGHT_RIM[2])
+    return {"key": keys[0].name, "key_energy": NIGHT_KEY[1], "rim_energy": NIGHT_RIM[1]}
+
+
 def mood_dressing(scene, preset):
     """L47 (director rev 3, 7.1): at night and dawn the town is lit from inside. Shop windows and door glass glow
     warm (#FFB35C, strength 6 at night, 1.5 at dawn), every lamp bulb glows and throws a warm pool on the ground,
@@ -1417,7 +1496,11 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
             else:
                 # L9 revised: chin 56-59% from the top (face clear of the fixed caption band, shoulders fill it).
                 # L51: 15% wider about the chin line so Joe's hair stays 3%+ inside the side edges (was 2.7..0.1)
-                loc, tgt = span_frame(flat, top_z - 2.88 * body_s, top_z + 0.34 * body_s, lens, min_span=2.6)
+                lo_c, hi_c = top_z - 2.88 * body_s, top_z + 0.34 * body_s
+                if job.get("cu_widen"):  # L62: chest-up = a wider span scaled about the chin line (57.5% from the top)
+                    k, a = float(job["cu_widen"]), hi_c - 0.575 * (hi_c - lo_c)
+                    lo_c, hi_c = a - 0.425 * (hi_c - lo_c) * k, a + 0.575 * (hi_c - lo_c) * k
+                loc, tgt = span_frame(flat, lo_c, hi_c, lens, min_span=2.6)
         elif shot in ("CLOSE-UP", "REACTION"):
             loc, tgt, lens = face + flat * 8.5 + Vector((0, 0, 0.3)), face + Vector((0, 0, -0.7)), 50
         elif shot == "INSERT":
@@ -1511,8 +1594,9 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         yaw, h = job["orbit"]
         off = Matrix.Rotation(math.radians(yaw), 3, "Z") @ (loc - tgt)
         base_z = focus_rig.matrix_world.translation.z if focus_rig is not None else 0.0
+        z0 = loc.z
         loc = tgt + off
-        loc.z = base_z + float(h) * UNITS_PER_M
+        loc.z = z0 if h is None else base_z + float(h) * UNITS_PER_M  # L62: null height keeps the framing's own
     if job.get("lens") and not job.get("cam"):  # same framing, new lens: distance scales with the focal length
         loc = tgt + (loc - tgt) * (float(job["lens"]) / lens)
         lens = float(job["lens"])
@@ -2096,6 +2180,20 @@ def preflight(job, scene, cam, rigs, frames, report):
         if facing > 0.6 and y1 - y0 > 0.03 and 0 <= x0 and x1 <= 1 and 0 <= y0 and y1 <= 1 and min(p.z for p in pts) > 0:
             report["face_boxes"].append({"uid": uid, "frame": fmid, "facing": round(facing, 2),
                                          "box": [round(v, 4) for v in (x0, y0, x1, y1)]})
+    for act in job.get("actions", []):  # L65: a look-up is pitch and yaw only, then held still
+        rig = rigs.get(act["who"])
+        hb = rig.pose.bones.get("Head") if rig is not None and act["act"] == "slow_look_up" else None
+        if hb is None:
+            continue
+        f_keep, rots = scene.frame_current, []
+        f0 = 1 + int(round((float(act.get("start", 0)) + float(job.get("pad_seconds", 0))) * int(job.get("fps", 30))))
+        for f_ in (min(frames, f0 + int(round(0.7 * int(job.get("fps", 30))))), frames):
+            scene.frame_set(f_)
+            rots.append(tuple(math.degrees(v) for v in hb.rotation_euler))
+        scene.frame_set(f_keep)
+        if abs(rots[-1][2]) > 0.5 or max(abs(a - b) for a, b in zip(*rots)) > 0.5:
+            errs.append(f"L65 {act['who']} look-up head rolls or drifts after its ease ({rots[0]} -> {rots[-1]})")
+    report["sparkle_boxes"] = sparkle_boxes(job, scene, cam, rigs, frames)
     # L49 (gate 04): in a close-up or reaction the focus head stays 3%+ inside every edge on every frame, counting
     # the comp's punch crop after the punch (centred on the face box recorded here)
     if fo_focus is not None and job.get("shot") in ("CLOSE-UP", "REACTION") and "L49" not in (job.get("gate_exempt") or []):
@@ -2885,6 +2983,8 @@ def render_job(job: dict) -> dict:
             if not seat_down(rig):
                 act = dict(act, act="idle")
         f_start = 1 + int(round((act.get("start", 0) + pad) * fps))
+        if act.get("yaw") is not None:  # L65: head yaw for look acts (toward a named point, director 20.1)
+            rig["look_yaw"] = float(act["yaw"])
         A.apply(rig, act["act"], start=f_start,
                 end=1 + int(round((act.get("end", job["content_seconds"]) + pad) * fps)), fps=fps,
                 seed=job["index"] * 31 + len(act["who"]))
@@ -3001,6 +3101,7 @@ def render_job(job: dict) -> dict:
         report["view_puffs"] = add_view_puffs(scene, clouds, job.get("sky_preset", "day"), frames)
     add_face_fill(scene, cam, job.get("sky_preset", "day"))
     mood_dressing(scene, job.get("sky_preset", "day"))
+    report["night_lights"] = night_lights(scene, cam, job.get("sky_preset", "day"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)
     clear_lens_cone(job, scene, cam, rigs, colls, frames, report)
     import house_kit

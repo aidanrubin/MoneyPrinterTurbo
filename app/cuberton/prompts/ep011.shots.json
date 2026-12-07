@@ -523,7 +523,8 @@
      ]
     },
     "bg_crowd": 0,
-    "light": "morning"
+    "light": "morning",
+    "grade_ev": -0.3
    },
    {
     "plate": "narrator_house",
@@ -605,7 +606,8 @@
      ],
      "lens": 29
     },
-    "light": "morning"
+    "light": "morning",
+    "grade_ev": -0.3
    },
    {
     "plate": "narrator_house",
@@ -636,7 +638,8 @@
     },
     "camera": "locked",
     "match_cam": "9.1",
-    "light": "morning"
+    "light": "morning",
+    "grade_ev": -0.3
    }
   ],
   "10": [
@@ -698,7 +701,8 @@
     },
     "camera": "creep",
     "lens": 24,
-    "light": "morning"
+    "light": "morning",
+    "grade_ev": -0.3
    },
    {
     "plate": "narrator_house",
@@ -760,7 +764,8 @@
     "lens": 45,
     "punch_at": 1.59,
     "light": "morning",
-    "frame_x": 0.42
+    "frame_x": 0.42,
+    "grade_ev": -0.3
    }
   ],
   "11": [
@@ -855,7 +860,8 @@
     "camera": "creep",
     "match_cam": "9.1",
     "light": "still",
-    "creep_per_s": 0.03
+    "creep_per_s": 0.03,
+    "grade_ev": -0.3
    }
   ],
   "13": [
@@ -1078,7 +1084,8 @@
     "match_cam": "9.1",
     "cam_dz": -2.4,
     "cam_tdz": -1.8,
-    "light": "still"
+    "light": "still",
+    "grade_ev": -0.3
    }
   ],
   "17": [
@@ -1100,10 +1107,9 @@
      ]
     },
     "camera": "creep",
-    "lens": 40,
     "creep_per_s": 0.03,
     "light": "still",
-    "frame_x": 0.66,
+    "frame_x": 0.62,
     "crowd": 10,
     "bg_crowd": 0,
     "actions": [
@@ -1117,13 +1123,18 @@
      {
       "at": 0.85,
       "pos": [
-       3.0,
+       -6.3,
        40.0,
-       4.0
+       13.5
       ],
-      "scale": 2.5
+      "scale": 3.5
      }
-    ]
+    ],
+    "orbit": [
+     -25,
+     null
+    ],
+    "cu_widen": 1.7
    },
    {
     "plate": "townhall_long",
@@ -1254,7 +1265,8 @@
     },
     "camera": "locked",
     "lens": 40,
-    "light": "uncanny"
+    "light": "uncanny",
+    "grade_ev": -0.3
    }
   ],
   "19": [
@@ -1308,7 +1320,8 @@
     ],
     "lens": 40,
     "creep_per_s": 0.03,
-    "light": "uncanny"
+    "light": "uncanny",
+    "grade_ev": -0.3
    },
    {
     "plate": "narrator_house",
@@ -1357,7 +1370,8 @@
      {
       "who": "g_empty",
       "act": "slow_look_up",
-      "start": 0.6
+      "start": 0.6,
+      "yaw": 30
      },
      {
       "who": "narrator_extra",
