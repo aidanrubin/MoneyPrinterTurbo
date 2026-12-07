@@ -24,7 +24,7 @@ from loguru import logger
 
 from app.cuberton import settings, voiceover
 
-MIN_SHOT, MAX_SHOT = 0.5, 2.5
+MIN_SHOT, MAX_SHOT = 0.5, 3.5  # Goopie-Motion-Specs v2: normal shots 0.8-3.1 s (reveal holds may run 4-6 s)
 MIN_BEAT = 0.5
 DASHES = "—–-"
 
@@ -96,23 +96,109 @@ def render_beats(episode: dict, work_dir: str) -> dict:
             "narration_duration": round(duration, 3), "planned_total": round(t, 3)}
 
 
+# Quick cutting (Aidan, Dec 4: "follow how quick they move through the clips"; the newest hits cut about once a
+# second). A long beat gets extra coverage cuts of the same moment from new angles.
+NO_SPLIT = ("LOOP", "REVEAL HOLD", "PULL-BACK REVEAL", "INSERT", "TOP-DOWN", "DICE LOW")
+COVERAGE = {"WIDE": ("MEDIUM", "CLOSE-UP", "REACTION"), "MEDIUM": ("CLOSE-UP", "REACTION", "OVER-SHOULDER"),
+            "CLOSE-UP": ("REACTION", "MEDIUM", "LOW ANGLE"), "REACTION": ("CLOSE-UP", "MEDIUM", "OVER-SHOULDER"),
+            "LOW ANGLE": ("CLOSE-UP", "MEDIUM", "REACTION"), "HIGH ANGLE": ("MEDIUM", "CLOSE-UP", "REACTION"),
+            "OVER-SHOULDER": ("REACTION", "CLOSE-UP", "MEDIUM")}
+
+
+def paced_shots(beat: dict, length: float, pace: float) -> list[dict]:
+    """The beat's shots, plus coverage cuts so no shot runs much past `pace` seconds. Held beats, hands-only beats
+    and special shots (inserts, reveals, loops) are left alone. Added shots are marked auto_cut."""
+    shots = list(beat["shots"])
+    if pace <= 0 or beat.get("held") or beat.get("hands_only") or any(s.get("dur") for s in shots):
+        return shots
+    want = max(1, round(length / pace))
+    if want <= len(shots):
+        return shots
+    bases = [s for s in shots if s.get("shot") in COVERAGE]
+    if not bases:
+        return shots
+    out = []
+    per = [want // len(shots) + (1 if i < want % len(shots) else 0) for i in range(len(shots))]
+    for s, n in zip(shots, per):
+        out.append(s)
+        if s.get("shot") not in COVERAGE:
+            continue
+        prev = s["shot"]
+        for m in range(n - 1):
+            options = [t for t in COVERAGE[s["shot"]] if t != prev]
+            t = options[m % len(options)]
+            # M8.3: one fly-through per episode, and a pull is a single reveal: coverage cuts creep instead
+            cam = "creep" if s.get("camera") in ("fly", "pull") else s.get("camera")
+            out.append(dict(s, shot=t, auto_cut=True, cut_of=s["shot"], **({"camera": cam} if cam else {})))
+            prev = t
+    return out
+
+
+# Goopie-Motion-Specs v2 section 1: per 40 shots, 4 of 0.6-0.9 s, 16 of 1.0-1.5 s, 14 of 1.5-2.5 s, 4 of 2.5-3.5 s.
+# Relative lengths (mean 1.0) cycled over the episode's free shots; a beat's shots share its length by them.
+LENGTH_MIX = (0.8, 1.15, 0.45, 1.3, 0.75, 1.6, 0.7, 1.1, 0.85, 1.3)
+
+# Section 2a: camera state shares (45% locked, 26% creep, 12% pull, 8% track, 10% fly), never 4 locked in a row.
+CAMERA_CYCLE = ("locked", "creep", "locked", "pull", "locked", "creep", "locked", "locked", "creep", "pull",
+                "locked", "creep", "locked", "creep", "locked", "locked", "creep", "locked", "pull", "creep")
+MOVING_ACTS = re.compile(r"\b(run|runs|running|sprint|chase|chases|walk|walks|walking|races?)\b", re.I)
+PUNCH_GAP_S = 6.5  # section 2c: about one punch zoom every 6-8 s
+PUNCH_SHOTS = ("REACTION", "CLOSE-UP", "REVEAL HOLD", "MEDIUM", "LOW ANGLE")
+
+
+def camera_plan(shots: list[dict], manual_punches: bool = False) -> list[dict]:
+    """Give each shot a camera state (locked, creep, pull, track, fly, establish) and place the punch zooms.
+    A shot's own "camera" wins. Punches land on reactions and close-ups about every 6.5 s, never in the
+    first 3 frames of the shot, and leave a dead hold of at least 4 frames before the cut."""
+    out, locked_run, last_punch, c = [], 0, -PUNCH_GAP_S + 2.0, 0
+    for s in shots:
+        s = dict(s)
+        mode = s.get("camera")
+        if mode is None:
+            if s.get("shot") in ("PULL-BACK REVEAL",):
+                mode = "pull"
+            elif MOVING_ACTS.search(s.get("action") or "") and s.get("cast"):
+                mode = "track"
+            else:
+                mode = CAMERA_CYCLE[c % len(CAMERA_CYCLE)]
+                c += 1
+            if mode == "locked" and locked_run >= 3:
+                mode = "creep"
+        locked_run = locked_run + 1 if mode == "locked" else 0
+        d, t0 = float(s.get("duration", 0)), float(s.get("start", 0))
+        named = [c for c in s.get("cast") or [] if c not in ("crowd", "extra")]
+        single = len(named) == 1 or (s.get("focus") in named and s.get("shot") in ("CLOSE-UP", "REACTION"))
+        # L41 (director): a directed episode places its punches on the comedy lines itself; none are added
+        if (not manual_punches and s.get("punch_at") is None and mode in ("locked", "creep") and d >= 0.6 and single
+                and t0 - last_punch >= PUNCH_GAP_S and s.get("shot") in PUNCH_SHOTS):
+            # after 0.5-1 s of calm (or as early as the shot allows), with >= 8 frames of hold left before the cut
+            s["punch_at"] = round(min(max(0.2, d - 0.5), max(0.2, d * 0.45)), 3)
+        if s.get("punch_at") is not None:
+            last_punch = t0 + float(s["punch_at"])
+        s["camera"] = mode
+        out.append(s)
+    return out
+
+
 def shot_times(episode: dict, beat_times: list[dict]) -> list[dict]:
     """Every shot in order with its real start, duration and warnings."""
     out, k = [], 0
     by_id = {b["id"]: b for b in beat_times}
+    pace = settings.cut_pace()
     for beat in episode["beats"]:
         bt = by_id[beat["id"]]
         length = bt["end"] - bt["start"]
-        shots = beat["shots"]
+        shots = paced_shots(beat, length, pace)
         fixed = sum(float(s["dur"]) for s in shots if s.get("dur"))
         free = [s for s in shots if not s.get("dur")]
-        share = (length - fixed) / len(free) if free else 0.0
-        if free and share < 0.2:
-            share = 0.2
+        # goopie's shot lengths vary (0.8 s snaps to 3 s holds), so free shots share the beat by a weight pattern
+        weights = [LENGTH_MIX[(k + j) % len(LENGTH_MIX)] for j in range(len(free))]
+        unit = (length - fixed) / sum(weights) if free else 0.0
         t = bt["start"]
+        w_iter = iter(weights)
         for j, s in enumerate(shots):
             k += 1
-            d = float(s["dur"]) if s.get("dur") else share
+            d = float(s["dur"]) if s.get("dur") else max(0.2, unit * next(w_iter))
             if j == len(shots) - 1:
                 d = bt["end"] - t  # the last shot closes the beat exactly
             warn = None
@@ -126,10 +212,20 @@ def shot_times(episode: dict, beat_times: list[dict]) -> list[dict]:
     return out
 
 
+def _model_fractions(text: str, rate: float, work_dir: str):
+    """Word edges (fractions of the spoken span) from the Kokoro voice model itself; None if unavailable."""
+    if not settings.voice_name().startswith("kokoro:"):
+        return None
+    from app.cuberton import wordtime
+
+    cache = os.path.join(os.path.dirname(os.path.abspath(work_dir)), "_kokoro")
+    return wordtime.word_fractions(text, settings.voice_name().split(":", 1)[1].strip(), rate, cache)
+
+
 def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
     """Words with times: Whisper over the whole narration when available, else
     each line's words shared over that line's audio by length."""
-    words = []
+    words, n_model = [], 0
     for b in timing["beats"]:
         if not b["line"]:
             continue
@@ -139,11 +235,18 @@ def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
         segments = []
         if so:
             n_open = len(so["slow_open"].split())
-            segments.append((tokens[:n_open], start, so["slow_seconds"]))
-            segments.append((tokens[n_open:], start + so["join_at"], so["rest_seconds"]))
+            segments.append((tokens[:n_open], start, so["slow_seconds"], settings.voice_rate_slow()))
+            segments.append((tokens[n_open:], start + so["join_at"], so["rest_seconds"], settings.voice_rate()))
         else:
-            segments.append((tokens, start, dur))
-        for toks, s0, d in segments:
+            segments.append((tokens, start, dur, settings.voice_rate()))
+        for toks, s0, d, rate in segments:
+            fr = _model_fractions(" ".join(toks), rate, work_dir)
+            if fr:
+                n_model += len(toks)
+                for w, (a, z) in zip(toks, fr):
+                    words.append({"word": w, "start": round(s0 + d * a, 3), "end": round(s0 + d * z, 3),
+                                  "beat": b["id"]})
+                continue
             weights = [max(1, len(_norm(w))) + 1 for w in toks]
             total = sum(weights) or 1
             t = s0
@@ -151,7 +254,9 @@ def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
                 span = d * wt / total
                 words.append({"word": w, "start": round(t, 3), "end": round(t + span, 3), "beat": b["id"]})
                 t += span
-    source = "line-proportional"
+    source = f"voice-model timings ({n_model}/{len(words)} words)" if n_model else "line-proportional"
+    if n_model:
+        return words, source  # exact from the voice itself; no need for speech recognition
     try:
         from app.services import subtitle
 
@@ -181,7 +286,7 @@ def word_timings(timing: dict, work_dir: str) -> tuple[list[dict], str]:
 
 def run(episode: dict, work_dir: str) -> dict:
     timing = render_beats(episode, work_dir)
-    shots = shot_times(episode, timing["beats"])
+    shots = camera_plan(shot_times(episode, timing["beats"]), bool(episode.get("manual_punches")))
     timing["shots"] = shots
     lo, hi = voiceover.MIN_NARRATION_SECONDS, voiceover.MAX_NARRATION_SECONDS
     total = timing["planned_total"]

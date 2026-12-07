@@ -13,8 +13,8 @@ Structure
 5. Every beat escalates the same rule. A beat that introduces a second premise gets cut.
 6. The twist uses or explains the rule; it never cancels it. If it reveals why the rule exists, that becomes lore.
 Voice and pacing
-7. The narrator is flat and deadpan with no dead air. Default delivery (Aidan, Dec 4): a slow "In this town," open, then trend speed, 160-190 words per minute over voiced time; 170-200 spoken words (hard limits 150-210; down to 130 with 8 s or more of held beats). Short sentences, 0.15 s between lines.
-8. The picture cuts every 1-2 seconds regardless of narration speed. Only the reveal gets a held shot. The calm voice over a chaotic, fast picture is the joke.
+7. The narrator is flat and deadpan with no dead air. Default delivery (Aidan, Dec 4): a slow "In this town," open, then trend speed, about 185-190 wpm at the locked am_adam 1.05 rate; 175-210 spoken words (about 62-75 s). Short sentences, 0.15 s between lines.
+8. The picture cuts on the measured goopie pace regardless of narration speed: mean shot 1.6-1.9 s (Goopie-Motion-Specs.md M8). Only the reveal gets a held shot. The calm voice over a chaotic, fast picture is the joke.
 9. The narrator never explains a joke. He states what happened and moves on, a little too calmly.
 Cast
 10. One lead (whoever the rule hits hardest) and one to three featured characters; everyone else is a 1-2 s visual cameo.
@@ -31,7 +31,7 @@ Originality
 18. Copy mechanics only. No rules, lines, characters, sounds or catchphrases from other creators' videos, including the trend's audio memes. Exception by Aidan's choice: the HUSS chant, used in some episodes only (see section 10).
 
 ### 3. What top creators' finished videos have (match these)
-- About 1.6 s per shot (a measured 74 s example had 46 shots); 40-50 shots per 75 s episode.
+- Shot length per Goopie-Motion-Specs.md M8: mean 1.6-1.9 s (median 1.4-1.5 s), about 36-48 shots per episode.
 - One narration line per new image; every visual event pinned to a spoken word; show the words literally.
 - Word-by-word captions, big, centered, thick outline, current word highlighted, clear of faces and the platform buttons.
 - About one sound effect per shot (one 30 s breakdown had 39): pops on gags, soft whooshes on fast cuts, a hit on impacts. SFX land just after the word, not on it.
@@ -42,7 +42,7 @@ Originality
 - Recurring cast, one consistent voice, so a viewer recognizes the channel in under a second.
 
 ### 4. Narrator voice
-- An on-screen townsperson who is NEVER named, anywhere (narration, captions, sidecars, screen). He is "I", "me", "my". Look: all grey (grey beanie, grey hoodie), dot eyes, flat mouth; he mostly stands still. No other character may look like him.
+- An on-screen townsperson named Joe (Aidan, Dec 4). He says it once per episode: beat 1 ends "My name is Joe." right after the rule line (about +1.2 s of audio; the rule is still spoken by 3.0 s). Nobody in town has ever said his name, and no other line, caption or screen text names him. Otherwise he is "I", "me", "my". Look (Aidan, Dec 4): white (light skin) in a tan hoodie, brown messy hair, dark sweats, white sneakers, dot eyes, flat mouth; he mostly stands still. No other character may look like him.
 - Voice: Kokoro am_adam for every episode, deep male, calm, flat, a little eerie, with the narration_fx chain (light EQ, compression, de-ess) on by default from Episode 6. Episode 1 stays as made. Default pace "town" (1.05, set in config so speech measures 180-190 wpm) with the slow open "In this town," at 0.95. Pace "slow" (0.95 throughout, 110-150 words) is opt-in per episode. The wave's common recipe is a deep "Adam"-type voice at 1.3-1.4x, so both are on-format.
 - Slow open: a pause after "In this town," (default 0.4 s, allowed 0.3-0.6). Gaps between lines 0.15 s. One optional twist pause before the twist line (0.35 s default, 0.2-0.5 allowed). The rule line is fully spoken by 3.0 s; the twist starts at 65-80% of runtime; the picture runs 1.5-2.0 s after the last word.
 - Statements only, no exclamation marks, no emotion even when things get strange. Short sentences. Slightly clueless. He never explains the joke.
@@ -62,12 +62,13 @@ Originality
 Old names in notes: Brick = Dozer, Bruno = Enzo. New characters come only through a NEW CHARACTER request (Paste 15) and never speak; the narrator is the only voice.
 
 ### 6. Town (a solidly big filming set, not a playable game)
-Main St runs left-right, 1st Ave front-back; they cross at The Corner. Crumb & Sons is on The Corner's back-right block, Vern's on the back-left block, the narrator's grey house (the only grey house, black roof) on the front-left block between Grandma Opal (nearest The Corner) and Willa, with Jett's house behind; Cuberton Green on the front-right block; Town Hall with its clock tower (stopped at 9:00) at the far end of 1st Ave. Around them: police station, school, fire station, hospital, gas station, diner, grocery, park with a pond, farm, water tower, construction site, lake with a pier, forest edge. Every wide shot shows the town continuing behind the subject, never an empty void. Look: chunky toy blocks, flat SmoothPlastic colors, small bevels, mid-afternoon light, the same light every shot. No text anywhere in the world (sign boards are blank) except the role-system props.
+Main St runs left-right, 1st Ave front-back; they cross at The Corner. Crumb & Sons is on The Corner's back-right block, Vern's on the back-left block, the narrator's grey house (the only grey house, black roof) on the front-left block between Grandma Opal (nearest The Corner) and Willa, with Jett's house behind; Cuberton Green on the front-right block; Town Hall with its clock tower (stopped at 9:00) at the far end of 1st Ave. Around them: police station, school, fire station, hospital, gas station, diner, grocery, park with a pond, a playground (slide tower, swings, seesaw, merry-go-round, sandbox), a gym on Main St (Ep 10), farm, water tower, construction site, lake with a pier, forest edge. Every wide shot shows the town continuing behind the subject, never an empty void. Look: chunky toy blocks, flat SmoothPlastic colors, small bevels, mid-afternoon light, the same light every shot. No text anywhere in the world (sign boards are blank) except the role-system props.
 
 ### 7. Lore so far (never contradict; add one line per episode)
 - Every morning at nine, a chance button beside each person's percentage picks INNOCENT, SHERIFF or MURDERER. Whoever gets an item has to use it. Nobody knows what the percentages are of.
 - Grandma Opal: 2% for sixty years. Dice: 100%.
 - Episode 6, The Percentage Day (part 1 of 2): Jett got sheriff and the tiny gun; the murderer is hands only, never shown or named; the floppy knife was used on the narrator and he was fine; it ends "Nobody knows why the knife happens this way. Until—" and one lone tick.
+- Guests (C141/C142, Ep 11 Everyone Is a Guest): Guests have numbers, not names, and poof at midnight. Before the named neighbours, everyone in town was a Guest except Joe and Dice. Guest 2035 came back to Joe's welcome mat every morning, then poofed unseen. Joe has no number; an empty tag flickers over his head (part 2: it flickers more each night because nobody has ever said his name).
 - Locked for Episode 7 (never show earlier): a wizard turned his wand into the knife, which is why knife hits behave strangely. Episode 7 opens on the same hook and reuses the exact poof, knife, tick and bing assets.
 
 ### 8. Camera (Shot Guide v2)
@@ -83,5 +84,5 @@ Voice first. SFX per shot, just after their word. Shared assets that must never 
 - Pastes are additive and write-once: never overwrite an existing asset; changes become a new version. Pastes 1-5 are built; run later pastes in their numbered order.
 - Before building any episode, check it against section 2 and list the rules it breaks with the smallest fix.
 - When Aidan gives a rough idea, turn it into the EPISODE PROMPT format (Paste 14) in the narrator's voice before building.
-- Keep the narrator unnamed, Dice in every episode, and the murderer's face hidden.
+- The narrator is Joe (§4); only he says the name, once per episode. Keep Dice in every episode, and the murderer's face hidden.
 - Mark anything untested or guessed. Report failures with their output; never hide a failed check.

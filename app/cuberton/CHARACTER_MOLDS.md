@@ -1,5 +1,7 @@
 # Cuberton character molds
 
+> The R6 section below is historical. The current body is the R15 kit (`app/cuberton/blender/r15.py`).
+
 Every Cuberton character comes from one of two molds. Both are original Blender models built from code
 (`app/cuberton/blender/build_cast.py`). Nothing is imported from Roblox; the molds only follow the R6 block
 proportions that viewers of this format recognize.

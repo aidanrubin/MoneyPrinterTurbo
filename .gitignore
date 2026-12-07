@@ -49,3 +49,4 @@ htmlcov/
 
 # cuberton asset pack (Blender masters, sets, plates) and episode drop-ins: rebuilt locally, never committed
 /assets/
+/output/

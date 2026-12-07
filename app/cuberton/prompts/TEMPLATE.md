@@ -1,4 +1,7 @@
 EPISODE PROMPT
+(Before writing: apply the "Standing audit fixes" in /mnt/project-files/cuberton-town/Episode-Prompt-Format.md,
+the single source of truth for episode prompts: locked wpm, 4-6 s reveal hold, Shots: line, tag/caption safety,
+6+ frame flickers, Joe's deadpan face, DONE WHEN.)
 Episode: (number)
 Title: (3-5 words)
 Part: (blank, or "1 of 2" / "2 of 2")

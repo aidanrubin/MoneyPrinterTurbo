@@ -1,6 +1,7 @@
 """Loader and validator for the episode input file."""
 
 import json
+import re
 
 from app.cuberton import settings
 from app.cuberton.bible import Bible, default_bible
@@ -214,6 +215,8 @@ def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
             if problem:
                 fail(f"{slabel}: {problem}")
             for c in shot.get("cast", []):
+                if ep.get("everyone_guest") and (c == "guests" or str(c).startswith("guest#")):
+                    continue  # numbered Guest instances of the one approved guest model (render.cast_members)
                 if c not in known_cast:
                     fail(f"{slabel}: unknown cast id {c!r} (not in the town bible)")
                 if c in beat.get("cast_hidden", []) and not beat.get("hands_only"):
@@ -240,7 +243,8 @@ def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
             fail("a cliffhanger episode needs 'cut_on_word'")
         spoken = [b for b in beats if b.get("line", "").strip()]
         last_line = spoken[-1]["line"].strip() if spoken else ""
-        if not last_line.endswith(("—", "-", "–")):
+        last_word = re.sub(r"[^\w]", "", (last_line.split() or [""])[-1]).lower()
+        if not last_line.endswith(("—", "-", "–")) and last_word != str(cut).lower():  # or a hard cut on its last word
             fail(f"a cliffhanger's last spoken line must end on a dash, got {last_line!r}")
         if cut.lower() not in last_line.lower():
             fail(f"cut_on_word {cut!r} is not in the last spoken line {last_line!r}")

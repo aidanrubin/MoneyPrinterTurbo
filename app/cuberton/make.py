@@ -34,9 +34,16 @@ SFX_SYNONYMS = {"door slam": "slam", "slam": "slam", "door": "door", "lock clunk
                 "paper flap": "paper", "paper": "paper", "chair creak": "creak", "creak": "creak", "oven hum": "hum",
                 "hum": "hum", "sniffle": "sniff", "sniff": "sniff", "paw steps": "steps", "footsteps": "steps",
                 "steps": "steps", "wind": "wind", "crowd murmur": "murmur", "murmur": "murmur", "gasp": "gasp",
-                "throat clear": "ahem", "clears her throat": "ahem", "ahem": "ahem"}
+                "throat clear": "ahem", "clears her throat": "ahem", "ahem": "ahem",
+                "rustle": "paper", "page turn": "paper", "rip": "rip", "tear": "rip", "splash": "splash",
+                "drip": "drip", "reel": "reel", "crack": "crack", "coin": "coin", "coins": "coin",
+                "heartbeat": "heartbeat", "snore": "snore", "jingle": "jingle", "engine": "engine",
+                "munch": "munch", "chew": "munch", "hiss": "hiss", "clack": "clack", "register": "ding",
+                "drawer": "slam", "knock": "door", "squeak": "pop", "puff": "poof", "achoo": "sniff",
+                "cheer": "murmur", "crickets": "chime", "rumble": "thud", "heave": "thud", "birds": "chime",
+                "pen": "scratch", "swish": "whoosh", "chair": "creak", "beep": "bing", "siren": "whistle"}
 SPECIAL_WORDS = [(r"\b(townsperson|customer|customers|kids|kid|stranger)\b", "extra"),
-                 (r"\b(whole town|everyone|everybody|the town|crowd|the line)\b", "crowd"),
+                 (r"\b(whole town|everyone|everybody|the town|crowd|the line|frat guys?|townsfolk|people)\b", "crowd"),
                  (r"\b(murderer|knife hands|the hands|whose hands|hands only)\b", "murderer")]
 NARRATOR_WORDS = r"\b(i|me|my|mine|i'm|myself)\b"
 
@@ -53,6 +60,13 @@ PROP_RULES = [
     (r"knits?|sweater", {"id": "sweater"}, "pearl"),
     (r"tiny gun|gun poofed|the gun", {"id": "toy_gun", "hand": "R", "pop": 0.3, "poof": 0.3}, "pip"),
     (r"knife", {"id": "knife", "hand": "R"}, "murderer"),
+    (r"mailbox", {"id": "mailbox", "loc": [0.0, -1.3, 0]}, None),
+    (r"welcome mat|on the mat|the mat\b", {"id": "doormat", "loc": [0.0, -0.6, 0]}, None),
+    (r"creatine|biggest bag", {"id": "creatine_bag", "hand": "R", "kit": True}, "focus"),
+    (r"gym bag", {"id": "gym_bag", "hand": "R", "kit": True}, "focus"),
+    (r"shakers?", {"id": "shaker", "hand": "R", "kit": True}, "focus"),
+    (r"baggy|does bag|do bag|put down their bags|did bag|do it behind", {"id": "tiny_baggy", "hand": "R", "kit": True},
+     "focus"),
 ]
 ROLE_WORDS = {"innocent": "INNOCENT", "sheriff": "SHERIFF", "murderer": "MURDERER"}
 
@@ -80,7 +94,9 @@ def parse_prompt(text: str) -> dict:
     for raw in text.splitlines():
         line = raw.rstrip()
         m = re.match(r"^([A-Za-z /-]+?)\s*:\s*(.*)$", line)
-        if m and m.group(1).strip().lower() in FIELD_NAMES:
+        in_request = key == "_request" and line.strip() and not re.match(
+            r"^(Reuse|New characters|New places|New props|Lore added|Cover text|Post caption)\b", line.strip(), re.I)
+        if m and m.group(1).strip().lower() in FIELD_NAMES and not in_request:  # "Idea:" inside a request stays there
             key = m.group(1).strip().lower()
             fields[key] = m.group(2).strip()
             continue
@@ -209,12 +225,31 @@ ALTERNATES = {"WIDE": "CLOSE-UP", "MEDIUM": "CLOSE-UP", "CLOSE-UP": "REACTION", 
               "TOP-DOWN": "INSERT", "OVER-SHOULDER": "CLOSE-UP"}
 
 
+MAX_SHOT_S = 2.2  # Goopie-Motion-Specs v2: mean shot 1.6-1.9 s, median 1.4-1.5 s (measured over 210 shots)
+MAX_SHOTS_PER_BEAT = 4
+ESTABLISH_S = 1.6  # v2 2d: one wide establishing shot (1.3-2.6 s) under "In this town,"
+DIVE_PLATES = ("overhead",)  # the establishing wide: the town from above
+
+
+def opening_dive(shots: list[dict], dur: float) -> list[dict]:
+    """Beat 1 (v2 2d): ONE wide establishing shot of the town under "In this town," (a small kick, then a slow
+    creep), then ONE continuous accelerating fly-through that lands on the beat's own first shot. No string
+    of cuts. The rest of the beat's shots follow as normal cuts."""
+    own = next((o for o in shots if (o.get("plate") or shot_types.LOCATION_PLATE.get(o.get("_loc"))) == "overhead"
+                and o["shot"] == "WIDE"), None)
+    rest = [o for o in shots if o is not own]
+    est = dict(own or {"plate": "overhead", "shot": "WIDE", "_loc": None}, _dive="establish")
+    if not rest:
+        return [est]
+    return [est, dict(rest[0], _dive="fly")] + rest[1:]
+
+
 def split_for_pace(shots: list[dict], dur: float, held: bool) -> list[dict]:
-    """Add shots until each lasts at most 2 s (max 4 per beat); never the same shot twice in a row."""
+    """Add shots until each lasts at most MAX_SHOT_S (max 5 per beat); never the same shot twice in a row."""
     if held or not shots:
         return shots[:4]
-    shots = shots[:4]
-    while len(shots) < 4 and dur / len(shots) > 2.0:
+    shots = shots[:MAX_SHOTS_PER_BEAT]
+    while len(shots) < MAX_SHOTS_PER_BEAT and dur / len(shots) > MAX_SHOT_S:
         last = shots[-1]
         alt = ALTERNATES.get(last["shot"], "CLOSE-UP")
         shots.append(dict(last, shot=alt))
@@ -225,6 +260,53 @@ def split_for_pace(shots: list[dict], dur: float, held: bool) -> list[dict]:
     return shots
 
 
+FIRST_PERSON_LINE = re.compile(r"\b(my name|i'm joe|except me|i go|i just|me\.)", re.I)
+CLOSE_SHOTS = ("CLOSE-UP", "REACTION", "MEDIUM", "LOW ANGLE", "OVER-SHOULDER")
+LINE_ACTIONS = [  # review 5: every shot gets one action that fits its line (first match wins)
+    (r"except me", "shrug_loop"), (r"my name is", "talk"), (r"behind the|duck", "peek"),
+    (r"\bgym\b|reps|bench|lift", "lift_reps"),
+    (r"bigger|flex|arms", "flex"), (r"\bbag\b|bump", "hold_item"), (r"locked in", "nod"),
+]
+
+
+def picture_matches_words(shots: list[dict], line: str, aliases, held: bool) -> list[dict]:
+    """Review 5 rule: the noun in the narration is on screen.
+    - Joe's own words ("Except me. My name is Joe.") play over Joe: a close-up of him closes the beat when he is
+      not already in it.
+    - A beat that names two cast members gives its later close shots to the one named later (so "With Dozer"
+      shows Dozer, not Joe again).
+    - Each shot gets an action for its line when the outline gave none (a shrug on "except me")."""
+    if not shots or held:
+        return shots
+    named = [c for c in cast_in(line, aliases) if c not in ("crowd", "extra")]
+    if FIRST_PERSON_LINE.search(line) and not any("narrator_extra" in s.get("cast", []) for s in shots):
+        last = shots[-1]
+        joe = {"plate": last.get("plate"), "shot": "CLOSE-UP", "cast": ["narrator_extra"], "focus": "narrator_extra",
+               "action": "Joe shrugs" if re.search(r"except me", line, re.I) else "Joe talks", "props": [], "sfx": []}
+        if last.get("location"):
+            joe["location"] = last["location"]
+        shots = shots + [joe]
+    if len(named) >= 2:
+        k = 0
+        for s in shots[1:]:
+            if s.get("shot") in CLOSE_SHOTS and all(c in s.get("cast", []) for c in named[:2]):
+                k += 1
+                s["focus"] = named[min(k, len(named) - 1)]
+    for s in shots:
+        if s.get("actions") or not s.get("cast"):
+            continue
+        verbs = re.search(r"\b(shrugs?|talks?|peeks?|lifts?|flex(es)?|nods?|waves?|points?|runs?|walks?|sits?)\b",
+                          s.get("action") or "", re.I)
+        if verbs:
+            continue
+        joe = "narrator_extra" in s.get("cast", [])
+        hit = next((a for pat, a in LINE_ACTIONS if re.search(pat, line, re.I)
+                    and (joe or a not in ("shrug_loop", "talk"))), None)
+        if hit:
+            s["line_action"] = hit
+    return shots
+
+
 def parse_sfx(text: str, line: str, warnings: list, beat_no: int) -> list[dict]:
     """'poof on "once"', 'bark, bark', 'bing on each lock' -> cues (each: name, at, each)."""
     cues = []
@@ -232,6 +314,10 @@ def parse_sfx(text: str, line: str, warnings: list, beat_no: int) -> list[dict]:
         return cues
     if re.search(r"cut to black", text, re.I):
         text = re.sub(r"cut to black[^,]*", "", text, flags=re.I)
+    # "HUSS!" marks a chant point and "+ CARD value" a stat-card beat; build_episode reads both, not the sfx bus.
+    text = re.sub(r"(\d),(\d{3})", r"\1\2", text)  # 9,000 -> 9000 before splitting on commas
+    text = re.sub(r"\bHUSS!?\s*(x\s*\d+)?\s*(\+[^,]*)?", "", text, flags=re.I)
+    text = re.sub(r"\bsilence\b", "", text, flags=re.I)  # deliberate silence: no cue, no warning
     for item in [x.strip() for x in text.split(",") if x.strip()]:
         low = item.lower()
         word = _quoted(item)
@@ -331,7 +417,7 @@ def _ending(fields: dict) -> dict:
     e = fields.get("ending", "loop")
     if e.lower().startswith("cliff"):
         bridge = _quoted(e)
-        m = re.search(r"cut on [\"“]?(\w+)", e, re.I)
+        m = re.search(r"cut on:?\s*[\"“]?(\w+)", e, re.I)
         tail = re.search(r"([\d.]+)\s*s of black", e)
         sfx = re.search(r"with (\w+)(\.wav)?", e)
         return {"ending": "cliffhanger", "bridge_line": bridge, "cut_on_word": m.group(1) if m else "",
@@ -392,6 +478,8 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
             cast.append("murderer")
         if not is_loop:
             shots_spec = split_for_pace(shots_spec, dur, rb["held"])
+            if i == 1 and not rb["held"] and fields.get("opening dive", "yes").strip().lower() not in ("no", "off"):
+                shots_spec = opening_dive(shots_spec, dur)
         segs = [s.strip() for s in re.split(r";", rb["see"]) if s.strip()] or [rb["see"]]
         shots = []
         n = len(shots_spec)
@@ -412,8 +500,20 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
                 shot["location"] = sp["_loc"]
             if "crowd" in seg_cast:
                 shot["crowd"] = 8 if "WIDE" in sp["shot"] or "HIGH" in sp["shot"] else 4
+            if sp.get("_dive") == "fly":
+                shot["camera"] = "fly"  # speed lines come with the fast part of the flight (render.py)
+            elif sp.get("_dive") == "establish":
+                shot["camera"], shot["dur"] = "establish", min(ESTABLISH_S, max(0.8, dur * 0.5))
+                if sp["plate"] in DIVE_PLATES and sp["shot"] == "WIDE" and sp.get("_loc") is None:
+                    # an added establishing cut: the town, nobody posed in it
+                    shot["cast"], shot["focus"], shot["props"] = [], None, []
+                    from app.cuberton.blender.plates import PLATE_CAMERAS
+
+                    shot["location"] = PLATE_CAMERAS[sp["plate"]]["set"]  # the plate's own set, not the beat's
             shots.append(shot)
+        shots = picture_matches_words(shots, rb["line"], aliases, rb["held"])
         # sfx: word cues go where the word is said (the timeline finds it); "each" goes on every shot.
+        huss_here = bool(re.search(r"\bHUSS\b", rb["sfx"], re.I))
         cues = parse_sfx(rb["sfx"], rb["line"], warnings, rb["n"])
         for k, cue in enumerate(cues):
             if cue.pop("each", False):
@@ -442,6 +542,11 @@ def build_episode(fields: dict, episode_no: int | None = None) -> tuple[dict, li
                 s.pop("sfx")
         beat = {"id": i, "t_start": rb["t0"], "t_end": rb["t1"], "line": rb["line"], "location": loc,
                 "held": rb["held"] or (not rb["line"] and not is_loop) or is_loop, "shots": shots}
+        if huss_here:
+            m = re.search(r"\bHUSS!?\s*x\s*(\d+)", rb["sfx"], re.I)
+            beat["huss"] = int(m.group(1)) if m else 1
+        if re.search(r"\bsilence\b", rb["sfx"], re.I):
+            beat["silence"] = True
         if hands:
             beat["hands_only"] = True
             beat["cast_hidden"] = hidden or ["murderer"]
@@ -501,7 +606,7 @@ def format_checks(episode: dict, words: int | None = None) -> tuple[list[str], l
     names = script_mod.narrator_name_violations(" ".join(b["line"] for b in beats)) \
         if hasattr(script_mod, "narrator_name_violations") else []
     if names:
-        fails.append(f"the narrator is named: {names}")
+        fails.append(f"the narrator is named outside his intro: {names}")
     if episode.get("ending") not in ("loop", "cliffhanger"):
         fails.append("no ending set")
     end = beats[-1]["t_end"] + (episode.get("tail_seconds", 0) if episode.get("ending") == "cliffhanger" else 0)
@@ -540,7 +645,7 @@ def format_checks(episode: dict, words: int | None = None) -> tuple[list[str], l
         per = (b["t_end"] - b["t_start"]) / n
         if not b["held"] and per > 2.5:
             warns.append(f"beat {b['id']}: shots of {per:.1f}s (non-held shots over 2.5 s)")
-        if not b["held"] and not any(s.get("sfx") for s in b["shots"]):
+        if not b["held"] and not b.get("silence") and not b.get("huss") and not any(s.get("sfx") for s in b["shots"]):
             warns.append(f"beat {b['id']}: no sfx cue (top shorts run about one sound per shot)")
     return fails, warns
 
@@ -552,7 +657,7 @@ def lore_path() -> str:
 
 
 SEED_LORE = [
-    "The narrator is never named. Dice is his dog and lives at his house.",
+    "The narrator is Joe. He says it once, in beat 1: My name is Joe. Nobody in town has ever said it. Dice is his dog and lives at his house.",
     "Every morning at nine a chance button picks INNOCENT, SHERIFF or MURDERER; whoever gets an item has to use it.",
     "Nobody knows what the percentages are of.",
     "Grandma Opal has been at 2% for sixty years.",
@@ -647,9 +752,10 @@ ROUGH_SYSTEM = """You write EPISODE PROMPTs for Cuberton, an original blocky-tow
 format. Fill the template exactly. Rules: one hook said by the narrator in the first 2 s ("In this town, ..."); every
 beat escalates that hook; recurring cast cameos (Mayor Petra, Enzo the baker, Dozer, Grandma Opal, Officer Rue, Vern
 the barber, Jett, Willa, Dice the cube dog); a twist that keeps the premise; loop or cliffhanger ending; 70-80 s;
-170-200 narrated words; the narrator is never named and is the only voice; slow flat deadpan, never explain the joke.
+170-200 narrated words; the narrator is Joe: beat 1 ends "My name is Joe." right after the rule, nobody else ever
+says his name, and he is the only voice; slow flat deadpan, never explain the joke.
 Use only these places: corner, bakery, green, townhall, main_street, town_wide, barbershop, opal_porch,
-narrator_house, townhall_clock; and these shot types: WIDE, MEDIUM, CLOSE-UP, REACTION, INSERT, HIGH ANGLE,
+narrator_house, townhall_clock, playground, gym; and these shot types: WIDE, MEDIUM, CLOSE-UP, REACTION, INSERT, HIGH ANGLE,
 LOW ANGLE, DICE LOW, TOP-DOWN, OVER-SHOULDER, PULL-BACK REVEAL, REVEAL HOLD, LOOP."""
 
 
@@ -706,8 +812,11 @@ def write_report(episode: dict, ctx: dict, warnings: list[str], fails: list[str]
     voiced = sum(b.get("voiced", 0) for b in tl.get("beats", []))
     wpm = round(words / voiced * 60, 1) if voiced else None
     qc = {}
-    if ctx.get("qc_report") and os.path.isfile(ctx["qc_report"]):
-        with open(ctx["qc_report"], encoding="utf-8") as f:
+    rep = ctx.get("qc_report")
+    if isinstance(rep, dict):  # the runner keeps the report itself in the context
+        qc = rep
+    elif rep and os.path.isfile(rep):
+        with open(rep, encoding="utf-8") as f:
             qc = json.load(f)
     rs = ctx.get("render_stats", {})
     lines = [f"# Episode {episode['episode_no']}: {episode.get('title', '')}", "",
@@ -726,14 +835,58 @@ def write_report(episode: dict, ctx: dict, warnings: list[str], fails: list[str]
         lines += [f"- Loudness: {ln.get('final_I')} LUFS, true peak {ln.get('final_TP')} dBTP; "
                   f"{len(man.get('sfx', []))} sfx cues", ""]
     lines += ["## QC", ""]
-    for name, r in (qc.get("checks") or {}).items():
-        lines.append(f"- {'PASS' if r.get('passed') else 'FAIL'} {name}: {r.get('detail', '')}")
+    checks = qc.get("checks") or []
+    if isinstance(checks, dict):
+        checks = [dict(v, check=k) for k, v in checks.items()]
+    for r in checks:
+        status = (r.get("status") or ("pass" if r.get("passed") else "fail")).upper()
+        value = r.get("value", r.get("detail", ""))
+        lines.append(f"- {status} {r.get('check')}: {str(value)[:160]}")
     lines += ["", "## Fails", ""] + ([f"- {f}" for f in fails] or ["- none"])
     lines += ["", "## Warnings", ""] + ([f"- {w}" for w in warnings] or ["- none"])
     path = os.path.join(out, "report.md")
     with open(path, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     return path
+
+
+def apply_hand_plan(episode: dict, plan: dict) -> None:
+    """A beat's hand-planned shots (epNNN.shots.json) replace its auto shots. L56: a planned plate brings its
+    own set as the shot location (17.1 on townhall_long rendered at the house, the beat's location)."""
+    from app.cuberton.blender.plates import PLATE_CAMERAS
+
+    episode.update(plan.get("episode", {}))
+    for beat in episode["beats"]:
+        shots = plan.get("beats", {}).get(str(beat["id"]))
+        if shots is None:
+            continue
+        beat["shots"] = [dict(s) for s in shots]
+        for s in beat["shots"]:
+            if s.get("plate") in PLATE_CAMERAS and not s.get("location"):
+                s["location"] = PLATE_CAMERAS[s["plate"]]["set"]
+    resolve_match_cams(episode)
+
+
+def resolve_match_cams(episode: dict) -> None:
+    """L38 (director): a shot with match_cam "B.N" gets the exact camera ("cam") of beat B's shot N, so repeat
+    and payoff beats (the mat frame, midnight/sunrise) are the same frame. A `lens` on the matching shot still
+    wins (the 18.1 wider variant). Fails when the source has no explicit cam or the id doesn't exist."""
+    by_id = {f"{b['id']}.{n}": s for b in episode["beats"] for n, s in enumerate(b.get("shots") or [], 1)}
+    for sid, s in by_id.items():
+        ref = s.get("match_cam")
+        if not ref:
+            continue
+        src = by_id.get(str(ref))
+        if src is None or not src.get("cam"):
+            raise ValueError(f"L38 shot {sid}: match_cam '{ref}' has no explicit cam to copy")
+        cam = dict(src["cam"])
+        if s.get("lens"):
+            cam["lens"] = s["lens"]
+        if s.get("cam_dz") is not None:  # the same frame family, lowered (16.1: Dice small in the doorway)
+            cam["loc"] = [cam["loc"][0], cam["loc"][1], cam["loc"][2] + float(s["cam_dz"])]
+        if s.get("cam_tdz") is not None:  # L46: aim lower in the same frame family (16.1 keeps Dice off the captions)
+            cam["target"] = [cam["target"][0], cam["target"][1], cam["target"][2] + float(s["cam_tdz"])]
+        s["cam"] = cam
 
 
 def make(prompt_path: str, from_stage: str | None = None, stop_at: str | None = None, extra: dict | None = None,
@@ -772,6 +925,12 @@ def make(prompt_path: str, from_stage: str | None = None, stop_at: str | None = 
     except UnknownPlace as e:
         path = place_request(e.place, fields)
         raise NeedsApproval(f"{e}. Wrote {path}: build the set (Paste 13 'add set'), approve it, then run --make again.") from e
+    plan_path = re.sub(r"\.md$", ".shots.json", prompt_path)
+    if plan_path != prompt_path and os.path.exists(plan_path):
+        with open(plan_path, encoding="utf-8") as f:
+            plan = json.load(f)
+        apply_hand_plan(episode, plan)
+        warnings.append(f"hand shot plan applied: {os.path.basename(plan_path)}")
     fails, warns = format_checks(episode)
     warnings += warns + lore_conflicts(episode)
     if fails:

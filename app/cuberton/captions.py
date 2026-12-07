@@ -132,7 +132,8 @@ def align_to_script(heard: list[dict], script_text: str, audio_duration: float) 
 
 BUNDLED_FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
                                 "resource", "fonts", "cuberton")
-BUNDLED_FONT = ("Lilita One", "LilitaOne-Regular.ttf", "SIL Open Font License 1.1 (resource/fonts/cuberton/OFL.txt)")
+# Rounded, heavy and bubbly like the viral videos' captions (Aidan, Dec 4). Fredoka Bold: SIL OFL 1.1.
+BUNDLED_FONT = ("Fredoka", "Fredoka-Bold.ttf", "SIL Open Font License 1.1 (resource/fonts/cuberton/FONTS.md)")
 
 
 def find_font() -> tuple[str, str | None]:
@@ -207,12 +208,30 @@ def render_ass(words: list[dict], ass_path: str, style: str, hook_keywords: list
 
 # ---------------------------------------------------------------- Paste 12: Reels-safe chunks
 
-CHUNK_MIN, CHUNK_MAX = 2, 4
+CHUNK_MIN, CHUNK_MAX = 1, 2  # the format shows one word at a time, sometimes two
 LINE_CHARS = 18
-SAFE_FONT_SIZE = 86
+SAFE_FONT_SIZE = 112
+SAFE_OUTLINE, SAFE_SHADOW = 11, 6
+# One-word bubbly captions (reference look): yellow fill, thick dark outline, soft drop shadow.
+WORD_FONT_SIZE, WORD_OUTLINE, WORD_SHADOW = 118, 11, 6  # goopie size: about 6-7% of frame width per letter
+WORD_OUTLINE_COLOR = "#1E1B2E"
 SAFE_MARGIN_L, SAFE_MARGIN_R = 108, 200
 ROLE_COLORS = {"INNOCENT": "#48C45C", "SHERIFF": "#347AEB", "MURDERER": "#EB4034"}
 ROLE_TITLE_Y_PCT = 65
+RAISED_Y_PCT = 26  # L46: close-ups put the face on the 60-72% band, so their captions sit above the face
+
+
+def caption_raised(shot: dict) -> bool:
+    """L46: captions stay at 66% on every shot unless the plan sets caption_y: raised."""
+    # Reviewer (M8.13): goopie's captions never move, so the default is never; framing keeps faces off the band
+    # (L9: person close-up chin 56-59% from the top). Only an explicit caption_y: raised moves them.
+    return shot.get("caption_y") == "raised"
+
+
+def caption_band(shot: dict) -> tuple[float, float]:
+    """The caption band (fraction of the height from the top) the preflight keeps faces and tags out of."""
+    y = (RAISED_Y_PCT if caption_raised(shot) else 66) / 100.0
+    return (round(y - 0.06, 2), round(y + 0.06, 2))
 _NUMBERS = {"zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
             "eight": "8", "nine": "9", "ten": "10", "eleven": "11", "twelve": "12", "twenty": "20", "thirty": "30",
             "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
@@ -279,15 +298,25 @@ def _two_lines(tokens: list[str]) -> list[list[int]]:
     return [list(range(best)), list(range(best, len(tokens)))]
 
 
-def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | None = None,
-                    highlight: str | None = None, lowered: list[tuple[float, float]] | None = None) -> dict:
-    """Paste 12 captions: 2-4 word chunks, centered y_pct from the top, MarginL 108 /
-    MarginR 200, the spoken word in the highlight color, a pop on each new chunk."""
-    from app.cuberton import settings as _s
+# Goopie-Motion-Specs v2 section 5, measured on "sprints": scale per 30 fps frame from the word's first frame.
+WORD_POP_TABLE = (0.38, 0.65, 0.92, 1.16, 1.13, 1.08, 1.03, 1.00)
 
-    y_pct = _s.caption_y_pct() if y_pct is None else y_pct
-    highlight = highlight or _s.caption_highlight()
-    lowered = lowered or []
+
+def _word_pop() -> str:
+    first = round(WORD_POP_TABLE[0] * 100)
+    parts = [f"\\fscx{first}\\fscy{first}"]
+    for i, sc in enumerate(WORD_POP_TABLE[1:]):
+        t0, t1 = round(i * 1000 / 30), round((i + 1) * 1000 / 30)
+        parts.append(f"\\t({t0},{t1},\\fscx{round(sc * 100)}\\fscy{round(sc * 100)})")
+    return "{" + "".join(parts) + "}"
+
+
+WORD_POP = _word_pop()
+WORD_LEAD_S = 3 / 30  # Aidan: captions felt a split second late; full size now lands on the word's sound
+
+
+def _render_ass_words(words, ass_path, font, y_pct, fill, lowered, raised=()) -> dict:
+    """One word at a time: Fredoka, yellow fill, thick dark outline, soft drop shadow, a bouncy pop on every word."""
     cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
     header = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {ASS_WIDTH}", f"PlayResY: {ASS_HEIGHT}", "WrapStyle: 2",
@@ -295,8 +324,56 @@ def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | 
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding",
-        f"Style: Cuberton,{font},{SAFE_FONT_SIZE},{_ass_color(WHITE)},{_ass_color(WHITE)},&H00000000,&H00000000,"
-        f"0,0,0,0,100,100,0,0,1,{OUTLINE},0,5,{SAFE_MARGIN_L},{SAFE_MARGIN_R},0,1",
+        f"Style: Cuberton,{font},{WORD_FONT_SIZE},{_ass_color(fill)},{_ass_color(fill)},"
+        f"{_ass_color(WORD_OUTLINE_COLOR)},&H78000000,-1,0,0,0,100,100,2,0,1,{WORD_OUTLINE},{WORD_SHADOW},5,"
+        f"{SAFE_MARGIN_L},{SAFE_MARGIN_R},0,1",
+        "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
+    ]
+    tokens = display_tokens(words)
+    events, positions = [], []
+    for k, w in enumerate(words):
+        # the pop needs 3 frames to reach readable size, so each word starts 3 frames before its sound
+        w0 = max(0.0, w["start"] - WORD_LEAD_S)
+        w1 = (max(0.0, words[k + 1]["start"] - WORD_LEAD_S) if k + 1 < len(words)
+              and words[k + 1]["start"] - w["end"] < 0.35 else w["end"])
+        if w1 <= w0 or not tokens[k].strip():
+            continue
+        y = ROLE_TITLE_Y_PCT if any(a <= w0 < b for a, b in lowered) else y_pct
+        if any(a <= w0 < b for a, b in raised):  # L46
+            y = RAISED_Y_PCT
+        positions.append(y)
+        tok = _ass_escape(tokens[k])
+        role = re.sub(r"[^A-Z]", "", tok)
+        color = ("{\\c" + _ass_color(ROLE_COLORS[role]).replace("&H00", "&H") + "&}") if role in ROLE_COLORS else ""
+        pos = "{\\pos(%d,%d)}" % (cx, ASS_HEIGHT * y / 100.0)
+        events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{WORD_POP}{color}{tok}")
+    with open(ass_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(header + events) + "\n")
+    return {"events": len(events), "chunks": len(positions), "y_min_pct": min(positions) if positions else None,
+            "y_max_pct": max(positions) if positions else None}
+
+
+def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | None = None,
+                    highlight: str | None = None, lowered: list[tuple[float, float]] | None = None,
+                    raised: list[tuple[float, float]] | None = None) -> dict:
+    """Paste 12 captions: 2-4 word chunks, centered y_pct from the top, MarginL 108 /
+    MarginR 200, the spoken word in the highlight color, a pop on each new chunk."""
+    from app.cuberton import settings as _s
+
+    y_pct = _s.caption_y_pct() if y_pct is None else y_pct
+    highlight = highlight or _s.caption_highlight()
+    lowered = lowered or []
+    if _s.caption_chunk() == "word":
+        return _render_ass_words(words, ass_path, font, y_pct, highlight, lowered, raised or [])
+    cx = SAFE_MARGIN_L + (ASS_WIDTH - SAFE_MARGIN_L - SAFE_MARGIN_R) / 2
+    header = [
+        "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {ASS_WIDTH}", f"PlayResY: {ASS_HEIGHT}", "WrapStyle: 2",
+        "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
+        "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
+        "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
+        "Alignment, MarginL, MarginR, MarginV, Encoding",
+        f"Style: Cuberton,{font},{SAFE_FONT_SIZE},{_ass_color(WHITE)},{_ass_color(WHITE)},&H00000000,&H64000000,"
+        f"-1,0,0,0,100,100,1,0,1,{SAFE_OUTLINE},{SAFE_SHADOW},5,{SAFE_MARGIN_L},{SAFE_MARGIN_R},0,1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     hl = "{\\c" + _ass_color(highlight).replace("&H00", "&H") + "&}"
@@ -336,7 +413,9 @@ def render_ass_safe(words: list[dict], ass_path: str, font: str, y_pct: float | 
                     joined += glue + piece
                 parts.append(joined)
             text = "\\N".join(parts)
-            pop = "{\\fscx100\\fscy100\\t(0,60,\\fscx108\\fscy108)\\t(60,120,\\fscx100\\fscy100)}" if j == 0 else ""
+            # Bubbly pop-in on every new chunk: small, overshoot, settle.
+            pop = ("{\\fscx60\\fscy60\\t(0,90,\\fscx114\\fscy114)\\t(90,160,\\fscx100\\fscy100)}"
+                   if j == 0 else "")
             events.append(f"Dialogue: 0,{_ass_time(w0)},{_ass_time(w1)},Cuberton,,0,0,0,,{pos}{pop}{text}")
     with open(ass_path, "w", encoding="utf-8") as f:
         f.write("\n".join(header + events) + "\n")
@@ -365,7 +444,8 @@ def run_v2(timing: dict, work_dir: str, episode: dict) -> dict:
                if any((p if isinstance(p, str) else p.get("id")) == "role_title" for p in s.get("props", []))]
     font, font_dir = find_font()
     ass_path = os.path.join(work_dir, "captions.ass")
-    info = render_ass_safe(words, ass_path, font, lowered=lowered)
+    raised = [(s["start"], s["start"] + s["duration"]) for s in timing["shots"] if caption_raised(s)]
+    info = render_ass_safe(words, ass_path, font, lowered=lowered, raised=raised)
     logger.info(f"captions: {len(words)} words (timing: {source}), {info['events']} events, "
                 f"y {info['y_min_pct']}-{info['y_max_pct']}%, font {font}")
     hook_end = words[len(hook) - 1]["end"]

@@ -232,6 +232,55 @@ def build_part(ch: Character, part: dict, L: dict, r6: dict):
     ch.add(obj, part["bone"], part["color"])
 
 
+# ---------------------------------------------------------------- hats
+# goopie hats are molded to the head: the crown wraps the top of the block head (sinking past the
+# head top, so no gap ever shows) and the brim grows out of the crown's bottom edge. Every piece
+# rides the Head bone. The spec's sizes give the colour and kind; the head decides the fit.
+
+HAT_SINK = 0.15  # how far a crown reaches down over the head (stays above the brows, keeps the eyes lit)
+
+
+def build_hats_r15(ch: Character, cid: str, hats: list, collection, r15, r6: dict):
+    head_cz = r15.NECK_Z + r15.HEAD / 2
+    top = head_cz + r15.HEAD / 2
+    hh = r15.HEAD / 2
+    for part in hats:
+        name, color = part["name"], part["color"]
+        mat = C.material(color, r6["roughness"])
+        off = part.get("offset", [0, 0, 0])
+        if "brim" in name:
+            back = off[1] > 0  # a backwards cap
+            sx, depth = part["size"][0] * 0.95, part["size"][1]
+            y = (hh + 0.07 + depth / 2 - 0.06) * (1 if back else -1)
+            z = top - HAT_SINK + 0.1
+            obj = C.make_block(f"{cid}_{name}", (sx, depth, 0.07), (0, y, z), mat, collection, 0.03)
+            # front brims tip up so both eyes and brows stay in view (review of sheet 15); backwards brims tip down
+            obj.rotation_euler = (math.radians(-10 if not back else -7), 0, 0)
+            ch.add(obj, "Head", color)
+        elif part["shape"] == "cylinder":  # chef's band: a ring around the head top
+            band_h = part["height"]
+            z = top - HAT_SINK + band_h / 2
+            obj = C.make_cylinder(f"{cid}_{name}", hh + 0.17, band_h, (0, 0, z), mat, collection, segments=40,
+                                  bevel=0.03)
+            ch.add(obj, "Head", color)
+            ch.part_info[name] = ((0, 0, z), (2 * hh + 0.34, 2 * hh + 0.34, band_h))
+        elif part["shape"] == "sphere":  # a puff resting on (and sunk into) the piece below it
+            below = next((v for k, v in ch.part_info.items() if k in ("hat",)), None)
+            base = below[0][2] + below[1][2] / 2 if below else top
+            sx, sy, sz = part["size"]
+            obj = C.make_sphere(f"{cid}_{name}", (sx, sy, sz), (0, 0, base + sz * 0.28), mat, collection)
+            ch.add(obj, "Head", color)
+        else:  # a cap crown: a rounded shell one size bigger than the head, sunk over its top
+            crown_h = max(part["size"][2], 0.35) + HAT_SINK - 0.05
+            w = r15.HEAD + 0.14
+            z = top - HAT_SINK + crown_h / 2
+            obj = C.make_block(f"{cid}_{name}", (w, w, crown_h), (0, 0.01, z), mat, collection, 0.24)
+            ch.add(obj, "Head", color)
+            btn = C.make_cylinder(f"{cid}_{name}_button", 0.1, 0.08, (0, 0.01, z + crown_h / 2 + 0.01), mat,
+                                  collection, segments=16, bevel=0.02)
+            ch.add(btn, "Head", color)
+
+
 # ---------------------------------------------------------------- props
 # Built in the arm-down frame: the hand is the arm block's bottom end; a
 # signature pose rotates the arm (and its prop) afterwards.
@@ -252,11 +301,12 @@ def make_prop(ch: Character, prop: dict, L: dict, r6: dict):
         ch.add(C.make_block(f"{n}_tooth1", (0.24, 0.12, 0.12), (hx + side * -0.16, front, hz - 0.12), mat, col), bone, hexc)
         ch.add(C.make_block(f"{n}_tooth2", (0.18, 0.12, 0.12), (hx + side * -0.13, front, hz + 0.08), mat, col), bone, hexc)
     elif kind == "rolling_pin":
-        cx = hx - side * 0.9  # reach across behind the head once the arm is raised back
+        # held by one handle in the fist, the roller across the front of the body (review 3: pin in his hand)
         rot_y90 = (0, math.radians(90), 0)
-        ch.add(C.make_cylinder(f"{n}_roller", 0.17, 2.0, (cx, 0.15, hz - 0.1), mat, col, rotation=rot_y90), bone, hexc)
-        for i, dx in enumerate((-1.225, 1.225)):
-            ch.add(C.make_cylinder(f"{n}_handle{i}", 0.07, 0.45, (cx + dx, 0.15, hz - 0.1), mat, col,
+        cx = hx - side * 1.35
+        ch.add(C.make_cylinder(f"{n}_roller", 0.2, 2.0, (cx, front - 0.15, hz), mat, col, rotation=rot_y90), bone, hexc)
+        for i, dx in enumerate((-1.2, 1.2)):
+            ch.add(C.make_cylinder(f"{n}_handle{i}", 0.08, 0.42, (cx + dx, front - 0.15, hz), mat, col,
                                    rotation=rot_y90, bevel=0.01), bone, hexc)
     elif kind == "dumbbell":
         ch.add(C.make_cylinder(f"{n}_bar", 0.09, 1.1, (hx, 0, hz - 0.15), mat, col, rotation=rot_x90, bevel=0.01), bone, hexc)
@@ -281,8 +331,10 @@ def make_prop(ch: Character, prop: dict, L: dict, r6: dict):
             ch.add(C.make_torus(f"{n}_ring{i}", 0.20, 0.05, (hx + dx, cy, hz + 0.12), mat, col, rotation=rot_x90), bone, hexc)
     elif kind == "lollipop":
         base = hz - 0.1
-        ch.add(C.make_cylinder(f"{n}_stick", 0.06, 0.75, (hx, front, base + 0.375), mat, col, bevel=0.01), bone, hexc)
-        ch.add(C.make_cylinder(f"{n}_disc", 0.5, 0.12, (hx, front, base + 0.75 + 0.45), mat, col, rotation=rot_x90), bone, hexc)
+        # out in front of the fist, clear of the sleeve (review 3: the stick read as a strap across the face)
+        fy = front - 0.32
+        ch.add(C.make_cylinder(f"{n}_stick", 0.06, 0.75, (hx, fy, base + 0.375), mat, col, bevel=0.01), bone, hexc)
+        ch.add(C.make_cylinder(f"{n}_disc", 0.5, 0.12, (hx, fy, base + 0.75 + 0.45), mat, col, rotation=rot_x90), bone, hexc)
     elif kind == "leash":
         pass  # built after scaling, once the dog stands at her side (see build_leash)
     else:
@@ -353,32 +405,253 @@ def build_r6(spec: dict, r6: dict, collection, face_png: str) -> Character:
     return ch
 
 
+# R15 look (Character-Kit-Specs.md, Drizzle-Style-Specs.md): per-character hair, 3D layer and shoes.
+# Anything not listed gets a style picked from its colors (see r15_style).
+R15_STYLE = {
+    "marla": {"hair": "fluffy", "hair_color": "#2A1B12", "layer": "jacket", "shirt": "#FFFFFF",
+              "shirt_print": "zip", "print_color": "#F5C542", "shoes": "#26282E"},
+    "bruno": {"hair": "buzz", "hair_color": "#3B2A1E", "layer": "none", "pants_kind": "fabric", "shoes": "#5C3A21"},
+    "brick": {"hair": "buzz", "hair_color": "#17181C", "layer": "hoodie", "pants_kind": "sweats", "sneakers": "#FFFFFF",
+              "height_scale": 1.15},
+    "pearl": {"hair": "ponytail", "hair_color": "#C9CDD2", "layer": "sweater", "pants_kind": "fabric", "pants": "#6B6F78",
+              "height_scale": 0.92, "shoes": "#7A4A21"},
+    "wren": {"hair": "messy_fringe", "hair_color": "#1E1410", "layer": "jacket", "shirt": "#2B6FB0", "shoes": "#26282E"},
+    "sal": {"hair": "wolf_cut", "hair_color": "#20242A", "layer": "jacket", "shirt": "#FFFFFF", "shoes": "#26282E",
+            "height_scale": 1.03},
+    "pip": {"hair": "spiky", "hair_color": "#3B2A1E", "layer": "hoodie", "pants_kind": "denim", "sneakers": "#EF3E36",
+            "height_scale": 0.85},
+    "fern": {"hair": "long_wavy", "hair_color": "#23272E", "layer": "sweater", "pants_kind": "denim",
+             "sneakers": "#FFFFFF"},
+    "narrator_extra": {"hair": "messy_fringe", "hair_color": "#5C3A21", "layer": "hoodie", "shirt": "#C9A27A", "pants_kind": "sweats",
+                       "sneakers": "#FFFFFF"},
+}
+HAIR_PART_NAMES = ("hair", "bun")
+
+
+def _hair_under(hats: list, st: dict) -> str:
+    """Short hair under a cap shows at the sides; a chef's band covers the head all round (hair would poke out)."""
+    if not hats:
+        return st.get("hair", "messy_fringe")
+    return "none" if any(p.get("shape") == "cylinder" for p in hats) else "buzz"
+
+
+def r15_style(spec: dict) -> dict:
+    st = dict(R15_STYLE.get(spec["id"], {}))
+    if not st and spec.get("r15"):  # generated townsfolk carry their own pick (render.extra_spec)
+        return dict(spec["r15"])
+    if not st:  # kit characters: a stable pick from the id
+        import zlib
+
+        h = zlib.crc32(spec["id"].encode())
+        st = {"hair": ("messy_fringe", "wolf_cut", "fluffy", "layered_bob", "spiky", "buzz")[h % 6],
+              "layer": ("hoodie", "jacket", "sweater", "none")[(h // 7) % 4], "pants_kind": ("denim", "sweats")[h % 2],
+              "sneakers": ("#FFFFFF", "#26282E", "#EF3E36")[(h // 3) % 3]}
+        hair_part = next((p for p in spec.get("parts", []) if p.get("name", "").startswith(HAIR_PART_NAMES)), None)
+        st["hair_color"] = hair_part["color"] if hair_part else "#3B2A1E"
+    return st
+
+
+def build_apron(ch, cid, hexc, collection, r15):
+    col = C.material(hexc, 0.6)
+    trim = C.material("#E8433F", 0.5)
+    front = -r15.TORSO_D / 2 - 0.06
+    belly_out = 0.3 if any(o.name == f"{cid}_belly" for o, _b in ch.parts) else 0.0
+    parts = [
+        ("apron_bib", (1.1, 0.1, 1.3), (0, front - belly_out, r15.SHOULDER_Z - 0.8), col, 0.04),
+        ("apron_skirt", (1.75, 0.12, 1.35), (0, front - belly_out, r15.HIP_Z + 0.2), col, 0.05),
+        ("apron_pocket", (0.9, 0.06, 0.4), (0, front - belly_out - 0.08, r15.HIP_Z + 0.05), trim, 0.03),
+        ("apron_strap", (1.2, 0.08, 0.16), (0, front + 0.02, r15.SHOULDER_Z - 0.1), col, 0.03),
+        ("apron_tie", (2.05, 0.1, 0.18), (0, 0, r15.HIP_Z + 0.75), col, 0.03),
+    ]
+    for name, size, loc, m, bev in parts:
+        o = C.make_block(f"{cid}_{name}", size, loc, m, collection, bevel=bev)
+        if name == "apron_tie":  # a band around the waist: a thin shell just outside the torso
+            o.scale = (1.0, (r15.TORSO_D + 0.16 + belly_out) / 0.1, 1.0)
+            o.location.y -= belly_out / 2
+            o.display_type = "TEXTURED"
+        ch.add(o, "Torso", None)
+
+
+def build_r15(spec: dict, r6: dict, collection, face_png: str) -> Character:
+    """The R15 blocky body with textured clothes, a 3D layer and lock hair (r15.py), on the same seven-bone rig
+    the action library knows (plus Forearm and Shin bones so elbows and knees can bend later)."""
+    import r15
+
+    ch = Character(spec["id"], collection)
+    L = layout(spec, r6)
+    cid = spec["id"]
+    st = r15_style(spec)
+    shirt = st.get("shirt", _hex(spec, "torso"))
+    hats = [p for p in spec.get("parts", []) if p.get("anchor") == "head_top" and not p["name"].startswith(HAIR_PART_NAMES)]
+    rspec = {"id": cid, "skin": _hex(spec, "head"), "shirt": shirt, "pants": st.get("pants", _hex(spec, "legs")),
+             "pants_kind": st.get("pants_kind", "fabric"), "shoes": st.get("shoes", "#26282E"),
+             "sneakers": st.get("sneakers"), "hair": _hair_under(hats, st),
+             "hair_color": st.get("hair_color", "#3B2A1E"), "layer": st.get("layer", "none"),
+             "layer_color": _hex(spec, "torso"), "shirt_print": st.get("shirt_print"),
+             "print_color": st.get("print_color", "#FFFFFF"), "face_png": face_png,
+             "face_size": tuple(x * 1.25 for x in r6["face_plane"]), "elbow_bend": 6,
+             "long_sleeves": _hex(spec, "arms") != _hex(spec, "head")}
+    parts = r15.build_character(rspec, collection)
+    elbow_z = r15.SHOULDER_Z - r15.UPPER_ARM_H
+    knee_z = r15.FOOT_H + r15.LOWER_LEG_H
+    for key, obj in parts.items():
+        loc = obj.matrix_basis.translation
+        side = "R" if loc.x < 0 else "L"
+        if ("hood" in obj.name and "hoodie_" not in obj.name) or "string" in obj.name or "hoodie_hem" in obj.name:
+            bone = "Torso"  # the lowered hood and the hem ride the chest; hoodie sleeves follow the arms below
+        elif abs(loc.x) >= 1.0 and loc.z < r15.SHOULDER_Z + 0.1:
+            bone = f"Forearm.{side}" if loc.z < elbow_z else f"Arm.{side}"
+        elif loc.z < r15.HIP_Z - 0.05:
+            bone = f"Shin.{side}" if loc.z < knee_z else f"Leg.{side}"
+        elif loc.z > r15.SHOULDER_Z + 0.1:
+            bone = "Head"
+        else:
+            bone = "Torso"
+        ch.add(obj, bone, None)
+    for hexc in (_hex(spec, "head"), _hex(spec, "torso"), _hex(spec, "legs"), spec["signature_color"]):
+        if hexc and hexc.upper() not in ch.palette:
+            ch.palette.append(hexc.upper())
+    # hats, vests and aprons sit on the R15 body, not on the old R6 layout (the R6 head top floats above it)
+    head_cz = r15.NECK_Z + r15.HEAD / 2
+    L15 = dict(L, torso_top=r15.SHOULDER_Z, torso_cz=r15.HIP_Z + (r15.SHOULDER_Z - r15.HIP_Z) / 2, td=r15.TORSO_D,
+               head_cz=head_cz, head_top=head_cz + r15.HEAD / 2 + (0.08 if rspec["hair"] != "none" else 0),
+               head_half_depth=r15.HEAD / 2, lh=r15.HIP_Z, arm_x=1.5, ad=r15.ARM_D,
+               hand_z=r15.SHOULDER_Z - r15.UPPER_ARM_H - r15.LOWER_ARM_H - r15.HAND_H * 0.5)
+    for part in spec.get("parts", []):
+        if part["name"].startswith(HAIR_PART_NAMES):
+            continue
+        if part["name"] == "belly":  # R6 belly ball: on R15 a soft rounded front instead (goopie: no floating balls)
+            col = C.material(part.get("color") or shirt, 0.5)
+            b = C.make_block(f"{cid}_belly", (r15.TORSO_W * 0.86, 0.32, 1.5),
+                             (0, -r15.TORSO_D / 2 - 0.12, r15.HIP_Z + 0.85), col, collection, bevel=0.14)
+            ch.add(b, "Torso", None)
+            continue
+        if part["name"] == "apron":  # a real 3D apron: bib, skirt, pocket and neck strap, hugging the body
+            build_apron(ch, cid, part.get("color") or "#FFFFFF", collection, r15)
+            continue
+        if part in hats:
+            continue  # molded onto the head below
+        build_part(ch, part, L15, r6)
+    if hats:
+        build_hats_r15(ch, cid, hats, collection, r15, r6)
+    if spec.get("prop"):
+        make_prop(ch, spec["prop"], L15, r6)  # in the R15 hand, not where the R6 hand was
+    # The skeleton follows the R15 body (joints at its real hip, shoulder, elbow and knee heights), so
+    # limbs bend at the joints and sitting folds at the hips. The R6 layout was used here before.
+    elbow_z, knee_z = r15.SHOULDER_Z - r15.UPPER_ARM_H, r15.FOOT_H + r15.LOWER_LEG_H
+    hip, sh, ax, lx = r15.HIP_Z, r15.SHOULDER_Z - 0.25, 1.5, 0.5
+    hand_z = r15.SHOULDER_Z - r15.UPPER_ARM_H - r15.LOWER_ARM_H - r15.HAND_H
+    ch.bones = {
+        "Hips": [Vector((0, 0, hip)), Vector((0, 0, hip + 0.5)), None],
+        "Torso": [Vector((0, 0, hip)), Vector((0, 0, r15.SHOULDER_Z)), "Hips"],
+        "Head": [Vector((0, 0, r15.NECK_Z)), Vector((0, 0, L15["head_top"])), "Torso"],
+        "Arm.R": [Vector((-ax, 0, sh)), Vector((-ax, 0, elbow_z)), "Torso"],
+        "Arm.L": [Vector((ax, 0, sh)), Vector((ax, 0, elbow_z)), "Torso"],
+        "Forearm.R": [Vector((-ax, 0, elbow_z)), Vector((-ax, 0, hand_z)), "Arm.R"],
+        "Forearm.L": [Vector((ax, 0, elbow_z)), Vector((ax, 0, hand_z)), "Arm.L"],
+        "Leg.R": [Vector((-lx, 0, hip)), Vector((-lx, 0, knee_z)), "Hips"],
+        "Leg.L": [Vector((lx, 0, hip)), Vector((lx, 0, knee_z)), "Hips"],
+        "Shin.R": [Vector((-lx, 0, knee_z)), Vector((-lx, 0, 0)), "Leg.R"],
+        "Shin.L": [Vector((lx, 0, knee_z)), Vector((lx, 0, 0)), "Leg.L"],
+    }
+    # props held in the hand ride the forearm
+    ch.parts = [(o, ("Forearm." + b[-1]) if b in ("Arm.R", "Arm.L") and o.name.startswith(f"{cid}_prop") else b)
+                for o, b in ch.parts]
+    pivots = {"Torso": Vector((0, 0, hip)), "Arm.R": Vector((-ax, 0, sh)), "Arm.L": Vector((ax, 0, sh))}
+    parent = dict(BONE_PARENT, **{"Forearm.R": "Arm.R", "Forearm.L": "Arm.L", "Shin.R": "Leg.R", "Shin.L": "Leg.L"})
+    # Review 3: a baked rest pose (mesh rotated, bones not) leaves the raised arm floating off the shoulder on
+    # R15. The pose is now an idle style keyed on the bones (actions.CAST_IDLE), so R15 rests arms-down.
+    del pivots, parent
+    ch.scale(st.get("height_scale", spec.get("height_scale", 1.0)))
+    ch.layout = L
+    return ch
+
+
+def pet_polish(ch, prefix: str, collection, head_c: Vector, hx: float, hy: float, hz: float, body_hex: str,
+               nose: bool = True):
+    """Drizzle-style pet face (Dec 4 animal molds): big glossy 3D eyes with a white catch-light over the decal's
+    eyes, and a glossy nose; the decal keeps the mouth and expressions."""
+    front = head_c.y - hy / 2
+    glossy = C.material("#1A1A1F", 0.12)
+    shine = C.material("#FFFFFF", 0.2, 0.6)
+    for i, sx in enumerate((-1, 1)):
+        eye = C.make_sphere(f"{prefix}_eye{i}", (0.16 * hx, 0.08 * hy, 0.21 * hz),
+                            head_c + Vector((sx * 0.12 * hx, -hy / 2 - 0.012, 0.05 * hz)), glossy, collection)
+        ch.add(eye, "Head", None)
+        hl = C.make_sphere(f"{prefix}_eye_shine{i}", (0.05 * hx, 0.03 * hy, 0.05 * hz),
+                           head_c + Vector((sx * 0.12 * hx + 0.03 * hx, -hy / 2 - 0.045, 0.1 * hz)), shine, collection)
+        ch.add(hl, "Head", None)
+    if nose:
+        n = C.make_sphere(f"{prefix}_nose", (0.13 * hx, 0.07 * hy, 0.08 * hz),
+                          Vector((head_c.x, front - 0.02, head_c.z - 0.04 * hz)), glossy, collection)
+        ch.add(n, "Head", None)
+
+
 def build_dog(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0, 0), name_prefix="dog") -> Character:
+    """Dice, goopie creature recipe (review 2, Dec 4): soft 20-25% bevels, big head, light snout with a pink nose,
+    pink cheeks, a light chest patch, stubby legs, floppy ears. Glossy eyes from pet_polish; the decal sits behind
+    the snout so only its eyes/brows read."""
     ch = Character(name_prefix, collection)
     hexc = spec["colors"]["body"]
-    mat = C.material(hexc, r6["roughness"])
+    light = spec["colors"].get("muzzle", "#F4DDB8")
+    dark = spec["colors"].get("ears", "#B9803F")
+    pink = spec["colors"].get("nose", "#F27A9B")
+    cheek = spec["colors"].get("cheeks", "#F7A6B8")
+    mats = {}
+
+    def mat(hx):
+        if hx not in mats:
+            mats[hx] = C.material(hx, r6["roughness"])
+        return mats[hx]
+
     o = Vector(origin)
-    b = 0.02
 
-    def block(name, size, loc, bone):
-        ch.add(C.make_block(f"{name_prefix}_{name}", size, o + Vector(loc), mat, collection, b), bone, hexc)
+    def block(name, size, loc, bone, color=None, bev=None, rot=None):
+        color = color or hexc
+        bev = bev if bev is not None else 0.24 * min(size)
+        obj = C.make_block(f"{name_prefix}_{name}", size, o + Vector(loc), mat(color), collection, bev)
+        if rot:
+            obj.rotation_euler = tuple(math.radians(a) for a in rot)
+        ch.add(obj, bone, color)
+        return obj
 
-    block("body", (0.85, 0.85, 0.85), (0, 0, 0.55), "Body")
-    for i, (x, y) in enumerate(((-0.28, -0.28), (0.28, -0.28), (-0.28, 0.28), (0.28, 0.28))):
-        block(f"leg{i}", (0.22, 0.22, 0.35), (x, y, 0.175), "Body")
-    block("head", (0.6, 0.6, 0.6), (0, -0.45, 0.95), "Head")
-    for i, x in enumerate((-0.18, 0.18)):
-        block(f"ear{i}", (0.18, 0.18, 0.18), (x, -0.4, 1.34), "Head")
-    tail = C.make_block(f"{name_prefix}_tail", (0.18, 0.18, 0.18), o + Vector((0, 0.48, 0.88)), mat, collection, b)
-    tail.rotation_euler = (math.radians(-35), 0, 0)
-    ch.add(tail, "Body", hexc)
-    face = C.make_plane(f"{name_prefix}_face", 0.5, 0.28, o + Vector((0, -0.76, 0.95)),
+    leg_h = 0.24
+    block("body", (0.86, 0.98, 0.7), (0, 0.04, leg_h + 0.33), "Body")
+    block("chest", (0.42, 0.06, 0.34), (0, -0.46, leg_h + 0.26), "Body", light, 0.025)
+    for i, (x, y) in enumerate(((-0.25, -0.3), (0.25, -0.3), (-0.25, 0.36), (0.25, 0.36))):
+        block(f"leg{i}", (0.26, 0.28, leg_h + 0.06), (x, y, (leg_h + 0.06) / 2), "Body")
+        block(f"paw{i}", (0.28, 0.3, 0.1), (x, y - 0.02, 0.05), "Body", light, 0.03)
+    hc = Vector((0, -0.5, 1.12))
+    hx, hy, hz = 0.8, 0.7, 0.7
+    block("head", (hx, hy, hz), tuple(hc), "Head")
+    sn_y = hc.y - hy / 2 - 0.07
+    block("snout", (0.42, 0.2, 0.34), (0, sn_y, hc.z - 0.12), "Head", light, 0.06)
+    nose = C.make_sphere(f"{name_prefix}_nose", (0.105, 0.06, 0.07), o + Vector((0, sn_y - 0.1, hc.z - 0.08)),
+                         C.material(pink, 0.18), collection)
+    ch.add(nose, "Head", None)
+    for i, sx in enumerate((-1, 1)):  # little "w" smile under the nose
+        m = C.make_block(f"{name_prefix}_mouth{i}", (0.075, 0.02, 0.026), o + Vector((sx * 0.032, sn_y - 0.105, hc.z - 0.2)),
+                         mat("#4A2A1E"), collection, 0.008)
+        m.rotation_euler = (0, math.radians(-sx * 28), 0)
+        ch.add(m, "Head", None)
+    for i, sx in enumerate((-1, 1)):
+        c = C.make_sphere(f"{name_prefix}_cheek{i}", (0.075, 0.02, 0.05),
+                          o + Vector((sx * 0.27, hc.y - hy / 2 - 0.01, hc.z - 0.1)), mat(cheek), collection)
+        ch.add(c, "Head", None)
+        block(f"ear{i}", (0.2, 0.12, 0.3), (sx * 0.36, hc.y + 0.06, hc.z + 0.4), "Head", dark, 0.05,
+              rot=(0, sx * 32, 0))
+    block("tail", (0.14, 0.14, 0.3), (0, 0.56, leg_h + 0.6), "Body", rot=(-30, 0, 0))
+    # eyes-and-brows band of the decal only (top 55%): the snout carries the mouth
+    face = C.make_plane(f"{name_prefix}_face", 0.56, 0.31 * 0.55, o + Vector((0, hc.y - hy / 2 - 0.004, hc.z + 0.21)),
                         C.decal_material(f"{name_prefix}_face_decal", face_png), collection,
                         rotation=(math.radians(90), 0, 0))
+    for loop_uv in face.data.uv_layers[0].data:
+        loop_uv.uv[1] = 0.45 + loop_uv.uv[1] * 0.55
     ch.add(face, "Head", None)
+    pet_polish(ch, name_prefix, collection, o + hc + Vector((0, 0, 0.15)), hx, hy, hz, hexc, nose=False)
     ch.bones = {
-        "Body": [o + Vector((0, 0.35, 0.55)), o + Vector((0, -0.3, 0.55)), None],
-        "Head": [o + Vector((0, -0.3, 0.95)), o + Vector((0, -0.7, 0.95)), "Body"],
+        "Body": [o + Vector((0, 0.4, leg_h + 0.33)), o + Vector((0, -0.3, leg_h + 0.33)), None],
+        "Head": [o + Vector((0, -0.3, hc.z - 0.2)), o + Vector((0, -0.8, hc.z - 0.2)), "Body"],
     }
     return ch
 
@@ -395,7 +668,7 @@ def build_creature(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0
     hexc = spec["colors"]["body"]
     mat = C.material(hexc, r6["roughness"])
     o = Vector(origin)
-    bev = 0.02
+    bev = 0.1
     bx, by, bz = b.get("body", (0.85, 0.85, 0.85))
     lx, ly, lz = b.get("leg", (0.22, 0.22, 0.35))
     hx, hy, hz = b.get("head", (0.6, 0.6, 0.6))
@@ -455,6 +728,8 @@ def build_creature(spec: dict, r6: dict, collection, face_png: str, origin=(0, 0
                         C.decal_material(f"{name_prefix}_face_decal", face_png), collection,
                         rotation=(math.radians(90), 0, 0))
     ch.add(face, "Head", None)
+    if spec.get("glossy_eyes", True):
+        pet_polish(ch, name_prefix, collection, o + Vector((0, head_y, head_z)), hx, hy, hz, hexc)
     ch.bones = {
         "Body": [o + Vector((0, by * 0.4, body_z)), o + Vector((0, -by * 0.35, body_z)), None],
         "Head": [o + Vector((0, head_y + hy * 0.25, head_z)), o + Vector((0, head_y - hy * 0.4, head_z)), "Body"],
@@ -553,8 +828,12 @@ def build_one(spec: dict, all_specs: dict, r6: dict, out: str, fragments: str):
         face_obj = next(o for o, _ in ch.parts if o.name.endswith("_face"))
         objects = [o for o, _ in ch.parts]
     else:
-        ch = build_r6(spec, r6, coll, face_png)
-        ch.scale_factor = spec.get("height_scale", 1.0)
+        if os.environ.get("CUBERTON_BODY", "r15") == "r15":
+            ch = build_r15(spec, r6, coll, face_png)
+            ch.scale_factor = r15_style(spec).get("height_scale", spec.get("height_scale", 1.0))
+        else:
+            ch = build_r6(spec, r6, coll, face_png)
+            ch.scale_factor = spec.get("height_scale", 1.0)
         rig = ch.rig(f"RIG_{char_id}")
         palette = list(ch.palette)
         face_obj = next(o for o, _ in ch.parts if o.name == f"{char_id}_face")

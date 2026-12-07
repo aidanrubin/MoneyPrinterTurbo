@@ -1,0 +1,8 @@
+TOWN REQUEST
+Type: add prop
+Name: gym_bag
+Idea: Dozer's duffel gym bag
+Must have: duffel in police_blue with a zipper strip
+Must not: logos
+Used in episode: 10
+Kit spec: {id: gym_bag, parts: [{name: duffel, shape: box, size: [2.0,1.0,1.0], color: police_blue, offset: [0,0,0.5]}, {name: end_l, shape: box, size: [0.16,1.06,1.06], color: outline_black, offset: [-0.98,0,0.5]}, {name: end_r, shape: box, size: [0.16,1.06,1.06], color: outline_black, offset: [0.98,0,0.5]}, {name: stripe, shape: box, size: [1.8,1.04,0.2], color: whistle_yellow, offset: [0,0,0.55]}, {name: pocket, shape: box, size: [0.9,0.18,0.42], color: roof_blue, offset: [0,-0.55,0.32]}, {name: zip, shape: box, size: [1.7,0.18,0.16], color: outline_black, offset: [0,0,1.0]}, {name: pull, shape: box, size: [0.16,0.18,0.28], color: whistle_yellow, offset: [0.55,-0.12,0.95]}, {name: handle_l, shape: box, size: [0.16,0.16,0.5], color: outline_black, offset: [-0.4,0,1.2]}, {name: handle_r, shape: box, size: [0.16,0.16,0.5], color: outline_black, offset: [0.4,0,1.2]}, {name: handle_top, shape: box, size: [0.96,0.16,0.16], color: outline_black, offset: [0,0,1.45]}], held: yes}

@@ -281,6 +281,32 @@ def make_whistle(coll=None, loc=(0, 0, 0)):
     return _group("WHISTLE", objs, coll, loc)
 
 
+def make_mailbox(coll=None, loc=(0, 0, 0)):
+    """A street mailbox (original, toy-like): a rounded blue box on a post, a red flag, a slot. Chest high on
+    a townsperson, so extras can duck behind it."""
+    objs = [K.box("PRP_mailbox_post", (0.3, 0.3, 1.4), (0, 0, 0.7), "#3A3F4A", bevel=0.04),
+            K.box("PRP_mailbox_body", (1.1, 0.9, 1.3), (0, 0, 2.0), "#2F6FD6", bevel=0.22),
+            K.box("PRP_mailbox_lid", (1.16, 0.96, 0.18), (0, 0, 2.72), "#2A5FB8", bevel=0.08),
+            K.box("PRP_mailbox_slot", (0.6, 0.05, 0.08), (0, -0.47, 2.3), "#1B1D24", bevel=0.01),
+            K.box("PRP_mailbox_flag", (0.06, 0.4, 0.22), (0.6, 0.0, 2.45), "#E63946", bevel=0.02)]
+    return _group("MAILBOX", objs, coll, loc)
+
+
+def make_welcome_mat(coll=None, loc=(0, 0, 0)):
+    """Joe's plain doormat (Everyone Is a Guest): wood-brown with a cream border stripe, no letters."""
+    objs = [K.box("PRP_mat_border", (2.0, 1.2, 0.08), (0, 0, 0.04), "#EFE3C8", bevel=0.04),
+            K.box("PRP_mat_body", (1.8, 1.0, 0.1), (0, 0, 0.05), "#7A4E2D", bevel=0.04)]
+    return _group("WELCOME_MAT", objs, coll, loc)
+
+
+def load_kit_prop(blend: str, pid: str, coll=None, loc=(0, 0, 0)):
+    """An approved kit prop (Town Request build, registry version): its PRP_ meshes under one empty."""
+    with bpy.data.libraries.load(blend, link=False) as (src, dst):
+        dst.objects = [n for n in src.objects if n.startswith("PRP_")]
+    objs = [o for o in dst.objects if o is not None and o.type == "MESH"]
+    return _group(pid.upper(), objs, coll, loc)
+
+
 # ---------------------------------------------------------------- the poof (ONE, never changed)
 
 def make_poof(coll=None, loc=(0, 0, 0), frame_start=1, fps=30, scale=1.0):
@@ -344,5 +370,7 @@ BUILDERS = {
     "old_sandwich": lambda coll=None, loc=(0, 0, 0), **kw: make_old_sandwich(coll, loc),
     "pillows": lambda coll=None, loc=(0, 0, 0), **kw: make_pillow(coll, loc),
     "whistle": lambda coll=None, loc=(0, 0, 0), **kw: make_whistle(coll, loc),
+    "mailbox": lambda coll=None, loc=(0, 0, 0), **kw: make_mailbox(coll, loc),
+    "doormat": lambda coll=None, loc=(0, 0, 0), **kw: make_welcome_mat(coll, loc),
 }
 PROP_IDS = tuple(BUILDERS)

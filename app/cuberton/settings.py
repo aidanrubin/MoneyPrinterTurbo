@@ -42,8 +42,10 @@ _DEFAULTS = {
     "shot_padding": 1.0,
     "preview_engine": "workbench",
     # Paste 12: finished look
-    "caption_y_pct": 58,
-    "caption_highlight": "#FFD84D",
+    "caption_y_pct": 66,  # v2: word center at 66% of frame height
+    "caption_highlight": "#E8FF45",  # v2: lime-yellow fill
+    "caption_chunk": "word",
+    "cut_pace": 1.75,  # Goopie-Motion-Specs v2: mean shot 1.6-1.9 s (measured over 210 shots)
     "cut_whoosh": "gags",
     "stat_card_y": 300,
     "room_tone_file": "",
@@ -183,6 +185,21 @@ def caption_y_pct() -> float:
 
 def caption_highlight() -> str:
     return str(_get("caption_highlight"))
+
+
+def cut_pace() -> float:
+    """Target seconds per clip; long beats get extra coverage cuts (0 turns it off). The newest hits cut about
+    once a second."""
+    try:
+        return max(0.0, float(_get("cut_pace")))
+    except (TypeError, ValueError):
+        return 1.75
+
+
+def caption_chunk() -> str:
+    """word (default, the Drizzle look): one bubbly yellow word at a time; phrase: 2-4 word chunks."""
+    v = str(_get("caption_chunk")).lower()
+    return v if v in ("word", "phrase") else "word"
 
 
 def cut_whoosh() -> str:

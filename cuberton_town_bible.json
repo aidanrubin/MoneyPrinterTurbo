@@ -156,17 +156,18 @@
       "id": "narrator_extra",
       "name": "The Exception",
       "role": "The narrator's on-screen body when an episode's exception is not a named cast member: an unremarkable resident. His plainness is the design. The exception may also be a named cast member per episode; the narrator VOICE never changes.",
-      "signature_color": "#8A8D93",
+      "signature_color": "#C9A27A",
       "prop": "none",
-      "identity_string": "an unremarkable blocky avatar resident, medium build, plain grey hoodie torso, plain dark block legs, plain brown block head with a plain flat brown hair block, no props, simple dot eyes and a flat deadpan mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
+      "identity_string": "an unremarkable blocky avatar resident, medium build, plain tan hoodie torso, plain dark block legs, plain light-skinned block head with a plain flat brown hair block, no props, simple dot eyes and a flat deadpan mouth, chunky blocky toy-avatar proportions, bold flat colors, smooth matte surfaces",
       "never_list": [
         "never a signature prop",
         "never a bright signature color",
         "never a distinctive silhouette",
         "no fingers"
       ],
-      "never_named": true,
-      "note": "On-screen townsperson who is NEVER named: not in narration, captions, sidecars or on screen. Narration refers to him only as I, me, my. Dice is his dog and lives at his house."
+      "never_named": false,
+      "spoken_name": "Joe",
+      "note": "On-screen townsperson named Joe. He says it once, in beat 1: My name is Joe. Nobody in town has ever said it; no other line, caption or screen text names him. Otherwise narration is I, me, my. Dice is his dog and lives at his house."
     }
   ],
   "locations": [
@@ -219,6 +220,16 @@
       "id": "townhall_clock",
       "name": "Town Hall clock",
       "plate_prompt": "a close-up of a clock tower face on a cream town hall: white disc, black hour hand at 9 and minute hand at 12, no numerals or text, blue roof, bright even daylight"
+    },
+    {
+      "id": "playground",
+      "name": "Cuberton Playground",
+      "plate_prompt": "a small town park playground: a slide tower with a red roof, a swing set, a seesaw, a merry-go-round, a sandbox, a soft orange play mat, benches, round trees, bright even daylight, empty of people"
+    },
+    {
+      "id": "gym",
+      "name": "Cuberton Gym",
+      "plate_prompt": "a small blocky town gym, open front: dark rubber floor tiles, a red brick back wall with a big mirror, a bench press with round plates, a dumbbell rack, a punching bag, a treadmill, a red-light sauna corner glowing red, no logos or words, bright daylight, empty of people"
     }
   ],
   "lore_hooks": [
@@ -251,7 +262,7 @@
   "continuity_facts": [
     {
       "id": "narrator_never_named",
-      "fact": "The narrator is an on-screen townsperson who is never named. Only I, me, my.",
+      "fact": "The narrator is an on-screen townsperson named Joe. He says it once per episode (My name is Joe.); nobody in town ever says it.",
       "since_episode": 6
     },
     {
@@ -292,5 +303,267 @@
     "fern": 5,
     "dog": 100,
     "narrator_extra": 9
-  }
+  },
+  "pending_characters": [
+    {
+      "id": "mitts",
+      "name": "Mitts",
+      "personality": "strict, unimpressed",
+      "home": "runs the register at Crumb & Sons",
+      "signature_color": "#48C45C",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "C (Every Pet Has a Job)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "biscuit",
+      "name": "Biscuit",
+      "personality": "serious, loyal",
+      "home": "Officer Rue's partner",
+      "signature_color": "#3B6FD8",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "C (Every Pet Has a Job)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "noodle",
+      "name": "Noodle",
+      "personality": "curious, sleepy",
+      "home": "Jett's pet, rides on his shoulder",
+      "signature_color": "#48C45C",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "C (Pets Hatch From Eggs)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "old_shelly",
+      "name": "Old Shelly",
+      "personality": "slow, ancient, stubborn",
+      "home": "the pond on the green",
+      "signature_color": "#3FA34D",
+      "signature_item": null,
+      "recurring": false,
+      "first_episode": "C (Oldest Picks the Weather)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "other_dog",
+      "name": "The other dog",
+      "personality": "still, watchful",
+      "home": "the other town, with the other narrator",
+      "signature_color": "#FFFFFF",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "C (Nobody Has Ever Left)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "penny",
+      "name": "Penny",
+      "personality": "cheerful, early, unstoppable",
+      "home": "delivers mail all over town",
+      "signature_color": "#2B3A67",
+      "signature_item": "mailbag",
+      "recurring": true,
+      "first_episode": "C (Mail Before You Write It)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "scoop",
+      "name": "Scoop",
+      "personality": "patient, listens hard",
+      "home": "drives the ice cream truck",
+      "signature_color": "#FFD3E0",
+      "signature_item": "ice_cream_scoop",
+      "recurring": true,
+      "first_episode": "C (The Quiet Ice Cream Truck)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "bobber",
+      "name": "Bobber",
+      "personality": "patient, honest",
+      "home": "fishes the pond on Cuberton Green",
+      "signature_color": "#FFD84D",
+      "signature_item": "fishing_rod",
+      "recurring": true,
+      "first_episode": "C (Fishing Up Lost Things)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "other_narrator",
+      "name": "The other narrator",
+      "personality": "still, watchful, never named, never speaks",
+      "home": "the other town",
+      "signature_color": "#8C97A8",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "C (Nobody Has Ever Left)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "gnome",
+      "name": "Gnome",
+      "personality": "stubborn, polite, always marching",
+      "home": "past the town edge, every Friday",
+      "signature_color": "#3B5B8C",
+      "signature_item": "pointy_hat",
+      "recurring": false,
+      "first_episode": "C (Gnome Friday)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "gnome_leader",
+      "name": "Gnome leader",
+      "personality": "stubborn, polite, bows to Opal",
+      "home": "past the town edge, every Friday",
+      "signature_color": "#C4473A",
+      "signature_item": "pointy_hat",
+      "recurring": false,
+      "first_episode": "C (Gnome Friday)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "mo",
+      "name": "Mo",
+      "personality": "counts everything out loud, never finishes",
+      "home": "the corner",
+      "signature_color": "#3FA34D",
+      "signature_item": "clipboard",
+      "recurring": true,
+      "first_episode": "test",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "bo",
+      "name": "Chef Bo",
+      "personality": "tastes everything twice",
+      "home": "the diner",
+      "signature_color": "#FFFFFF",
+      "signature_item": "giant_spoon",
+      "recurring": true,
+      "first_episode": "test",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "wizard",
+      "name": "The Wizard",
+      "personality": "does small magic nobody asked for",
+      "home": "the green",
+      "signature_color": "#7C3AED",
+      "signature_item": "wand",
+      "recurring": false,
+      "first_episode": "test",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "pell",
+      "name": "Pell",
+      "personality": "curious, brave, competitive",
+      "home": "the other town past the hills",
+      "signature_color": "#2BB3A3",
+      "signature_item": "building_block",
+      "recurring": true,
+      "first_episode": "C (Nobody Has Ever Left)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "personality": "blank, polite, does whatever the crowd does",
+      "home": "everywhere; the whole town",
+      "signature_color": "#1E1F24",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "Everyone Is a Guest (except me)",
+      "version": 1,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "personality": "silent, bouncy, curious",
+      "home": "appears each morning, gone at midnight",
+      "signature_color": "#A3A6AB",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "Everyone Is a Guest",
+      "version": 2,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "personality": "silent, bouncy, curious",
+      "home": "appears each morning, gone at midnight",
+      "signature_color": "#A3A6AB",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "Everyone Is a Guest",
+      "version": 3,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "personality": "silent, bouncy, curious",
+      "home": "appears each morning, gone at midnight",
+      "signature_color": "#8E9298",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "Everyone Is a Guest",
+      "version": 4,
+      "approved": false,
+      "never_speaks": true
+    },
+    {
+      "id": "guest",
+      "name": "Guest",
+      "personality": "silent, bouncy, curious",
+      "home": "appears each morning, gone at midnight",
+      "signature_color": "#8E9298",
+      "signature_item": null,
+      "recurring": true,
+      "first_episode": "Everyone Is a Guest",
+      "version": 5,
+      "approved": false,
+      "never_speaks": true
+    }
+  ]
 }
