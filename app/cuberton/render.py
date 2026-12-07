@@ -640,14 +640,32 @@ def punch_vf(job: dict) -> str:
     span = PUNCH_FRAMES / FPS
     z = (f"if(lt(t,{t0:.4f}),1,if(lt(t,{t0 + span:.4f}),1+{PUNCH_PCT}*(1-cos(PI*(t-{t0:.4f})/{span:.4f}))/2,"
          f"{1 + PUNCH_PCT}))")
-    cx, cy = 0.5, 0.5  # L49: the punch zooms on the face (it scaled off-centre from the frame middle on 11.2)
+    cx, cy = punch_center(job)
+    # L67: scale about the face centre (origin = centre * (zoomed - frame)). The crop's own in_w/in_h stay at the
+    # unzoomed size, so the origin is computed from z(t) itself; it used to sit at the top-left and the face slid
+    zw, zh = f"trunc({WIDTH}*({z})/2)*2", f"trunc({HEIGHT}*({z})/2)*2"
+    return (f",scale=w='{zw}':h='{zh}':eval=frame:flags=bicubic,"
+            f"crop={WIDTH}:{HEIGHT}:x='({zw}-{WIDTH})*{cx:.4f}':y='({zh}-{HEIGHT})*{cy:.4f}'")
+
+
+def punch_center(job: dict) -> tuple[float, float]:
+    """L49/L67: the punch zooms about the focus face centre: the punch box, else the focus's named face box,
+    else the frame middle."""
     rep = os.path.join(job.get("out_dir", ""), "report.json")
-    box = json.load(open(rep)).get("punch_box") if os.path.isfile(rep) else None
-    if box:
-        cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    return (f",scale=w='trunc({WIDTH}*({z})/2)*2':h='trunc({HEIGHT}*({z})/2)*2':eval=frame:flags=bicubic,"
-            f"crop={WIDTH}:{HEIGHT}:x='max(0,min(in_w-{WIDTH},in_w*{cx:.4f}-{WIDTH}/2))'"
-            f":y='max(0,min(in_h-{HEIGHT},in_h*{cy:.4f}-{HEIGHT}/2))'")
+    r = json.load(open(rep)) if os.path.isfile(rep) else {}
+    box = r.get("punch_box") or next((b["box"] for b in r.get("named_face_boxes", []) if b.get("uid") == job.get("focus")),
+                                     None)
+    if not box:
+        return 0.5, 0.5
+    return (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+
+
+def punch_map(job: dict, z: float, b: list) -> list:
+    """A frame-fraction box after a punch at zoom z, scaled about the face centre: the crop origin is
+    centre * (z - 1), so the face stays put and the crop never leaves the frame (L67)."""
+    cx, cy = punch_center(job)
+    ox, oy = cx * (z - 1), cy * (z - 1)
+    return [b[0] * z - ox, b[1] * z - oy, b[2] * z - ox, b[3] * z - oy]
 
 
 def sparkle_avoid(job: dict) -> list:
@@ -669,14 +687,11 @@ def sparkle_avoid(job: dict) -> list:
     out = [[b[0] - 0.25 * (b[2] - b[0]), b[1] - 0.1 * (b[3] - b[1]), b[2] + 0.25 * (b[2] - b[0]),
             b[3] + 1.2 * (b[3] - b[1])] for b in out]
     if job.get("punch_at") is not None:
-        # L66: map through every step of the punch ramp (the stars hold still while the frame zooms under them).
-        # Measured: the comp's crop keeps its origin at the top-left (its x/y are evaluated on the unzoomed
-        # frame), so a box scales about (0, 0). The old mapping assumed a face-centred crop (and skipped shots
-        # with no punch box), which put 13's and 24's boxes above the faces.
+        # L66/L67: map through every step of the punch ramp (the stars hold still while the frame zooms under them)
         base = list(out)
         for k in range(1, PUNCH_FRAMES + 1):
             z = 1 + PUNCH_PCT * (1 - math.cos(math.pi * k / PUNCH_FRAMES)) / 2
-            out += [[b[0] * z, b[1] * z, b[2] * z, b[3] * z] for b in base]
+            out += [punch_map(job, z, b) for b in base]
     return out
     return out
 
@@ -846,15 +861,15 @@ def encode(job: dict, out_mp4: str) -> str:
 
 
 def boxes_at(job: dict, t: float) -> list:
-    """L66: the padded face/tag boxes in output-frame fractions at clip time t (pre-punch, or zoomed about the
-    top-left like the comp's crop)."""
+    """L66: the padded face/tag boxes in output-frame fractions at clip time t (pre-punch, or through the punch
+    zoom about the face centre, like the comp)."""
     base = sparkle_avoid(dict(job, punch_at=None))
     if job.get("punch_at") is None:
         return base
     t0 = float(job.get("pad_seconds", 0)) + float(job["punch_at"])
     u = max(0.0, min(1.0, (t - t0) / (PUNCH_FRAMES / FPS)))
     z = 1 + PUNCH_PCT * (1 - math.cos(math.pi * u)) / 2
-    return [[b[0] * z, b[1] * z, b[2] * z, b[3] * z] for b in base]
+    return [punch_map(job, z, b) for b in base]
 
 
 def sparkle_face_hits(job: dict) -> list[str]:

@@ -212,6 +212,22 @@ class TestPunchMapping(unittest.TestCase):
         cx, cy = (x0 + x1) / 2 / render.WIDTH, (y0 + y1) / 2 / render.HEIGHT
         boxes = render.boxes_at(job, 0.45)
         self.assertTrue(any(b[0] <= cx <= b[2] and b[1] <= cy <= b[3] for b in boxes), (cx, cy, boxes[:2]))
+        # L67 (reviewer #26 / M8.7): the punch scales about the face centre, so a dot there stays put (< 3% width)
+        pcx, pcy = render.punch_center(job)
+        ex, ey = render.punch_map(job, 1.27, [0.5, 0.52, 0.5, 0.52])[:2]
+        self.assertLess(abs(cx - ex), 0.01)
+        self.assertLess(abs(cy - ey), 0.01)
+        im2 = Image.new("RGB", (render.WIDTH, render.HEIGHT), "black")
+        ImageDraw.Draw(im2).rectangle((render.WIDTH * pcx - 6, render.HEIGHT * pcy - 6, render.WIDTH * pcx + 6,
+                                       render.HEIGHT * pcy + 6), fill="white")
+        im2.save(os.path.join(d, "dot2.png"))
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-t", "0.5", "-i", os.path.join(d, "dot2.png"),
+                        "-vf", "fps=30" + render.punch_vf(job), "-frames:v", "12", os.path.join(d, "p_%02d.png")],
+                       check=True)
+        o2 = Image.open(os.path.join(d, "p_12.png")).convert("L").point(lambda v: 255 if v > 128 else 0)
+        x0, y0, x1, y1 = o2.getbbox()
+        self.assertLess(abs((x0 + x1) / 2 / render.WIDTH - pcx), 0.03)
+        self.assertLess(abs((y0 + y1) / 2 / render.HEIGHT - pcy) * render.HEIGHT / render.WIDTH, 0.03)
 
 
 class TestNightLuma(unittest.TestCase):
