@@ -663,13 +663,21 @@ def sparkle_avoid(job: dict) -> list:
                           "(re-stage the shot)")
     out += [list(b) for b in r.get("sparkle_boxes", [])]  # L64: every face and tag, every burst frame
     pb = r.get("punch_box")
-    if pb and job.get("punch_at") is not None:
-        z = 1 + PUNCH_PCT
-        cx, cy = (pb[0] + pb[2]) / 2, (pb[1] + pb[3]) / 2
-        ox = max(0.0, min(z - 1, z * cx - 0.5))  # crop origin, in output-frame widths
-        oy = max(0.0, min(z - 1, z * cy - 0.5))
-        out += [[b[0] * z - ox, b[1] * z - oy, b[2] * z - ox, b[3] * z - oy] for b in out]  # after the punch
-        out.append([pb[0] * z - ox, pb[1] * z - oy, pb[2] * z - ox, pb[3] * z - oy])
+    if pb:
+        out.append(list(pb))
+    # L66 (gate 10): pad each box down and out, so a mouth or a dog's snout below the eye decal is covered too
+    out = [[b[0] - 0.25 * (b[2] - b[0]), b[1] - 0.1 * (b[3] - b[1]), b[2] + 0.25 * (b[2] - b[0]),
+            b[3] + 1.2 * (b[3] - b[1])] for b in out]
+    if job.get("punch_at") is not None:
+        # L66: map through every step of the punch ramp (the stars hold still while the frame zooms under them).
+        # Measured: the comp's crop keeps its origin at the top-left (its x/y are evaluated on the unzoomed
+        # frame), so a box scales about (0, 0). The old mapping assumed a face-centred crop (and skipped shots
+        # with no punch box), which put 13's and 24's boxes above the faces.
+        base = list(out)
+        for k in range(1, PUNCH_FRAMES + 1):
+            z = 1 + PUNCH_PCT * (1 - math.cos(math.pi * k / PUNCH_FRAMES)) / 2
+            out += [[b[0] * z, b[1] * z, b[2] * z, b[3] * z] for b in base]
+    return out
     return out
 
 
@@ -831,10 +839,48 @@ def encode(job: dict, out_mp4: str) -> str:
         raise RenderError(f"encode failed for shot {job['index']}: {proc.stderr[-600:]}")
     with open(os.path.join(job["out_dir"], "grade.txt"), "w") as gf:  # L61: what this clip was graded with
         gf.write(str(float(job.get("grade_ev") or 0.0)))
-    bad = face_black_errors(job, pattern) + night_luma_errors(job, out_mp4)
+    bad = face_black_errors(job, pattern) + night_luma_errors(job, out_mp4) + sparkle_face_hits(job)
     if bad and os.environ.get("CUBERTON_GATE", "fail") != "warn":
         raise RenderError("; ".join(bad))
     return out_mp4
+
+
+def boxes_at(job: dict, t: float) -> list:
+    """L66: the padded face/tag boxes in output-frame fractions at clip time t (pre-punch, or zoomed about the
+    top-left like the comp's crop)."""
+    base = sparkle_avoid(dict(job, punch_at=None))
+    if job.get("punch_at") is None:
+        return base
+    t0 = float(job.get("pad_seconds", 0)) + float(job["punch_at"])
+    u = max(0.0, min(1.0, (t - t0) / (PUNCH_FRAMES / FPS)))
+    z = 1 + PUNCH_PCT * (1 - math.cos(math.pi * u)) / 2
+    return [[b[0] * z, b[1] * z, b[2] * z, b[3] * z] for b in base]
+
+
+def sparkle_face_hits(job: dict) -> list[str]:
+    """L66 post-encode check: every star pixel (overlay alpha > 60) of every sparkle burst frame, at its time in
+    the clip, against the face and tag boxes at that same time. Returns one error per burst with hits."""
+    from app.cuberton import fx
+
+    errs = []
+    cache = os.path.dirname(job["out_dir"])
+    for b in job.get("bursts", []):
+        if b.get("kind") != "sparkles":
+            continue
+        bd = fx.burst_dir("sparkles", WIDTH, HEIGHT, cache, avoid=sparkle_avoid(job))
+        t0 = float(job.get("pad_seconds", 0)) + float(b.get("at", 0.0))
+        hits = 0
+        for k, f in enumerate(sorted(x for x in os.listdir(bd) if x.startswith("b_"))):
+            a = Image.open(os.path.join(bd, f)).getchannel("A").resize((WIDTH // 4, HEIGHT // 4))
+            w, h = a.size
+            px = a.load()
+            for x0, y0, x1, y1 in boxes_at(job, t0 + k / fx.BURST_FPS):
+                for y in range(max(0, int(y0 * h)), min(h, int(y1 * h) + 1)):
+                    for x in range(max(0, int(x0 * w)), min(w, int(x1 * w) + 1)):
+                        hits += px[x, y] > 60
+        if hits:
+            errs.append(f"L66 shot {job['index']}: {hits} sparkle pixels on faces or tags (burst at {b.get('at')})")
+    return errs
 
 
 NIGHT_LUMA_MIN = 40  # L63: director/reviewer target 45-60 for the midnight wide (it measured 17)

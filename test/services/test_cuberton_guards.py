@@ -154,7 +154,8 @@ class TestSparkleAvoidNamedFaces(unittest.TestCase):
         d = tempfile.mkdtemp()
         json.dump({"face_boxes": [], "named_face_boxes": [{"uid": "narrator_extra", "box": [0.1, 0.2, 0.3, 0.4]}]},
                   open(os.path.join(d, "report.json"), "w"))
-        self.assertIn([0.1, 0.2, 0.3, 0.4], sparkle_avoid({"out_dir": d}))
+        a = sparkle_avoid({"out_dir": d})
+        self.assertTrue(any(b[0] <= 0.1 and b[1] <= 0.2 and b[2] >= 0.3 and b[3] >= 0.4 for b in a))
 
 
 class TestSparkleEveryFaceAndTag(unittest.TestCase):
@@ -175,12 +176,42 @@ class TestSparkleEveryFaceAndTag(unittest.TestCase):
         boxes = [[0.2, 0.3, 0.5, 0.5], [0.6, 0.1, 0.7, 0.2]]
         json.dump({"face_boxes": [], "sparkle_boxes": boxes}, open(os.path.join(d, "report.json"), "w"))
         avoid = sparkle_avoid(job)
-        for b in boxes:
-            self.assertIn(b, avoid)
+        for b in boxes:  # L66: padded, so each box sits inside one avoid box
+            self.assertTrue(any(a[0] <= b[0] and a[1] <= b[1] and a[2] >= b[2] and a[3] >= b[3] for a in avoid))
         last = sparkle_frames(200, 356, seed=7, avoid=avoid)[3]
         for x0, y0, x1, y1 in boxes:  # no star pixel inside any box
             crop = last.crop((int(x0 * 200), int(y0 * 356), int(x1 * 200), int(y1 * 356)))
             self.assertLess(max(crop.getchannel("A").getdata()), 40)
+
+
+class TestPunchMapping(unittest.TestCase):
+    """L66 (gate 10): sparkle boxes follow the comp's real punch zoom. Runs the punch filter on a dot."""
+
+    def test_dot_lands_on_mapped_box(self):
+        import json
+        import os
+        import subprocess
+        import tempfile
+
+        from PIL import Image, ImageDraw
+
+        from app.cuberton import render
+        d = tempfile.mkdtemp()
+        json.dump({"face_boxes": [], "sparkle_boxes": [[0.45, 0.47, 0.55, 0.57]], "punch_box": [0.36, 0.46, 0.64, 0.62]},
+                  open(os.path.join(d, "report.json"), "w"))
+        im = Image.new("RGB", (render.WIDTH, render.HEIGHT), "black")
+        ImageDraw.Draw(im).rectangle((render.WIDTH * 0.5 - 6, render.HEIGHT * 0.52 - 6, render.WIDTH * 0.5 + 6,
+                                      render.HEIGHT * 0.52 + 6), fill="white")
+        im.save(os.path.join(d, "dot.png"))
+        job = {"out_dir": d, "punch_at": 0.0, "pad_seconds": 0.0}
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-loop", "1", "-t", "0.5", "-i", os.path.join(d, "dot.png"),
+                        "-vf", "fps=30" + render.punch_vf(job), "-frames:v", "12", os.path.join(d, "o_%02d.png")],
+                       check=True)
+        o = Image.open(os.path.join(d, "o_12.png")).convert("L").point(lambda v: 255 if v > 128 else 0)
+        x0, y0, x1, y1 = o.getbbox()
+        cx, cy = (x0 + x1) / 2 / render.WIDTH, (y0 + y1) / 2 / render.HEIGHT
+        boxes = render.boxes_at(job, 0.45)
+        self.assertTrue(any(b[0] <= cx <= b[2] and b[1] <= cy <= b[3] for b in boxes), (cx, cy, boxes[:2]))
 
 
 class TestNightLuma(unittest.TestCase):
