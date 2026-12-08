@@ -277,6 +277,26 @@ def _ground_at(p, dg, max_top=0.6):
     return loc.z <= max_top
 
 
+WALKS = ("walk_cycle", "walk_by", "wander", "run", "hop_travel")
+
+
+def actor_marks(job) -> list:
+    """L69: every cast member's start mark, plus points every 1.5 units along a walk's heading (up to 12 units),
+    so dressing never lands on an actor or in a walker's path. Yaw 0 faces -Y; yaw t faces (sin t, -cos t)."""
+    walkers = {a.get("who") for a in job.get("actions", []) if a.get("act") in WALKS}
+    out = []
+    for m in job.get("cast", []):
+        pos = m.get("pos")
+        if not pos:
+            continue
+        out.append(Vector((pos[0], pos[1], 0)))
+        if m.get("uid", m.get("id")) in walkers:
+            t = math.radians(m.get("yaw", 0) or 0)
+            d = Vector((math.sin(t), -math.cos(t), 0))
+            out += [Vector((pos[0], pos[1], 0)) + d * (1.5 * k) for k in range(1, 9)]
+    return out
+
+
 def _clear_of(p, keep_out, cam_seg, r=2.2):
     for q in keep_out:
         if (Vector((q.x, q.y)) - Vector((p.x, p.y))).length < r + 0.8:
@@ -300,7 +320,8 @@ def dress(scene, job, budget=70):
     rnd = random.Random(sum(map(ord, job.get("set_id", "set"))))
     dg = bpy.context.evaluated_depsgraph_get()
     marks = [o.matrix_world.translation.copy() for o in bpy.data.objects if o.name.startswith("MARK_")]
-    plate = job.get("plate", {})
+    marks += actor_marks(job)  # L69: the cast's own marks and walk paths stay clear too
+    plate = job.get("cam") or job.get("plate", {})  # L69: an explicit shot camera, not the plate's, sets the view
     cam = Vector(plate.get("loc", (0, -12, 2)))
     tgt = Vector(plate.get("target", (0, 0, 2)))
     cam_seg = (Vector((cam.x, cam.y)), Vector((tgt.x, tgt.y)))

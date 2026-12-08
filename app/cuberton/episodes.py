@@ -129,6 +129,7 @@ PACES = ("town", "slow")
 ENDINGS = ("loop", "cliffhanger")
 MIN_BEATS, MAX_BEATS = 8, 30
 MAX_SHOTS_PER_BEAT = 4
+MAX_LIGHT_CUTS = 6  # L68: a beat that relights ONE locked frame (same cam, each shot has "light") may cut more often
 # Cast ids a shot may name besides bible characters: "murderer" is the hidden
 # role (hands only); "extra" is one generic townsperson; "crowd" is a group.
 SPECIAL_CAST = ("murderer", "extra", "crowd")
@@ -164,6 +165,19 @@ def _approved_new_characters() -> set:
         return set(registry.render_members())
     except Exception:  # the registry is optional (no asset pack yet)
         return set()
+
+
+def is_light_cut_beat(shots) -> bool:
+    """True when every shot is the same locked camera frame and only the light changes (L68)."""
+    if not isinstance(shots, list) or len(shots) < 2 or not all(isinstance(s, dict) for s in shots):
+        return False
+    cams = {json.dumps(s.get("cam"), sort_keys=True) for s in shots}
+    return (len(cams) == 1 and shots[0].get("cam") is not None and all(s.get("light") for s in shots)
+            and all(s.get("camera") == "locked" for s in shots))
+
+
+def max_shots(shots) -> int:
+    return MAX_LIGHT_CUTS if is_light_cut_beat(shots) else MAX_SHOTS_PER_BEAT
 
 
 def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
@@ -205,8 +219,8 @@ def _validate_schema2(ep: dict, index: int, bible: Bible, path: str) -> dict:
             if c not in known_cast:
                 fail(f"{blabel}: unknown cast_hidden id {c!r}")
         shots = beat.get("shots")
-        if not isinstance(shots, list) or not 1 <= len(shots) <= MAX_SHOTS_PER_BEAT:
-            fail(f"{blabel}: 'shots' must be a list of 1 to {MAX_SHOTS_PER_BEAT} shot entries")
+        if not isinstance(shots, list) or not 1 <= len(shots) <= max_shots(shots):
+            fail(f"{blabel}: 'shots' must be a list of 1 to {MAX_SHOTS_PER_BEAT} shot entries ({MAX_LIGHT_CUTS} for a light-cut beat)")
         for j, shot in enumerate(shots):
             slabel = f"{blabel} shot {j + 1}"
             if not isinstance(shot, dict):

@@ -41,6 +41,26 @@
     {
       "episode": 8,
       "fact": "The narrator spent his last word answering her. Do not explain this in the next episode."
+    },
+    {
+      "episode": 11,
+      "fact": "Before any named neighbors moved in, everyone in town was a Guest except Joe (and Dice). Guests get numbers, not names. They show up every morning, can't talk, jump, and poof at midnight; the next day's numbers are all new."
+    },
+    {
+      "episode": 11,
+      "fact": "Guest 2035 was the only one who came back every morning with the same number. He sat on Joe's welcome mat and jumped with Dice. Nobody saw him leave; Joe only heard the poof. He never came back."
+    },
+    {
+      "episode": 11,
+      "fact": "Joe reads every number, looking for 2035. Dice still sits on the mat."
+    },
+    {
+      "episode": 11,
+      "fact": "Nobody knows why Guests poof, or why Joe doesn't."
+    },
+    {
+      "episode": 11,
+      "fact": "A Guest with no number sat down next to Dice. It didn't jump. It looked at the space above Joe's head, where an empty tag flickered for a moment."
     }
   ],
   "locked": [

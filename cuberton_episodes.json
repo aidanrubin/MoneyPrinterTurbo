@@ -4410,6 +4410,2402 @@
           ]
         ]
       }
+    },
+    {
+      "episode_no": 12,
+      "schema": 2,
+      "title": "Everyone Is a Guest, Part 2",
+      "hook": "In this town, everyone is a Guest. Except me.",
+      "pace": "town",
+      "slow_open": "In this town,",
+      "chant": false,
+      "beats": [
+        {
+          "id": 1,
+          "t_start": 0.0,
+          "t_end": 3.5,
+          "line": "In this town, everyone is a Guest. Except me. My name is Joe.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "fly",
+              "cast": [
+                "narrator_extra",
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 10,
+              "focus": "narrator_extra",
+              "light": "morning",
+              "action": "Joe walks toward camera and stops; the blank Guest a step behind",
+              "guest_pos": {
+                "narrator_extra": [
+                  0.0,
+                  3.0,
+                  0.0
+                ],
+                "g_empty": [
+                  0.8,
+                  5.0,
+                  0.0
+                ]
+              },
+              "guest_face": {
+                "narrator_extra": [
+                  0.0,
+                  -300.0
+                ],
+                "g_empty": [
+                  0.8,
+                  -300.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "walk_cycle",
+                  "start": 0,
+                  "end": 1.3
+                },
+                {
+                  "who": "g_empty",
+                  "act": "walk_cycle",
+                  "start": 0,
+                  "end": 1.4
+                }
+              ],
+              "dur": 1.919,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "lens": 40,
+              "cast": [
+                "narrator_extra",
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 10,
+              "focus": "narrator_extra",
+              "light": "morning",
+              "action": "Joe stands centred, the blank Guest soft over his shoulder",
+              "guest_pos": {
+                "narrator_extra": [
+                  0.0,
+                  0.5,
+                  0.0
+                ],
+                "g_empty": [
+                  0.8,
+                  2.5,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "idle",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 2.571,
+              "location": "main_street"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "t_start": 3.5,
+          "t_end": 7.0,
+          "line": "The Guest with no number didn't leave. It followed me all day.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "WIDE",
+              "camera": "track",
+              "cast": [
+                "narrator_extra",
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 8,
+              "focus": "narrator_extra",
+              "light": "morning",
+              "action": "Joe and the blank Guest walk in lockstep, side-on",
+              "cam": {
+                "loc": [
+                  -6.5,
+                  4.0,
+                  3.0
+                ],
+                "target": [
+                  1.5,
+                  4.0,
+                  2.6
+                ],
+                "lens": 28
+              },
+              "guest_pos": {
+                "narrator_extra": [
+                  1.5,
+                  5.5,
+                  0.0
+                ],
+                "g_empty": [
+                  1.5,
+                  8.3,
+                  0.0
+                ]
+              },
+              "guest_face": {
+                "narrator_extra": [
+                  1.5,
+                  -300.0
+                ],
+                "g_empty": [
+                  1.5,
+                  -300.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "walk_cycle",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "walk_cycle",
+                  "start": 0
+                }
+              ],
+              "gate_exempt": [
+                "L26"
+              ],
+              "dur": 2.006,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "LOW ANGLE",
+              "camera": "track",
+              "cast": [
+                "narrator_extra",
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "light": "morning",
+              "action": "both pairs of feet walking in step, from behind",
+              "cam": {
+                "loc": [
+                  1.2,
+                  10.5,
+                  0.6
+                ],
+                "target": [
+                  1.5,
+                  4.0,
+                  1.0
+                ],
+                "lens": 28
+              },
+              "guest_pos": {
+                "narrator_extra": [
+                  1.5,
+                  3.0,
+                  0.0
+                ],
+                "g_empty": [
+                  1.5,
+                  5.0,
+                  0.0
+                ]
+              },
+              "guest_face": {
+                "narrator_extra": [
+                  1.5,
+                  -300.0
+                ],
+                "g_empty": [
+                  1.5,
+                  -300.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "walk_cycle",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "walk_cycle",
+                  "start": 0
+                }
+              ],
+              "gate_exempt": [
+                "L9",
+                "L26",
+                "L49",
+                "L50"
+              ],
+              "dur": 0.652,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "WIDE",
+              "camera": "creep",
+              "cast": [
+                "narrator_extra",
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 10,
+              "focus": "narrator_extra",
+              "light": "morning",
+              "action": "high angle: the pair, tiny, still walking",
+              "wide_loc": [
+                -3.0,
+                -14.0,
+                12.0
+              ],
+              "wide_target": [
+                1.5,
+                1.0,
+                1.0
+              ],
+              "lens": 22,
+              "punch_at": 0.226,
+              "guest_pos": {
+                "narrator_extra": [
+                  1.5,
+                  0.0,
+                  0.0
+                ],
+                "g_empty": [
+                  1.5,
+                  2.0,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "walk_cycle",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "walk_cycle",
+                  "start": 0
+                }
+              ],
+              "gate_exempt": [
+                "L26"
+              ],
+              "dur": 0.722,
+              "location": "main_street"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "t_start": 7.0,
+          "t_end": 9.5,
+          "line": "To the mailbox. To the corner. Back to the mailbox.",
+          "location": "corner",
+          "held": false,
+          "shots": [
+            {
+              "plate": "corner_wide",
+              "props": [
+                {
+                  "id": "mailbox",
+                  "loc": [
+                    0.0,
+                    -1.3,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "lens": 32,
+              "frame_x": 0.38,
+              "cast": [
+                "narrator_extra",
+                "guest#empty"
+              ],
+              "focus": "narrator_extra",
+              "light": "day",
+              "action": "Joe at the mailbox, the blank Guest behind him",
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "look_down",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 0.956,
+              "location": "corner"
+            },
+            {
+              "plate": "corner_wide",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "lens": 32,
+              "orbit": [
+                180,
+                1.6
+              ],
+              "cast": [
+                "narrator_extra",
+                "guest#empty"
+              ],
+              "focus": "narrator_extra",
+              "light": "day",
+              "action": "Joe at the corner looking around, the Guest behind him",
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "look_around",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 0.773,
+              "location": "corner"
+            },
+            {
+              "plate": "corner_wide",
+              "props": [
+                {
+                  "id": "mailbox",
+                  "loc": [
+                    0.0,
+                    -1.3,
+                    0
+                  ]
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "lens": 32,
+              "frame_x": 0.38,
+              "cast": [
+                "narrator_extra",
+                "guest#empty"
+              ],
+              "focus": "narrator_extra",
+              "light": "day",
+              "action": "Joe at the mailbox, the blank Guest behind him (repeat frame, punch)",
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "look_down",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "punch_at": 0.51,
+              "dur": 1.141,
+              "location": "corner"
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "t_start": 9.5,
+          "t_end": 12.0,
+          "line": "Guests jump. This one just watched me.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "creep",
+              "lens": 35,
+              "cast": [
+                "guests"
+              ],
+              "crowd": 6,
+              "light": "day",
+              "action": "a group of Guests hopping, arms up, tags readable",
+              "dur": 0.662,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "CLOSE-UP",
+              "camera": "locked",
+              "lens": 65,
+              "cast": [
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 8,
+              "focus": "g_empty",
+              "light": "day",
+              "hide_tags": true,
+              "show_tags": [
+                "g_empty"
+              ],
+              "action": "the blank Guest's flat face, crowd hopping soft behind",
+              "guest_pos": {
+                "g_empty": [
+                  -4.5,
+                  -4.0,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 0.772,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "REACTION",
+              "camera": "locked",
+              "lens": 45,
+              "cast": [
+                "narrator_extra",
+                "guest#empty"
+              ],
+              "focus": "narrator_extra",
+              "light": "day",
+              "action": "Joe glances back at it",
+              "guest_pos": {
+                "narrator_extra": [
+                  -4.5,
+                  -4.0,
+                  0.0
+                ],
+                "g_empty": [
+                  -3.0,
+                  -1.5,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "turn_head_right",
+                  "start": 0.1
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 0.756,
+              "location": "main_street"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "t_start": 12.0,
+          "t_end": 17.0,
+          "line": "Dice sniffed it. Then he sat down next to it, like he used to with two thousand and thirty five.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "DICE LOW",
+              "camera": "creep",
+              "lens": 24,
+              "cast": [
+                "dog",
+                "guest#empty"
+              ],
+              "focus": "dog",
+              "light": "morning",
+              "action": "Dice trots in and sniffs the Guest's feet",
+              "guest_pos": {
+                "dog": [
+                  -7.6,
+                  2.0,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "guest_face": {
+                "dog": [
+                  -4.0,
+                  2.0
+                ]
+              },
+              "cam": {
+                "loc": [
+                  -9.2,
+                  -1.8,
+                  0.75
+                ],
+                "target": [
+                  -4.8,
+                  2.2,
+                  0.6
+                ],
+                "lens": 24
+              },
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "walk_cycle",
+                  "start": 0,
+                  "end": 0.8
+                },
+                {
+                  "who": "dog",
+                  "act": "sniff",
+                  "start": 0.8
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "grade_ev": -0.3,
+              "dur": 1.203,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -4.0,
+                  -6.5,
+                  3.8
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  3.6
+                ],
+                "lens": 29
+              },
+              "cast": [
+                "dog",
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "light": "morning",
+              "action": "Dice sits beside the blank Guest on the mat",
+              "guest_pos": {
+                "dog": [
+                  -2.9,
+                  2.1,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "grade_ev": -0.3,
+              "dur": 1.253,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "CLOSE-UP",
+              "camera": "creep",
+              "creep_per_s": 0.03,
+              "lens": 65,
+              "cast": [
+                "dog",
+                "guest#empty"
+              ],
+              "focus": "dog",
+              "light": "morning",
+              "action": "Dice looking up at the Guest",
+              "guest_pos": {
+                "dog": [
+                  -2.9,
+                  2.1,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 2.694,
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "t_start": 17.0,
+          "t_end": 20.5,
+          "line": "That night I stayed up to see why I don't poof.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "lens": 32,
+              "orbit": [
+                70,
+                1.6
+              ],
+              "cast": [
+                "narrator_extra",
+                "guest#empty"
+              ],
+              "focus": "narrator_extra",
+              "light": "dusk",
+              "action": "Joe on the porch with a mug, the blank Guest on the mat",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.6,
+                  1.0,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "sip_mug",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 0.997,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "CLOSE-UP",
+              "camera": "creep",
+              "creep_per_s": 0.03,
+              "lens": 45,
+              "frame_x": 0.66,
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "dusk",
+              "action": "Joe, mug at his chin, slow blink",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.6,
+                  1.0,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "sip_mug",
+                  "start": 0
+                }
+              ],
+              "dur": 1.343,
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "t_start": 20.5,
+          "t_end": 24.0,
+          "line": "At midnight, every Guest went poof. Except it. And me.",
+          "location": "townhall_clock",
+          "held": false,
+          "shots": [
+            {
+              "plate": "clock_nine",
+              "shot": "INSERT",
+              "camera": "locked",
+              "lens": 50,
+              "cast": [],
+              "props": [],
+              "bg_crowd": 0,
+              "light": "night",
+              "clock_click": 0.25,
+              "action": "the clock hits midnight",
+              "dur": 0.561,
+              "location": "townhall_clock"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "WIDE",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  0.0,
+                  -9.0,
+                  2.5
+                ],
+                "target": [
+                  0.0,
+                  12.0,
+                  5.3
+                ],
+                "lens": 22
+              },
+              "cast": [
+                "guests",
+                "guest#empty"
+              ],
+              "crowd": 12,
+              "poof_all_at": 0.35,
+              "poof_keep": [
+                "g_empty"
+              ],
+              "light": "night",
+              "focus": "g_empty",
+              "action": "every Guest poofs, the blank Guest stays",
+              "guest_pos": {
+                "g_empty": [
+                  1.5,
+                  6.0,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "gate_exempt": [
+                "L26"
+              ],
+              "dur": 1.375,
+              "location": "main_street"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "WIDE",
+              "camera": "creep",
+              "creep_per_s": 0.03,
+              "lens": 28,
+              "cast": [
+                "narrator_extra",
+                "guest#empty"
+              ],
+              "focus": "narrator_extra",
+              "light": "night",
+              "action": "the two survivors on the porch, puffs drifting",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.4,
+                  0.6,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "poof_far": [
+                {
+                  "at": 0.2,
+                  "pos": [
+                    3.0,
+                    -9.0,
+                    3.0
+                  ],
+                  "scale": 1.6
+                }
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 1.144,
+              "location": "narrator_house"
+            }
+          ],
+          "silence": true
+        },
+        {
+          "id": 8,
+          "t_start": 24.0,
+          "t_end": 26.0,
+          "line": "",
+          "location": "narrator_house",
+          "held": true,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "REACTION",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -0.7,
+                  -5.6,
+                  4.8
+                ],
+                "target": [
+                  -1.4,
+                  0.6,
+                  4.4
+                ],
+                "lens": 40
+              },
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "night",
+              "action": "Joe pats his arms, checking he's there",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.4,
+                  0.6,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "pat_arms",
+                  "start": 0.1
+                }
+              ],
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "t_start": 26.0,
+          "t_end": 30.5,
+          "line": "In my window's reflection, there was a tag above my head. Empty.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "OVER-SHOULDER",
+              "camera": "creep",
+              "creep_per_s": 0.03,
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "night",
+              "action": "Joe's shoulder in front of his dark window; his reflection in the glass",
+              "cam": {
+                "loc": [
+                  8.7,
+                  -7.6,
+                  4.6
+                ],
+                "target": [
+                  7.4,
+                  -1.0,
+                  4.6
+                ],
+                "lens": 40
+              },
+              "reflection": {
+                "window": [
+                  7.5,
+                  -1.0,
+                  5.0
+                ],
+                "w": 3.0,
+                "h": 3.6
+              },
+              "guest_pos": {
+                "narrator_extra": [
+                  7.5,
+                  -3.2,
+                  0.0
+                ]
+              },
+              "guest_yaw": {
+                "narrator_extra": 180
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "gate_exempt": [
+                "L9",
+                "L26",
+                "L49",
+                "L50"
+              ],
+              "dur": 1.497,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "INSERT",
+              "camera": "creep",
+              "creep_per_s": 0.05,
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "night",
+              "action": "the reflection's head and its EMPTY tag",
+              "cam": {
+                "loc": [
+                  7.5,
+                  -6.4,
+                  5.6
+                ],
+                "target": [
+                  7.5,
+                  1.2,
+                  5.6
+                ],
+                "lens": 65
+              },
+              "reflection": {
+                "window": [
+                  7.5,
+                  -1.0,
+                  5.0
+                ],
+                "w": 3.0,
+                "h": 3.6
+              },
+              "guest_pos": {
+                "narrator_extra": [
+                  7.5,
+                  -3.2,
+                  0.0
+                ]
+              },
+              "guest_yaw": {
+                "narrator_extra": 180
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "gate_exempt": [
+                "L9",
+                "L26",
+                "L49",
+                "L50",
+                "L10"
+              ],
+              "dur": 2.223,
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "t_start": 30.5,
+          "t_end": 34.0,
+          "line": "Guests only get numbers. Nobody says their names. So they poof.",
+          "location": "main_street",
+          "held": false,
+          "shots": [
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "HIGH ANGLE",
+              "camera": "locked",
+              "cast": [],
+              "light": "night",
+              "cam": {
+                "loc": [
+                  0.0,
+                  -10.0,
+                  9.0
+                ],
+                "target": [
+                  0.0,
+                  14.0,
+                  1.0
+                ],
+                "lens": 24
+              },
+              "action": "the empty street at night, wisps under the lamps",
+              "poof_far": [
+                {
+                  "at": 0.1,
+                  "pos": [
+                    -3.0,
+                    6.0,
+                    1.5
+                  ],
+                  "scale": 1.2
+                },
+                {
+                  "at": 0.6,
+                  "pos": [
+                    3.5,
+                    14.0,
+                    1.5
+                  ],
+                  "scale": 1.2
+                }
+              ],
+              "dur": 1.527,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "LOW ANGLE",
+              "camera": "creep",
+              "creep_per_s": 0.03,
+              "cast": [],
+              "light": "night",
+              "cam": {
+                "loc": [
+                  3.5,
+                  -3.0,
+                  0.7
+                ],
+                "target": [
+                  5.5,
+                  6.0,
+                  2.5
+                ],
+                "lens": 28
+              },
+              "action": "a lamp post, a wisp drifting through its light",
+              "poof_far": [
+                {
+                  "at": 0.15,
+                  "pos": [
+                    5.0,
+                    5.0,
+                    1.8
+                  ],
+                  "scale": 1.0
+                }
+              ],
+              "dur": 1.326,
+              "location": "main_street"
+            },
+            {
+              "plate": "townhall_long",
+              "props": [],
+              "bg_crowd": 0,
+              "shot": "HIGH ANGLE",
+              "camera": "locked",
+              "cast": [],
+              "light": "night",
+              "cam": {
+                "loc": [
+                  0.0,
+                  -10.0,
+                  9.0
+                ],
+                "target": [
+                  0.0,
+                  14.0,
+                  1.0
+                ],
+                "lens": 24
+              },
+              "action": "the empty street at night, wisps under the lamps",
+              "poof_far": [
+                {
+                  "at": 0.1,
+                  "pos": [
+                    -3.0,
+                    6.0,
+                    1.5
+                  ],
+                  "scale": 1.2
+                },
+                {
+                  "at": 0.6,
+                  "pos": [
+                    3.5,
+                    14.0,
+                    1.5
+                  ],
+                  "scale": 1.2
+                }
+              ],
+              "dur": 0.837,
+              "location": "main_street"
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "t_start": 34.0,
+          "t_end": 38.5,
+          "line": "I have a name. But nobody in this town has ever said it.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "CLOSE-UP",
+              "camera": "locked",
+              "lens": 50,
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "night",
+              "action": "Joe's deadpan face, centred",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.4,
+                  0.6,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "dur": 0.865,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "CLOSE-UP",
+              "camera": "creep",
+              "creep_per_s": 0.03,
+              "lens": 40,
+              "orbit": [
+                25,
+                null
+              ],
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "night",
+              "action": "3/4 on Joe; the faint empty tag flickers above his head",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.4,
+                  0.6,
+                  0.0
+                ]
+              },
+              "joe_tag_flicker": [
+                {
+                  "at": 1.311,
+                  "pattern": [
+                    6
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "dur": 2.185,
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "t_start": 38.5,
+          "t_end": 41.5,
+          "line": "Every night, my tag flickers a little more.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -1.2,
+                  -8.6,
+                  3.7
+                ],
+                "target": [
+                  -1.2,
+                  0.8,
+                  3.3
+                ],
+                "lens": 32
+              },
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.2,
+                  0.8,
+                  0.0
+                ]
+              },
+              "gate_exempt": [
+                "L26"
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "light": "dawn",
+              "action": "porch frame, lighting cut",
+              "dur": 0.744,
+              "joe_tag_flicker": [
+                {
+                  "at": 0.12,
+                  "pattern": [
+                    6
+                  ]
+                }
+              ],
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -1.2,
+                  -8.6,
+                  3.7
+                ],
+                "target": [
+                  -1.2,
+                  0.8,
+                  3.3
+                ],
+                "lens": 32
+              },
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.2,
+                  0.8,
+                  0.0
+                ]
+              },
+              "gate_exempt": [
+                "L26"
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "light": "night",
+              "action": "porch frame, lighting cut (night)",
+              "dur": 0.133,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -1.2,
+                  -8.6,
+                  3.7
+                ],
+                "target": [
+                  -1.2,
+                  0.8,
+                  3.3
+                ],
+                "lens": 32
+              },
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.2,
+                  0.8,
+                  0.0
+                ]
+              },
+              "gate_exempt": [
+                "L26"
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "light": "dawn",
+              "action": "porch frame, lighting cut",
+              "dur": 0.744,
+              "joe_tag_flicker": [
+                {
+                  "at": 0.12,
+                  "pattern": [
+                    8
+                  ]
+                }
+              ],
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -1.2,
+                  -8.6,
+                  3.7
+                ],
+                "target": [
+                  -1.2,
+                  0.8,
+                  3.3
+                ],
+                "lens": 32
+              },
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.2,
+                  0.8,
+                  0.0
+                ]
+              },
+              "gate_exempt": [
+                "L26"
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "light": "night",
+              "action": "porch frame, lighting cut (night)",
+              "dur": 0.133,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -1.2,
+                  -8.6,
+                  3.7
+                ],
+                "target": [
+                  -1.2,
+                  0.8,
+                  3.3
+                ],
+                "lens": 32
+              },
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.2,
+                  0.8,
+                  0.0
+                ]
+              },
+              "gate_exempt": [
+                "L26"
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "light": "dawn",
+              "action": "porch frame, lighting cut",
+              "joe_tag_flicker": [
+                {
+                  "at": 0.12,
+                  "pattern": [
+                    10
+                  ]
+                }
+              ],
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "t_start": 41.5,
+          "t_end": 45.0,
+          "line": "This morning, the blank Guest jumped once on my mat.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "WIDE",
+              "camera": "creep",
+              "cast": [
+                "narrator_extra",
+                "dog",
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 6,
+              "focus": "g_empty",
+              "light": "morning",
+              "wide_loc": [
+                -3.0,
+                -13.0,
+                2.6
+              ],
+              "wide_target": [
+                -3.5,
+                2.0,
+                3.2
+              ],
+              "lens": 28,
+              "action": "morning: the new crowd hopping in front, Dice and the blank Guest on the mat",
+              "guest_pos": {
+                "narrator_extra": [
+                  -1.4,
+                  0.6,
+                  0.0
+                ],
+                "dog": [
+                  -2.9,
+                  2.1,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                },
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                },
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "gate_exempt": [
+                "L26"
+              ],
+              "grade_ev": -0.3,
+              "dur": 0.597,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "cam": {
+                "loc": [
+                  -4.0,
+                  -6.5,
+                  3.8
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  3.6
+                ],
+                "lens": 29
+              },
+              "cast": [
+                "dog",
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "light": "morning",
+              "action": "the mat frame, the Guest still",
+              "guest_pos": {
+                "dog": [
+                  -2.9,
+                  2.1,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                },
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                }
+              ],
+              "grade_ev": -0.3,
+              "dur": 1.369,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "MEDIUM",
+              "camera": "locked",
+              "lens": 32,
+              "orbit": [
+                70,
+                1.4
+              ],
+              "cast": [
+                "dog",
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "light": "morning",
+              "action": "the one jump on the mat",
+              "guest_pos": {
+                "dog": [
+                  -2.9,
+                  2.1,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "jump_once",
+                  "start": 0.299
+                },
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                }
+              ],
+              "grade_ev": -0.3,
+              "dur": 0.774,
+              "location": "narrator_house"
+            }
+          ],
+          "silence": true
+        },
+        {
+          "id": 14,
+          "t_start": 45.0,
+          "t_end": 48.0,
+          "line": "Dice jumped with it. Same jump. Same spot.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "shot": "DICE LOW",
+              "cast": [
+                "dog",
+                "guest#empty",
+                "narrator_extra"
+              ],
+              "focus": "dog",
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "jump",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "jump_once",
+                  "start": 0
+                },
+                {
+                  "who": "narrator_extra",
+                  "act": "idle",
+                  "start": 0
+                }
+              ],
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "guest_pos": {
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ],
+                "dog": [
+                  -2.6,
+                  1.0,
+                  0.0
+                ],
+                "narrator_extra": [
+                  -0.6,
+                  -1.0,
+                  0.0
+                ]
+              },
+              "camera": "creep",
+              "lens": 24,
+              "light": "morning",
+              "grade_ev": -0.3,
+              "dur": 0.948,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "REACTION",
+              "cast": [
+                "dog",
+                "guest#empty",
+                "narrator_extra"
+              ],
+              "focus": "dog",
+              "actions": [
+                {
+                  "who": "dog",
+                  "act": "dice_wag",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                },
+                {
+                  "who": "narrator_extra",
+                  "act": "idle",
+                  "start": 0
+                }
+              ],
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "guest_pos": {
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ],
+                "dog": [
+                  -2.6,
+                  1.0,
+                  0.0
+                ],
+                "narrator_extra": [
+                  -0.6,
+                  -1.0,
+                  0.0
+                ]
+              },
+              "camera": "locked",
+              "lens": 45,
+              "punch_at": 1.187,
+              "light": "morning",
+              "frame_x": 0.42,
+              "grade_ev": -0.3,
+              "dur": 1.732,
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "t_start": 48.0,
+          "t_end": 52.0,
+          "line": "It was two thousand and thirty five. He came back. Just without his number.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "INSERT",
+              "camera": "creep",
+              "creep_per_s": 0.05,
+              "lens": 85,
+              "cast": [
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "light": "morning",
+              "action": "the blank tag shows 2035, then goes empty",
+              "guest_pos": {
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "tag_flash": [
+                {
+                  "uid": "g_empty",
+                  "value": "2035",
+                  "at": 0.3,
+                  "pattern": [
+                    8,
+                    4,
+                    4
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 2.018,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "shot": "CLOSE-UP",
+              "cast": [
+                "guest#empty"
+              ],
+              "focus": "g_empty",
+              "camera": "locked",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "guest_pos": {
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "bg_crowd": 0,
+              "lens": 65,
+              "light": "morning",
+              "actions": [
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                }
+              ],
+              "dur": 2.122,
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "t_start": 52.0,
+          "t_end": 56.0,
+          "line": "Somebody has to say my name before my tag goes blank.",
+          "location": "narrator_house",
+          "held": false,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "REACTION",
+              "camera": "locked",
+              "lens": 45,
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "still",
+              "action": "Joe looks from the Guest up to the air above his head",
+              "guest_pos": {
+                "narrator_extra": [
+                  -0.6,
+                  -0.4,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "look_up",
+                  "start": 0.5
+                }
+              ],
+              "dur": 1.492,
+              "location": "narrator_house"
+            },
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "LOW ANGLE",
+              "camera": "creep",
+              "creep_per_s": 0.03,
+              "lens": 28,
+              "orbit": [
+                0,
+                1.0
+              ],
+              "cast": [
+                "narrator_extra"
+              ],
+              "focus": "narrator_extra",
+              "light": "still",
+              "action": "Joe low in frame, the empty air above him",
+              "guest_pos": {
+                "narrator_extra": [
+                  -0.6,
+                  -0.4,
+                  0.0
+                ]
+              },
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                }
+              ],
+              "dur": 1.718,
+              "location": "narrator_house"
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "t_start": 56.0,
+          "t_end": 62.0,
+          "line": "Nobody in this town can talk.",
+          "location": "narrator_house",
+          "held": true,
+          "shots": [
+            {
+              "plate": "narrator_house",
+              "props": [
+                {
+                  "id": "doormat",
+                  "loc": [
+                    -4.0,
+                    2.3,
+                    0.0
+                  ],
+                  "abs": true
+                }
+              ],
+              "bg_crowd": 0,
+              "shot": "PULL-BACK REVEAL",
+              "camera": "pull",
+              "cast": [
+                "narrator_extra",
+                "dog",
+                "guest#empty",
+                "guests"
+              ],
+              "crowd": 8,
+              "focus": "narrator_extra",
+              "light": "still",
+              "action": "pull back from Joe into the street; Dice and 2035 on the mat; a faint tag flickers over Joe",
+              "guest_pos": {
+                "narrator_extra": [
+                  -0.6,
+                  -0.4,
+                  0.0
+                ],
+                "dog": [
+                  -2.9,
+                  2.1,
+                  0.0
+                ],
+                "g_empty": [
+                  -4.0,
+                  2.3,
+                  0.0
+                ]
+              },
+              "joe_tag_flicker": [
+                {
+                  "at": 2.5,
+                  "pattern": [
+                    4,
+                    4,
+                    4
+                  ]
+                }
+              ],
+              "actions": [
+                {
+                  "who": "narrator_extra",
+                  "act": "deadpan_idle",
+                  "start": 0
+                },
+                {
+                  "who": "g_empty",
+                  "act": "stand_breathe",
+                  "start": 0
+                },
+                {
+                  "who": "dog",
+                  "act": "dice_sit",
+                  "start": 0
+                }
+              ],
+              "grade_ev": -0.3,
+              "location": "narrator_house"
+            }
+          ],
+          "twist": true
+        }
+      ],
+      "ending": "cliffhanger",
+      "bridge_line": "Nobody in this town can talk.",
+      "cut_on_word": "talk",
+      "tail_seconds": 2.0,
+      "tail_sfx": "tick.wav",
+      "cover_text": "Say his name.  Post caption: Who's going to say his name? 👇\nDONE WHEN: passes gate-auto-checks A1-A10 and the release gate in FIX-CHECKLIST.md (incl. night luma, sparkle check, face-centred punches, tail ≤0.5 s); reviewer before Aidan.",
+      "post_caption": "",
+      "part": "2 of the Guest arc. Picks up the morning after part 1's \"It just looked up. Right above my head.\" Prequel to * The Guest Who Stayed.",
+      "lore_added": [],
+      "source_prompt": true,
+      "everyone_guest": true,
+      "manual_punches": true
     }
   ]
 }

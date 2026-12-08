@@ -65,13 +65,19 @@ def check_sequence(jobs: list[dict]) -> tuple[list[str], list[str]]:
     setup = lambda j: (j.get("plate", {}).get("id") if isinstance(j.get("plate"), dict) else j.get("plate"),  # noqa: E731
                        j.get("shot"), j.get("focus"), j.get("lens"), str(j.get("orbit")),
                        str((j.get("cam") or {}).get("loc")))  # L39: a new lens, orbit or camera is a new setup
+    # L68: a light cut (same frame, only the sky preset changes) continues one shot, it is not a new one
+    relit = lambda a, b: setup(a) == setup(b) and a.get("sky_preset") != b.get("sky_preset")  # noqa: E731
     run = 1
     for a, b in zip(jobs, jobs[1:]):
+        if relit(a, b):
+            continue
         run = run + 1 if setup(a) == setup(b) else 1
         if run > MAX_SAME_SETUP_RUN:
             errs.append(f"L11 shots {b['index'] - run + 1}-{b['index']}: {run} shots in a row with the same setup {setup(b)}")
     run = 0
-    for j in jobs:
+    for i, j in enumerate(jobs):
+        if i and relit(jobs[i - 1], j):
+            continue
         run = run + 1 if j.get("camera") == "locked" else 0
         if run > MAX_LOCKED_RUN:
             errs.append(f"L11 shot {j['index']}: {run} locked shots in a row (max {MAX_LOCKED_RUN})")
@@ -86,7 +92,8 @@ def check_sequence(jobs: list[dict]) -> tuple[list[str], list[str]]:
     if len(skies) >= 3 and skies[-1] != "night" and skies.count(skies[-1]) == 1:
         errs.append(f"L12 shot {jobs[-1]['index']}: the last shot alone is lit '{skies[-1]}'")
     if jobs:
-        share = sum(j.get("camera") == "locked" for j in jobs) / len(jobs)
+        cuts = [j for i, j in enumerate(jobs) if not (i and relit(jobs[i - 1], j))]  # L68
+        share = sum(j.get("camera") == "locked" for j in cuts) / len(cuts)
         if not LOCKED_SHARE[0] <= share <= LOCKED_SHARE[1]:
             warns.append(f"M8.5 locked share {share:.0%} (target {LOCKED_SHARE[0]:.0%}-{LOCKED_SHARE[1]:.0%})")
     return errs, warns

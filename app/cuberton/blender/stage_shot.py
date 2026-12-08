@@ -80,6 +80,7 @@ SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
     "dawn": ("#7FA6D9", "#FFC48A", 0.85, (1.0, 0.8, 0.6), 3.2),
     "still": ("#5E93D6", "#B9D6F0", 0.9, (1.0, 0.97, 0.92), 3.5),
     "uncanny": ("#7F93B3", "#C9CFD8", 0.75, (0.85, 0.9, 1.0), 2.6),  # rev 7: cool gradient + dim clouds (L58)
+    "dusk": ("#6B3FA0", "#FF8A3D", 0.8, (1.0, 0.62, 0.35), 3.5),  # ep012 director: sunset sky, low warm sun, lamp on
 }
 UNITS_PER_M = 2.4  # a Cuberton character is ~4.3 units tall; director heights are given in metres
 
@@ -1006,7 +1007,7 @@ def add_face_fill(scene, cam, preset="day"):
     Parented to the camera so it follows every move; it lights what we look at, the way a bounce card does."""
     light = bpy.data.lights.new("FX_face_fill", type="SUN")
     # L47 (gate B6): coloured moods keep a front fill of at least 30% of the key; night and uncanny fill cool
-    light.energy = {"night": 0.6, "sunset": 0.55, "dawn": 1.05, "uncanny": 1.1}.get(preset, 0.8)
+    light.energy = {"night": 0.6, "sunset": 0.55, "dawn": 1.05, "uncanny": 1.1, "dusk": 1.1}.get(preset, 0.8)
     light.color = (0.62, 0.71, 1.0) if preset in ("night", "uncanny") else (1.0, 0.97, 0.92)
     try:
         light.use_shadow = False
@@ -1070,7 +1071,7 @@ def night_lights(scene, cam, preset):
     """L63: the night key came from a fixed sun angle at 0.8, so the midnight wide measured mean luma 17
     (target 45-60). Aim the moon key from behind the camera's left at 35 degrees and add a warm rim from the far
     end of the street, both set from the camera so every night shot gets the same shape of light."""
-    if preset != "night":
+    if preset not in ("night", "dusk"):
         return None
     scene.frame_set(1)
     fwd = cam.matrix_world.to_quaternion() @ Vector((0, 0, -1))
@@ -1087,6 +1088,11 @@ def night_lights(scene, cam, preset):
         sun = bpy.data.lights.new("Sun", type="SUN")
         keys = [bpy.data.objects.new("Sun", sun)]
         scene.collection.objects.link(keys[0])
+    if preset == "dusk":  # ep012 director: a low warm sun (6 degrees) from screen-right, no rim
+        for i, o in enumerate(keys):
+            o.data.energy = 3.5 if i == 0 else 0.0
+            aim(o, left * -1.0 + fwd * 0.3, 6.0)
+        return {"key": keys[0].name, "key_energy": 3.5, "rim_energy": 0.0}
     for i, o in enumerate(keys):
         o.data.color = C.hex_to_linear(NIGHT_KEY[0])[:3]
         o.data.energy = NIGHT_KEY[1] if i == 0 else 0.0
@@ -1103,9 +1109,9 @@ def mood_dressing(scene, preset):
     """L47 (director rev 3, 7.1): at night and dawn the town is lit from inside. Shop windows and door glass glow
     warm (#FFB35C, strength 6 at night, 1.5 at dawn), every lamp bulb glows and throws a warm pool on the ground,
     and Guest tags glow (1.5) so the numbers read at phone size."""
-    if preset not in ("night", "dawn"):
+    if preset not in ("night", "dawn", "dusk"):
         return
-    night = preset == "night"
+    night = preset in ("night", "dusk")  # dusk (ep012 6.x): porch lamp on with its warm pool
     glow = C.material("#FFB35C", 0.5, emissive=6.0 if night else 1.5)
     bulb = C.material("#FFE2A8", 0.5, emissive=8.0 if night else 2.0)
     for o in list(bpy.data.objects):
@@ -1871,7 +1877,8 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
     if job.get("hide_tags"):  # review: a close-up that isn't about the number shows no tag (no half-cropped tags)
         members = [m for m in members if m.get("uid") in job.get("show_tags", [])]
     flick = job.get("joe_tag_flicker")
-    if not members and flick is None and job.get("poof_all_at") is None and not job.get("poof_far"):
+    if not members and flick is None and job.get("poof_all_at") is None and not job.get("poof_far") \
+            and not job.get("tag_flash"):
         return
     coll = bpy.data.collections.new("GUEST_FX")
     bpy.context.scene.collection.children.link(coll)
@@ -1894,7 +1901,7 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
             PL.pop_in(root, f, fps=fps)
         elif m.get("tag_pop") is not None:
             PL.pop_in(root, to_f(m["tag_pop"]), fps=fps)
-        if job.get("poof_all_at") is not None:  # midnight: every Guest goes poof at once (a few frames apart)
+        if job.get("poof_all_at") is not None and uid not in (job.get("poof_keep") or []):  # midnight: all poof
             f = to_f(job["poof_all_at"]) + (hash(uid) % 5)
             PL.make_poof(coll, rig.matrix_world.translation + Vector((0, 0, 2.5)), frame_start=f, fps=fps, scale=0.9)
             _hide_all(body, f - 1, False)
@@ -1905,11 +1912,167 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
         faint = C.material("#FFFFFF", 0.5, emissive=0.15)
         for o in parts:
             o.data.materials[0] = faint
-        f = to_f(flick)
         _hide_all(parts, 1, True)
-        n = max(1, round(4 * fps / 30))  # director rev 1 + reviewer: 4 f on, 4 off, 4 on (3 f read as a glitch)
-        for k, hide in ((0, False), (n, True), (2 * n, False), (3 * n, True)):
-            _hide_all(parts, f + k, hide)
+        for f0, pattern in flicker_runs(flick):
+            f, on = to_f(f0), False
+            for n30 in pattern:  # frame counts at 30 fps, alternating on / off (part 2: never under 4 f, L68)
+                on = not on
+                _hide_all(parts, f, not on)
+                f += max(1, round(n30 * fps / 30))
+            _hide_all(parts, f, True)
+    for tf in job.get("tag_flash") or []:  # part 2 (15.1): the blank tag shows a number, on/off, then empty again
+        rig = rigs.get(tf["uid"])
+        if rig is None:
+            continue
+        root2, parts2 = make_tag(f"{tf['uid']}_flash", rig, str(tf["value"]), cam, coll, job.get("tag_card_dir"))
+        empty = [o for o in bpy.data.objects if o.parent is not None and o.parent.name == f"TAG_{tf['uid']}"]
+        _hide_all(parts2, 1, True)
+        f, on = to_f(float(tf["at"])), False
+        for n30 in tf.get("pattern", [8, 4, 4]):
+            on = not on
+            _hide_all(parts2, f, not on)
+            _hide_all(empty, f, on)
+            f += max(1, round(n30 * fps / 30))
+        _hide_all(parts2, f, True)
+        _hide_all(empty, f, False)
+
+
+def add_mug(rig, coll):
+    """ep012 6.x: Joe's mug, held in the right hand (sip_mug). A small original cylinder mug with a handle."""
+    pb = rig.pose.bones.get("Forearm.R")
+    if pb is None:
+        return None
+    body = C.make_cylinder("PRP_mug", 0.24, 0.42, (0, 0, 0), C.material("#E2574C", 0.45), coll) \
+        if hasattr(C, "make_cylinder") else None
+    if body is None:
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.24, depth=0.42, vertices=24)
+        body = bpy.context.active_object
+        body.name = "PRP_mug"
+        body.data.materials.append(C.material("#E2574C", 0.45))
+        for c in list(body.users_collection):
+            c.objects.unlink(body)
+        coll.objects.link(body)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.12, minor_radius=0.035)
+    handle = bpy.context.active_object
+    handle.name = "PRP_mug_handle"
+    handle.data.materials.append(C.material("#E2574C", 0.45))
+    for c in list(handle.users_collection):
+        c.objects.unlink(handle)
+    coll.objects.link(handle)
+    handle.rotation_euler = (math.radians(90), 0, 0)
+    handle.location = (0.26, 0, 0)
+    handle.parent = body
+    tea = C.make_cylinder("PRP_mug_tea", 0.2, 0.02, (0, 0, 0.2), C.material("#6B3E22", 0.4), coll) \
+        if hasattr(C, "make_cylinder") else None
+    if tea is not None:
+        tea.parent = body
+    body.parent = rig
+    body.parent_type = "BONE"
+    body.parent_bone = "Forearm.R"
+    # bone space: Y runs along the forearm; the hand is at its tail. Hold the mug upright in the fist.
+    body.location = (0.0, pb.bone.length + 0.05, -0.32)
+    body.rotation_euler = (math.radians(-90), 0, 0)
+    return body
+
+
+REFLECT_WALL = "#F3E6C4"  # the warm house wall (Guest arc); the trim matches the house windows
+
+
+def add_reflection(job, rigs, colls, cam, coll):
+    """ep012 beat 9 (reviewer audit 3): Joe's reflection in a dark front window, faked. A facade panel with a window
+    hole stands where the job says; behind the hole a dark room holds a mirrored duplicate of Joe (mirror across
+    the glass), seen through a 35%-opacity dark glass plane. The panel and room cast no shadows, so the moon key
+    lights the duplicate like the real Joe. Returns the duplicate rig (for its EMPTY tag)."""
+    spec = job["reflection"]
+    src = rigs.get(spec.get("who", "narrator_extra"))
+    if src is None:
+        return None
+    wx, wy, wz = spec["window"]
+    w, h = float(spec.get("w", 2.4)), float(spec.get("h", 2.2))
+    pw, ph = float(spec.get("panel_w", 9.0)), float(spec.get("panel_h", 9.0))
+    wall = C.material(spec.get("wall", REFLECT_WALL), 0.8)
+    trim = C.material("#FFFFFF", 0.6)
+    dark = C.material("#0A0E16", 0.9)
+    parts = []
+
+    def box(name, size, loc, mat):
+        o = C.make_box(name, size, loc, mat, coll) if hasattr(C, "make_box") else None
+        if o is None:
+            bpy.ops.mesh.primitive_cube_add(size=1)
+            o = bpy.context.active_object
+            o.name = name
+            o.scale = size
+            o.location = loc
+            o.data.materials.append(mat)
+            for c in list(o.users_collection):
+                c.objects.unlink(o)
+            coll.objects.link(o)
+        o.visible_shadow = False
+        parts.append(o)
+        return o
+
+    t = 0.2  # panel thickness
+    side = (pw - w) / 2
+    box("RFL_wall_l", (side, t, ph), (wx - w / 2 - side / 2, wy, ph / 2), wall)
+    box("RFL_wall_r", (side, t, ph), (wx + w / 2 + side / 2, wy, ph / 2), wall)
+    box("RFL_wall_b", (w, t, wz - h / 2), (wx, wy, (wz - h / 2) / 2), wall)
+    box("RFL_wall_t", (w, t, ph - wz - h / 2), (wx, wy, (ph + wz + h / 2) / 2), wall)
+    for name, size, loc in (("RFL_trim_t", (w + 0.36, 0.3, 0.18), (wx, wy - 0.1, wz + h / 2 + 0.09)),
+                            ("RFL_trim_b", (w + 0.5, 0.42, 0.2), (wx, wy - 0.15, wz - h / 2 - 0.1)),
+                            ("RFL_trim_l", (0.18, 0.3, h), (wx - w / 2 - 0.09, wy - 0.1, wz)),
+                            ("RFL_trim_r", (0.18, 0.3, h), (wx + w / 2 + 0.09, wy - 0.1, wz))):
+        box(name, size, loc, trim)
+    depth = float(spec.get("depth", 6.0))  # the dark room behind the glass (deeper than Joe stands in front)
+    box("RFL_room_back", (w + 4, 0.1, h + 4), (wx, wy + depth, wz), dark)
+    box("RFL_room_l", (0.1, depth, h + 4), (wx - w / 2 - 2, wy + depth / 2, wz), dark)
+    box("RFL_room_r", (0.1, depth, h + 4), (wx + w / 2 + 2, wy + depth / 2, wz), dark)
+    box("RFL_room_t", (w + 4, depth, 0.1), (wx, wy + depth / 2, wz + h / 2 + 2), dark)
+    box("RFL_room_f", (w + 4, depth, 0.1), (wx, wy + depth / 2, wz - h / 2 - 2), dark)
+    glass_me = bpy.data.meshes.new("RFL_glass")
+    gy = wy - 0.02
+    glass_me.from_pydata([(wx - w / 2, gy, wz - h / 2), (wx + w / 2, gy, wz - h / 2), (wx + w / 2, gy, wz + h / 2),
+                          (wx - w / 2, gy, wz + h / 2)], [], [(0, 1, 2, 3)])
+    glass = bpy.data.objects.new("RFL_glass", glass_me)
+    coll.objects.link(glass)
+    gm = bpy.data.materials.new("RFL_glass_mat")
+    gm.use_nodes = True
+    bs = gm.node_tree.nodes.get("Principled BSDF")
+    bs.inputs["Base Color"].default_value = (0.02, 0.03, 0.05, 1)
+    bs.inputs["Alpha"].default_value = float(spec.get("glass_opacity", 0.35))
+    bs.inputs["Roughness"].default_value = 0.1
+    for attr, val in (("surface_render_method", "BLENDED"), ("blend_method", "BLEND")):
+        try:
+            setattr(gm, attr, val)
+        except (AttributeError, TypeError):
+            pass
+    glass.data.materials.append(gm)
+    glass.visible_shadow = False
+    # the mirrored duplicate: a copy of the rig (sharing its action) under a mirror empty at the glass plane
+    mirror = bpy.data.objects.new("RFL_mirror", None)
+    coll.objects.link(mirror)
+    mirror.location = (0, 2 * wy, 0)
+    mirror.scale = (1, -1, 1)
+    dup = src.copy()
+    dup.name = "RFL_joe"
+    coll.objects.link(dup)
+    dup.parent = mirror
+    for o in [o for o in bpy.data.objects if o.parent == src]:
+        c = o.copy()
+        coll.objects.link(c)
+        c.parent = dup
+        c.parent_type = o.parent_type
+        c.parent_bone = o.parent_bone
+        c.matrix_parent_inverse = o.matrix_parent_inverse.copy()
+    return dup
+
+
+def flicker_runs(flick):
+    """joe_tag_flicker: a time (part 1: 4 on, 4 off, 4 on), or a list of {"at": s, "pattern": [on, off, on, ...]}."""
+    if isinstance(flick, (int, float)):
+        return [(float(flick), [4, 4, 4])]
+    if isinstance(flick, dict):
+        flick = [flick]
+    return [(float(r["at"]), list(r.get("pattern", [4, 4, 4]))) for r in flick]
 
 HOUSE_EXPOSURE = 0.25  # L60 (set thread, Dec 7): lightness 162 vs 130-140 on the house, so -0.25 stop
 LENS_CONE = 2.5  # L53: no body part within this many units in front of the lens
@@ -2284,12 +2447,19 @@ def preflight(job, scene, cam, rigs, frames, report):
             if None in bones:
                 continue
             prev, slides, grounded = None, [], 0
+            planted = list(rig.get("walk_planted") or [])  # L69: the walk kit's own contact foot, as pin_feet uses
+            w0 = int(rig["pin_walk"][0]) if "pin_walk" in rig else 1
             for f in range(1, frames + 1):
                 scene.frame_set(f)
                 root = rig.matrix_world.translation.copy()
                 ground = root.z
                 feet = [rig.matrix_world @ b.tail for b in bones]
                 low = min(range(2), key=lambda i: feet[i].z)
+                if planted and 0 <= f - w0 < len(planted):
+                    low = int(planted[f - w0])
+                    if low < 0:  # settling: not a planted step (L70)
+                        prev = None
+                        continue
                 down = feet[low].z < ground + 0.12
                 if "pin_walk" in rig:
                     if prev is not None and prev[0] == low and down:
@@ -2554,6 +2724,16 @@ def _path_blocked(a: Vector, b: Vector) -> bool:
     return False
 
 
+def travel_speed(rig, act, fps) -> float:
+    """L69: a wander is a walk-kit walk now (the root follows the planted foot), so its speed is the kit's stride
+    speed for this rig's legs, not the old fixed 1.6 u/s the planner assumed (crowd walkers ran into each other)."""
+    if act == "wander":
+        import walk_kit
+
+        return walk_kit.stride_speed(rig, "walk", fps)
+    return TRAVEL_SPEED[act]
+
+
 def pin_feet(rig, f0, f1, shot=None):
     """Gate (a): walk the root from the legs. Each frame the lower (planted) foot is pinned where it was, and the
     root takes up the difference, so a walk never skates. The net travel follows the gait."""
@@ -2563,10 +2743,19 @@ def pin_feet(rig, f0, f1, shot=None):
         return
     prev = None
     start_loc = rig.location.copy()
+    planted = list(rig.get("walk_planted") or [])  # L69: the walk kit says which foot is down (by height it flipped
+    w0 = int(rig["pin_walk"][0]) if rig.get("pin_walk") else f0  # on short shots, so the root stepped backwards)
     for f in range(f0, f1 + 1):
         scene.frame_set(f)
         feet = [rig.matrix_world @ b.tail for b in bones]
-        low = min(range(2), key=lambda i: feet[i].z)
+        if planted and 0 <= f - w0 < len(planted):
+            low = int(planted[f - w0])
+            if low < 0:  # settling after the walk: the root holds (L70)
+                rig.keyframe_insert("location", frame=f)
+                prev = None
+                continue
+        else:
+            low = min(range(2), key=lambda i: feet[i].z)
         if prev is not None and prev[0] == low:
             d = prev[1] - feet[low].xy
             rig.location.x += d.x
@@ -2614,7 +2803,7 @@ def plan_travel(job, rigs, pad, fps):
                 continue
             fwd.normalize()
             a = rig.location.copy()
-            b = a + fwd * TRAVEL_SPEED[act["act"]] * (t1 - t0 + 0.6)  # + one hop: the last hop can finish late
+            b = a + fwd * travel_speed(rig, act["act"], fps) * (t1 - t0 + 0.6)  # + one hop: can finish late
             clear = not any(_path_blocked(a + Vector((0, 0, h)), b + Vector((0, 0, h))) for h in (0.35, 1.0))
             for k in range(11):
                 if not clear:
@@ -2969,7 +3158,9 @@ def render_job(job: dict) -> dict:
         if member.get("yaw") is not None:
             rig.rotation_euler.z += math.radians(member["yaw"])
     bpy.context.view_layer.update()
-    center = sum((r.location for r in rigs.values()), Vector()) / max(1, len(rigs)) if rigs else Vector(job["plate"]["target"])
+    # L69: an empty shot with its own camera is centred on that camera's target, not the plate's far-off one
+    empty_tgt = (job.get("cam") or {}).get("target") or job["plate"]["target"]
+    center = sum((r.location for r in rigs.values()), Vector()) / max(1, len(rigs)) if rigs else Vector(empty_tgt)
     job["_center"] = tuple(center)
 
     plan_travel(job, rigs, pad, fps)
@@ -3103,6 +3294,30 @@ def render_job(job: dict) -> dict:
     mood_dressing(scene, job.get("sky_preset", "day"))
     report["night_lights"] = night_lights(scene, cam, job.get("sky_preset", "day"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)
+    for rig in rigs.values():
+        if rig.get("mug"):
+            add_mug(rig, next(iter(rig.users_collection)))
+    if job.get("reflection"):
+        rcoll = bpy.data.collections.new("REFLECTION")
+        scene.collection.children.link(rcoll)
+        dup = add_reflection(job, rigs, colls, cam, rcoll)
+        if dup is not None and job["reflection"].get("tag", True):
+            root, parts = make_tag("joe_reflection", dup, "", cam, rcoll, job.get("tag_card_dir"))
+            for o in parts:
+                for slot in o.material_slots:
+                    m = slot.material.copy() if slot.material else None
+                    if m is not None and m.use_nodes:
+                        b = m.node_tree.nodes.get("Principled BSDF")
+                        if b is not None:  # 60% opacity (reviewer audit 3)
+                            for lk in list(m.node_tree.links):
+                                if lk.to_socket == b.inputs["Alpha"]:
+                                    mul = m.node_tree.nodes.new("ShaderNodeMath")
+                                    mul.operation = "MULTIPLY"
+                                    mul.inputs[1].default_value = 0.6
+                                    m.node_tree.links.new(lk.from_socket, mul.inputs[0])
+                                    m.node_tree.links.new(mul.outputs[0], b.inputs["Alpha"])
+                        slot.material = m
+        report["reflection"] = dup.name if dup is not None else None
     clear_lens_cone(job, scene, cam, rigs, colls, frames, report)
     import house_kit
 

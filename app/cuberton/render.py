@@ -387,7 +387,8 @@ GUEST_SLOTS = {
 }
 
 
-GUEST_ACTS = ("hop", "circle_jump", "sit_still", "slow_look_up", "stand_still", "hop_travel", "wander")
+GUEST_ACTS = ("hop", "circle_jump", "sit_still", "slow_look_up", "stand_still", "hop_travel", "wander", "walk_cycle",
+              "jump_once", "stand_breathe")
 # Aidan (Dec 5): "do it so they move around as well, not just all hopping in place". Crowd Guests that would hop
 # take turns from this mix; the movers turn sideways so they cross the frame (stage_shot keeps them apart, L31).
 CROWD_MIX = ("hop_travel", "wander", "hop", "hop_travel", "circle_jump", "wander")
@@ -417,6 +418,9 @@ def guest_layout(members: list[dict], shot: dict) -> list[dict]:
             m.pop("background", None)
             if m["uid"] in (shot.get("guest_yaw") or {}):  # director: turn a pinned character (20.1 sit reads 3/4)
                 m["yaw"] = float(shot["guest_yaw"][m["uid"]])
+            if m["uid"] in (shot.get("guest_face") or {}):  # L69: a walker faces a fixed point (walks a straight line)
+                fx, fy = shot["guest_face"][m["uid"]][:2]
+                m["face_toward"] = [float(fx), float(fy), 0.0]
         elif m.get("id") == "guest" and not str(m.get("uid", "")).startswith("g_") and slots:
             if k >= len(slots):
                 continue
@@ -473,8 +477,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
                 if a["who"] == m["uid"] and a["act"] in ("idle_still", "jump", "hop", "circle_jump", "stare", "hop_travel",
                                                                "wander", "cheer"):
                     a["act"] = "idle" if a["act"] == "idle_still" else "talk"
-                elif a["who"] == m["uid"] and a["act"] == "walk_cycle":  # L33: Joe's walk is planted (no crab skate)
-                    a["act"] = "wander"
+                # L69: Joe's walk_cycle stays a walk-kit walk (planted feet, L33). It used to become the crowd's
+                # 1.6 u/s "wander", so a walk-kit Guest walking behind him caught up and walked into him.
         if m["id"] == "dog" and not any(a["who"] == m["uid"] for a in actions):
             actions.append({"who": m["uid"], "act": "dice_wag", "start": 0, "end": dur})
     # Background townspeople (Drizzle-Style-Specs: 5-15 per wide or medium shot), standing behind the action.
@@ -577,7 +581,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
         "look": LOOK, "action_lib": ACTION_LIB_VERSION, "sky_preset": sky_preset_for(episode, shot),
         # Everyone Is a Guest: all Guests poof at once; Joe's faint empty tag flickers (seconds into the shot)
         "poof_all_at": shot.get("poof_all_at"), "poof_in_at": shot.get("poof_in_at"),
-        "joe_tag_flicker": (dur + shot["joe_tag_flicker"]) if (shot.get("joe_tag_flicker") or 0) < 0 else shot.get("joe_tag_flicker"),
+        "joe_tag_flicker": (dur + shot["joe_tag_flicker"]) if isinstance(shot.get("joe_tag_flicker"), (int, float))
+        and shot["joe_tag_flicker"] < 0 else shot.get("joe_tag_flicker"),
     }
     if camera == "fly":
         job["fly"] = fly_schedule(fps)
@@ -593,7 +598,7 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     from app.cuberton import captions as _cap
     if _cap.caption_raised(shot):  # L46: captions sit above the face here; the preflight checks that band
         job["caption_band"] = list(_cap.caption_band(shot))
-    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt", "frame_x", "poof_far", "cu_widen"):  # only when set
+    for k in ("hide_tags", "show_tags", "wide_loc", "wide_target", "lens", "orbit", "cam", "creep_per_s", "wide_target_end", "gate_exempt", "frame_x", "poof_far", "cu_widen", "tag_flash", "reflection", "poof_keep"):  # only when set
         if shot.get(k):
             job[k] = shot[k]
     ov = (episode.get("set_overrides") or {}).get(job["set_id"])

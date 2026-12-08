@@ -21,7 +21,7 @@ ACTION_NAMES = ("idle", "idle_still", "deadpan_idle", "walk_cycle", "turn_head_l
                 "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
                 "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
                 "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still", "slow_look_up", "stand_still",
-                "hop_travel", "wander")
+                "hop_travel", "wander", "jump_once", "stand_breathe", "sniff", "pat_arms", "look_around", "sip_mug")
 
 
 # Per-character idle poses (review 3: nobody stands in the same stiff pose). Bone: (x, y, z) degrees; the
@@ -95,6 +95,28 @@ def _loop(rig, bone, start, end, period, poses, fps):
         i += 1
 
 
+def _loop_smooth(rig, bone, start, end, period, poses, fps):
+    """Like _loop, but the keys are spaced for a slow drift (breaths); _stepped's linear in-betweens keep it moving.
+    L69: a shot shorter than one step still gets its second pose on the last frame (one key = frozen, L1)."""
+    step = max(1, int(round(period * fps / len(poses))))
+    if end - start < step:
+        _key_rot(rig, bone, start, **poses[0])
+        _key_rot(rig, bone, end, **poses[1 % len(poses)])
+        return
+    _loop(rig, bone, start, end, period, poses, fps)
+
+
+def _hang_arms(rig, start, end, fps):
+    """L69: arms hanging with a slight drift (the deadpan_idle arms), for head-only actions on people (L7)."""
+    if rig.pose.bones.get("Forearm.R") is None:
+        return
+    for side, k in (("L", 1), ("R", -1)):
+        _key_rot(rig, f"Arm.{side}", start, x=-4, z=k * 4)
+        _key_rot(rig, f"Arm.{side}", start + max(2, min(end - start, int(1.4 * fps))), x=3, z=k * 5)
+        _key_rot(rig, f"Forearm.{side}", start, x=-6)
+        _key_rot(rig, f"Forearm.{side}", end, x=-10)
+
+
 def _bob(rig, start, end, fps, amp=0.04, period=1.0, bone="Hips"):
     step = max(1, int(period * fps / 2))
     f, up = start, False
@@ -115,6 +137,9 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         a = "walk_cycle"
     travel = a == "hop_travel"  # Aidan: Guests move around the town, not only hop in place
     if travel:
+        a = "hop"
+    once = a == "jump_once"  # Guest part 2: the blank Guest's one jump (a single hop, then it stands and breathes)
+    if once:
         a = "hop"
     if a in ("idle",):
         # Alive, not frozen: a bob, a glance one way then the other, and a small arm sway.
@@ -154,42 +179,27 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
             _key_rot(rig, f"Forearm.{side}", start, x=0)
             _key_rot(rig, f"Forearm.{side}", end, x=0)
         _hold(rig, "Head", start, end)
-    elif a in ("walk_cycle", "run"):
-        period = 16 / 30 if a == "walk_cycle" else 8 / 30  # v2 3b: walk 16 f, sprint 8 f per cycle
-        speed = 1.6 if a == "walk_cycle" else 3.2
-        # gate (a) sliding feet: the leg swing covers the ground the root travels in each half cycle
-        # (stride 2 * leg * sin(swing) = speed * period / 2), so a planted foot stays put instead of skating
-        leg_b = rig.pose.bones.get("Leg.L")
-        leg = (leg_b.bone.head_local.z * rig.scale.z) if leg_b is not None else 1.0
-        sw = math.degrees(math.asin(min(0.7, speed * period / 2 / (2 * max(0.3, leg)))))
-        _loop(rig, "Leg.L", start, end, period, [{"x": sw}, {"x": -sw}], fps)
-        _loop(rig, "Leg.R", start, end, period, [{"x": -sw}, {"x": sw}], fps)
-        if rig.pose.bones.get("Shin.L") is not None:  # the swinging leg lifts its foot (knee bend), the other plants
-            _loop(rig, "Shin.L", start, end, period, [{"x": 0}, {"x": 45}, {"x": 0}, {"x": 0}], fps)
-            _loop(rig, "Shin.R", start, end, period, [{"x": 0}, {"x": 0}, {"x": 0}, {"x": 45}], fps)
-        _loop(rig, "Arm.L", start, end, period, [{"x": -sw * 0.8}, {"x": sw * 0.8}], fps)
-        _loop(rig, "Arm.R", start, end, period, [{"x": sw * 0.8}, {"x": -sw * 0.8}], fps)
-        if act == "wander":  # gate (a): stage_shot.pin_feet moves the root from the planted foot, so no skating
-            rig["pin_walk"] = (start, end)
-            return _stepped(rig)
-        # Move along the rig's own right-to-left line (screen left from the camera's view).
-        loc0 = rig.location.copy()
-        rig.keyframe_insert("location", frame=start)
-        import mathutils
+    elif a in ("walk_cycle", "run") and dog:  # walk kit: Dice trots (stage-time leg bones), paws don't slide
+        import walk_kit
 
-        dirv = rig.matrix_world.to_3x3() @ mathutils.Vector((0, -1, 0) if forward else (1, 0, 0))
-        rig.location = loc0 + dirv * speed * (end - start) / fps
-        rig.keyframe_insert("location", frame=end)
-        rig.location = loc0
+        walk_kit.trot(rig, start, end, fps)
+    elif a in ("walk_cycle", "run"):
+        # walk kit (Aidan, Dec 7): a continuous Roblox-style gait scaled to the leg length; the root follows the
+        # planted foot (stage_shot.pin_feet), always along the way the character faces (L33: no crab walk)
+        import walk_kit
+
+        walk_kit.walk(rig, start, end, fps, gait="run" if a == "run" else "walk", phase=rnd.uniform(0, 1))
     elif a in ("turn_head_left", "turn_head_right"):
         y = 35 if a == "turn_head_left" else -35
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), y=y)
         _key_rot(rig, "Head", end, y=y)
+        _hang_arms(rig, start, end, fps)
     elif a == "look_down":
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=28)
         _key_rot(rig, "Head", end, x=28)
+        _hang_arms(rig, start, end, fps)
     elif a == "stand_still":  # a Guest standing for its close-up: a breath and a slight arm drift, never frozen (L1)
         _key_rot(rig, "Torso", start, x=0)
         _key_rot(rig, "Torso", start + max(2, min(end - start, int(1.2 * fps))), x=-3)
@@ -204,10 +214,67 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + max(2, int(round(LOOK_UP_EASE_S * fps))), x=-LOOK_UP_PITCH, y=yaw)
         _key_rot(rig, "Head", end, x=-LOOK_UP_PITCH, y=yaw)
+    elif a == "stand_breathe":  # Guest part 2: the blank Guest. A slow breath loop, arms hanging, head level (L1)
+        _loop_smooth(rig, "Torso", start, end, 3.2, [{"x": 0}, {"x": -3}], fps)
+        for side, k in (("L", 1), ("R", -1)):
+            _loop_smooth(rig, f"Arm.{side}", start, end, 3.2, [{"x": -2, "z": k * 3}, {"x": 2, "z": k * 4}], fps)
+        _hold(rig, "Head", start, end)
+    elif a == "sniff" and dog:  # Dice dips his nose twice, quick, then looks up
+        for k, d in enumerate((0.0, 0.35)):
+            f0 = start + int(d * fps)
+            _key_rot(rig, "Head", f0, x=0)
+            _key_rot(rig, "Head", f0 + max(1, int(0.1 * fps)), x=22)
+            _key_rot(rig, "Head", f0 + max(2, int(0.17 * fps)), x=14)
+            _key_rot(rig, "Head", f0 + max(3, int(0.25 * fps)), x=22)
+        _key_rot(rig, "Head", start + int(0.9 * fps), x=-8)
+        _key_rot(rig, "Head", end, x=-8)
+    elif a == "pat_arms":  # Joe checks he's still there: both hands pat his own sides/pockets, head down (L69:
+        # the old cross-body pat put both hands inside the torso, L20)
+        p = max(4, int(0.28 * fps))
+        for side, k in (("R", -1), ("L", 1)):
+            _key_rot(rig, f"Arm.{side}", start, x=-4, z=k * 4)
+            _key_rot(rig, f"Forearm.{side}", start, x=-6)
+        f = start + max(2, int(0.15 * fps))
+        i = 0
+        while f <= end:
+            for side, k in (("R", -1), ("L", 1)):
+                _key_rot(rig, f"Arm.{side}", f, x=-12 if i % 2 == 0 else -6, z=k * 10)
+                _key_rot(rig, f"Forearm.{side}", f, x=-30 if i % 2 == 0 else -14)
+            f += max(2, p // 2)
+            i += 1
+        _key_rot(rig, "Head", start, x=0)
+        _key_rot(rig, "Head", start + p, x=24)  # looks down at himself
+        _key_rot(rig, "Head", end, x=18)
+    elif a == "look_around":  # a glance one way, then the other
+        span = end - start
+        _key_rot(rig, "Head", start)
+        _key_rot(rig, "Head", start + max(2, int(span * 0.25)), y=30)
+        _key_rot(rig, "Head", start + max(3, int(span * 0.6)), y=-28)
+        _key_rot(rig, "Head", end, y=-28)
+        _bob(rig, start, end, fps, 0.02, 1.1, "Hips")
+        _hang_arms(rig, start, end, fps)
+    elif a == "sip_mug":  # Joe holds a mug (stage_shot gives him one) and lifts it to his mouth once a cycle
+        _key_rot(rig, "Arm.R", start, x=-35, y=-20)
+        _key_rot(rig, "Forearm.R", start, x=-95)
+        lift = start + max(3, int(0.6 * fps))
+        _key_rot(rig, "Arm.R", lift, x=-35, y=-20)
+        _key_rot(rig, "Arm.R", lift + max(2, int(0.25 * fps)), x=-60, y=-30)
+        _key_rot(rig, "Forearm.R", lift + max(2, int(0.25 * fps)), x=-120)
+        _key_rot(rig, "Head", lift + max(2, int(0.25 * fps)), x=-8)
+        back = lift + max(5, int(0.9 * fps))
+        _key_rot(rig, "Arm.R", back, x=-35, y=-20)
+        _key_rot(rig, "Forearm.R", back, x=-95)
+        _key_rot(rig, "Head", back, x=0)
+        _key_rot(rig, "Arm.R", end, x=-33, y=-20)
+        _key_rot(rig, "Forearm.R", end, x=-95)
+        _loop_smooth(rig, "Arm.L", start, end, 2.2, [{"x": -4, "z": 4}, {"x": 2, "z": 5}], fps)
+        _bob(rig, start, end, fps, 0.02, 1.2, "Hips")
+        rig["mug"] = True
     elif a == "look_up":
         _key_rot(rig, "Head", start)
         _key_rot(rig, "Head", start + int(0.15 * fps), x=-22)
         _key_rot(rig, "Head", end, x=-22)
+        _hang_arms(rig, start, end, fps)
     elif a in ("hop", "circle_jump") and not dog:
         # Everyone Is a Guest: the old-game newcomer jump. Crouch 3 f, launch, arms up at the top, land soft.
         # hop: one hop every ~0.55 s on the spot; circle_jump: hops while turning one full circle per 1.2 s.
@@ -218,10 +285,11 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
             max(1, round(2 * k30))
         period = crouch + air + land
         H = 1.2 * rnd.uniform(0.9, 1.1)
-        f = start + rnd.randint(0, min(period - 1, round(14 * k30)))  # crowds never hop in lockstep
+        # crowds never hop in lockstep; L69: a single jump starts on its cue (the offset skipped the only hop)
+        f = start if once else start + rnd.randint(0, min(period - 1, round(14 * k30)))
         turn = 0.0
         airs = []  # (lift-off, apex, landing) frames: a travelling hop moves only while its feet are off the ground
-        while f <= end + period:
+        while f <= (start if once else end + period):
             up, down = f + crouch, f + crouch + air
             top = up + air // 2
             keys = [(f, 0.0, 0, 10), (up, -0.18, -25, 15)]
@@ -264,6 +332,10 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
                 rig.location = pos
                 rig.keyframe_insert("location", frame=down - 1)
             rig.location = loc0
+        if once:  # then stand and breathe (never frozen, L1)
+            land_f = start + period + 1
+            _key_rot(rig, "Torso", land_f, x=0)
+            _key_rot(rig, "Torso", land_f + max(2, min(end - land_f, int(1.3 * fps))), x=-3)
     elif a == "sit_still":  # the no-number Guest: sits on the mat, perfectly still but for one breath
         _hold(rig, "Leg.L", start, end, x=-90)
         _hold(rig, "Leg.R", start, end, x=-90)
@@ -392,8 +464,9 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     elif a == "dice_wag":
         _loop(rig, "Body", start, end, 0.25, [{"z": 7}, {"z": -7}], fps)
         _bob(rig, start, end, fps, 0.08, 0.5, "Body")
-    elif a == "dice_sit":
+    elif a == "dice_sit":  # L69: sitting, with a slow breath and a small head drift (a held pose froze him, L1)
         _hold(rig, "Body", start, end, x=-18)
+        _loop_smooth(rig, "Head", start, end, 2.4, [{"x": 0, "z": 0}, {"x": -4, "z": 3}], fps)
     elif a == "lean_in":
         _key_rot(rig, "Torso", start)
         _key_rot(rig, "Torso", start + int(0.25 * fps), x=18)
@@ -414,7 +487,9 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _hold(rig, "Arm.L", start, end, z=-165)
     else:
         raise KeyError(a)
-    if not dog and rig.pose.bones.get("Forearm.R") is not None:
+    if not dog and rig.pose.bones.get("Forearm.R") is not None and a not in ("walk_cycle", "run"):
+        # L69: the walk kit keys its own knees and elbows every frame; the old _joints walk loop overwrote some of
+        # those frames, so the feet jumped (a foot moved 1.4 units in one frame) and the root stepped back
         _joints(rig, a, start, end, fps, rnd)
     _stepped(rig)
 

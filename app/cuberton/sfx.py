@@ -79,6 +79,16 @@ RECIPES = {
     "munch": "anoisesrc=d=0.6:c=brown:a=0.8:r=48000,lowpass=f=900,tremolo=f=6:d=1.0",
     "hiss": "anoisesrc=d=0.5:c=white:a=0.4:r=48000,highpass=f=4000,afade=t=in:d=0.05,afade=t=out:st=0.3:d=0.2",
     "clack": "aevalsrc='0.8*sin(2*PI*900*t)*exp(-t*90)':d=0.06:s=48000,highpass=f=300",
+    # Guest part 2 (reviewer audit 3, Dec 8): part 1 skipped these cues. All synthesized here, original.
+    "clock_bong": "aevalsrc='0.6*sin(2*PI*196*t)*exp(-t*1.1)+0.3*sin(2*PI*392*t)*exp(-t*1.6)"
+                  "+0.18*sin(2*PI*523*t)*exp(-t*2.2)+0.12*sin(2*PI*741*t)*exp(-t*3)':d=2.4:s=48000",
+    "low_bong": "aevalsrc='0.7*sin(2*PI*98*t)*exp(-t*1.4)+0.25*sin(2*PI*196*t)*exp(-t*2)':d=1.8:s=48000",
+    "paw_taps": "aevalsrc='0.7*sin(2*PI*700*t)*(exp(-mod(t,0.11)*70))*lt(t,0.44)':d=0.5:s=48000,lowpass=f=2200",
+    "whine": "aevalsrc='0.35*sin(2*PI*(900+180*sin(2*PI*1.6*t))*t)*(1-exp(-t*20))*exp(-max(0,t-0.5)*5)':d=0.9:s=48000,"
+             "lowpass=f=2500",
+    "boings_bg": "aevalsrc='0.22*sin(2*PI*(170+120*sin(2*PI*9*mod(t,0.37)))*t)*exp(-mod(t,0.37)*6)"
+                 "+0.16*sin(2*PI*(230+150*sin(2*PI*8*mod(t+0.19,0.53)))*t)*exp(-mod(t+0.19,0.53)*6)':d=2.0:s=48000,"
+                 "lowpass=f=1800,afade=t=out:st=1.4:d=0.6",
     # Room tone: a very quiet bed (about -50 LUFS after the mix) under every non-black frame.
     "room_tone": "anoisesrc=d=8:c=brown:a=0.02:r=48000,lowpass=f=600,highpass=f=60",
 }

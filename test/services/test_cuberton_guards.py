@@ -66,6 +66,21 @@ class GuardTests(unittest.TestCase):
         errs, _ = guards.check_sequence(jobs)
         self.assertTrue(any("locked shots in a row" in e for e in errs))
 
+    def test_l68_light_cut_is_one_shot(self):
+        cam = {"loc": [0, -8, 3], "target": [0, 0, 2]}
+        skies = ["dawn", "night", "dawn", "night", "dawn"]
+        jobs = [job(i + 1, camera="locked", focus="j", shot="MEDIUM", cam=cam, sky_preset=k) for i, k in enumerate(skies)]
+        errs, _ = guards.check_sequence(jobs)
+        self.assertFalse([e for e in errs if e.startswith("L11")], errs)
+
+    def test_l68_light_cut_schema(self):
+        from app.cuberton import episodes
+        cam = {"loc": [0, -8, 3], "target": [0, 0, 2]}
+        shots = [{"camera": "locked", "cam": cam, "light": k} for k in ("dawn", "night", "dawn", "night", "dawn")]
+        self.assertEqual(episodes.max_shots(shots), episodes.MAX_LIGHT_CUTS)
+        shots[2] = dict(shots[2], cam={"loc": [1, -8, 3], "target": [0, 0, 2]})
+        self.assertEqual(episodes.max_shots(shots), episodes.MAX_SHOTS_PER_BEAT)
+
     def test_l3_one_fly(self):
         errs, _ = guards.check_sequence([job(1, camera="fly"), job(2, camera="fly"), job(3)])
         self.assertTrue(any(e.startswith("L3") for e in errs))
@@ -248,6 +263,58 @@ class TestEmptyTagCard(unittest.TestCase):
         self.assertTrue(tag_cards.card_path("").endswith("_empty.png"))
         w, h = img.size
         self.assertEqual(img.getpixel((w // 2, h // 2))[3], 0)  # the middle stays clear: no digits, no fill
+
+
+@unittest.skipUnless(__import__("shutil").which("blender"), "needs Blender")
+class TestL69InBlender(unittest.TestCase):
+    """L69: dressing avoids walk paths; a short breath loop still moves (runs inside Blender)."""
+
+    def test_actor_marks_and_short_loop(self):
+        import os
+        import subprocess
+        code = (
+            "import sys; sys.path.insert(0, 'app/cuberton/blender')\n"
+            "import bpy, dressing, actions as A\n"
+            "job = {'cast': [{'uid': 'a', 'pos': [0, 0, 0], 'yaw': 0}, {'uid': 'b', 'pos': [5, 5, 0]}],\n"
+            "       'actions': [{'who': 'a', 'act': 'walk_cycle'}]}\n"
+            "m = dressing.actor_marks(job)\n"
+            "assert len(m) == 10, len(m)\n"
+            "assert min(p.y for p in m) < -11, 'walk path runs along the heading'\n"
+            "arm = bpy.data.armatures.new('t'); rig = bpy.data.objects.new('t', arm)\n"
+            "bpy.context.scene.collection.objects.link(rig); bpy.context.view_layer.objects.active = rig\n"
+            "bpy.ops.object.mode_set(mode='EDIT'); b = arm.edit_bones.new('Torso'); b.tail = (0, 0, 1)\n"
+            "bpy.ops.object.mode_set(mode='POSE')\n"
+            "A._loop_smooth(rig, 'Torso', 1, 20, 3.2, [{'x': 0}, {'x': -3}], 30)\n"
+            "import walk_kit\n"
+            "fc = [f for f in walk_kit._fcurves(rig) if 'Torso' in f.data_path and f.array_index == 0][0]\n"
+            "vals = [k.co.y for k in fc.keyframe_points]\n"
+            "assert max(vals) - min(vals) > 1e-3, vals\n"
+            "print('L69 OK')\n")
+        code += (
+            "import walk_kit\n"
+            "bpy.ops.object.mode_set(mode='OBJECT')\n"
+            "bpy.ops.wm.open_mainfile(filepath='assets/cuberton/masters/narrator_extra/narrator_extra.blend')\n"
+            "import stage_shot as SS\n"
+            "rig = [o for o in bpy.data.objects if o.type == 'ARMATURE'][0]\n"
+            "walk_kit.walk(rig, 1, 20, 30, phase=0.37)\n"
+            "y0 = rig.location.y; SS.pin_feet(rig, 1, 24)\n"
+            "ys = []\n"
+            "for f in range(1, 25):\n"
+            "    bpy.context.scene.frame_set(f); ys.append(rig.location.y)\n"
+            "assert all(b <= a + 0.02 for a, b in zip(ys, ys[1:])), ys\n"
+            "assert ys[-1] < y0 - 1.0, ys\n"
+            "print('L70 OK')\n")
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
+            fh.write(code)
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        code = code.replace("'app/cuberton/blender'", repr(os.path.join(root, "app/cuberton/blender")))
+        with open(fh.name, "w") as out:
+            out.write(code)
+        r = subprocess.run(["blender", "-b", "--python", fh.name], capture_output=True, text=True, cwd=root)
+        os.unlink(fh.name)
+        self.assertIn("L69 OK", r.stdout + r.stderr, (r.stdout + r.stderr)[-1500:])
+        self.assertIn("L70 OK", r.stdout + r.stderr, (r.stdout + r.stderr)[-1500:])
 
 
 if __name__ == "__main__":

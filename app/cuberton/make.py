@@ -41,7 +41,10 @@ SFX_SYNONYMS = {"door slam": "slam", "slam": "slam", "door": "door", "lock clunk
                 "munch": "munch", "chew": "munch", "hiss": "hiss", "clack": "clack", "register": "ding",
                 "drawer": "slam", "knock": "door", "squeak": "pop", "puff": "poof", "achoo": "sniff",
                 "cheer": "murmur", "crickets": "chime", "rumble": "thud", "heave": "thud", "birds": "chime",
-                "pen": "scratch", "swish": "whoosh", "chair": "creak", "beep": "bing", "siren": "whistle"}
+                "pen": "scratch", "swish": "whoosh", "chair": "creak", "beep": "bing", "siren": "whistle",
+                "clock bong": "clock_bong", "low bong": "low_bong", "bong": "low_bong", "paw taps": "paw_taps",
+                "soft whine": "whine", "whine": "whine", "background boings": "boings_bg", "boings fade": "boings_bg",
+                "boings": "boings_bg", "soft thump": "thud"}
 SPECIAL_WORDS = [(r"\b(townsperson|customer|customers|kids|kid|stranger)\b", "extra"),
                  (r"\b(whole town|everyone|everybody|the town|crowd|the line|frat guys?|townsfolk|people)\b", "crowd"),
                  (r"\b(murderer|knife hands|the hands|whose hands|hands only)\b", "murderer")]
