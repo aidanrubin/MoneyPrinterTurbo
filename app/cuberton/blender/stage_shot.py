@@ -1996,7 +1996,7 @@ def add_mug(rig, coll):
     return body
 
 
-REFLECT_WALL = "#F3E6C4"  # the warm house wall (Guest arc); the trim matches the house windows
+REFLECT_WALL = "#566070"  # L76: a mid grey-blue panel; the cream one blew out to white under the night key (ep12 9.1)
 
 
 def add_reflection(job, rigs, colls, cam, coll):
@@ -2190,6 +2190,7 @@ def limb_over_body(scene, cam, rigs, samples) -> list:
     torsos = {u: [c for c in r.children_recursive if c.type == "MESH" and c.parent_bone == "Torso" and not c.hide_render]
               for u, r in rigs.items()}
     out, seen = [], set()
+    crowd = lambda uid: re.fullmatch(r"guest\d+", str(uid)) is not None  # noqa: E731
     for f in samples:
         scene.frame_set(f)
         boxes = {}
@@ -2210,6 +2211,8 @@ def limb_over_body(scene, cam, rigs, samples) -> list:
                     continue
                 h = world_to_camera_view(scene, cam, r.matrix_world @ pb.tail)
                 for v, (x0, x1, y0, y1, z) in boxes.items():
+                    if crowd(u) and crowd(v):  # background crowd overlapping in depth is normal staging
+                        continue
                     if v != u and x0 < h.x < x1 and y0 < h.y < y1 and 0 < h.z < z and (u, v) not in seen:
                         seen.add((u, v))
                         out.append(f"L75 frame {f}: {u}'s {side} hand crosses in front of {v}'s body")
