@@ -2184,6 +2184,38 @@ def _in_frame(scene, cam, pt, margin=0.0):
     return p.z > 0 and margin <= p.x <= 1 - margin and margin <= p.y <= 1 - margin, p
 
 
+def limb_over_body(scene, cam, rigs, samples) -> list:
+    """L75: on any sampled frame, a hand (Forearm tail) of one person that sits inside another person's torso box
+    on screen (shrunk 10%) and nearer the lens than that torso is an error."""
+    torsos = {u: [c for c in r.children_recursive if c.type == "MESH" and c.parent_bone == "Torso" and not c.hide_render]
+              for u, r in rigs.items()}
+    out, seen = [], set()
+    for f in samples:
+        scene.frame_set(f)
+        boxes = {}
+        for u, ms in torsos.items():
+            if not ms:
+                continue
+            pts = [world_to_camera_view(scene, cam, m.matrix_world @ Vector(v)) for m in ms for v in m.bound_box]
+            if any(q.z <= 0 for q in pts):
+                continue
+            xs, ys = [q.x for q in pts], [q.y for q in pts]
+            w, h = max(xs) - min(xs), max(ys) - min(ys)
+            boxes[u] = (min(xs) + 0.1 * w, max(xs) - 0.1 * w, min(ys) + 0.1 * h, max(ys) - 0.1 * h,
+                        sum(q.z for q in pts) / len(pts))
+        for u, r in rigs.items():
+            for side in ("L", "R"):
+                pb = r.pose.bones.get(f"Forearm.{side}")
+                if pb is None:
+                    continue
+                h = world_to_camera_view(scene, cam, r.matrix_world @ pb.tail)
+                for v, (x0, x1, y0, y1, z) in boxes.items():
+                    if v != u and x0 < h.x < x1 and y0 < h.y < y1 and 0 < h.z < z and (u, v) not in seen:
+                        seen.add((u, v))
+                        out.append(f"L75 frame {f}: {u}'s {side} hand crosses in front of {v}'s body")
+    return out
+
+
 def _moving(rig) -> bool:
     """Any pose-bone channel on this rig actually changes value over the shot."""
     for fc in _fcurves(rig):
@@ -2486,6 +2518,9 @@ def preflight(job, scene, cam, rigs, frames, report):
         if cover:
             errs.append(f"L48 {job.get('focus')}'s hand passes over its face on {len(set(cover))} frames "
                         f"(first frame {min(cover)})")
+    # L75 (reviewer, walk kit v2): one character's hand never swings across another character's torso on screen
+    if "L75" not in (job.get("gate_exempt") or []):
+        errs += limb_over_body(scene, cam, rigs, range(1, frames + 1, 3))
     # L31: a travelling Guest never walks through another character (or a wall, checked in plan_travel)
     movers = {u for u, r in rigs.items() if any(fc.data_path == "location" for fc in _fcurves(r))}
     if movers:
