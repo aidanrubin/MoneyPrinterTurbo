@@ -24,12 +24,12 @@
     "guest_pos": {
      "narrator_extra": [
       0.0,
-      3.0,
+      5.5,
       0.0
      ],
      "g_empty": [
       0.8,
-      5.0,
+      7.5,
       0.0
      ]
     },
@@ -48,13 +48,13 @@
       "who": "narrator_extra",
       "act": "walk_cycle",
       "start": 0,
-      "end": 1.3
+      "end": 0.8
      },
      {
       "who": "g_empty",
       "act": "walk_cycle",
       "start": 0,
-      "end": 1.4
+      "end": 0.85
      }
     ],
     "dur": 1.919
@@ -121,12 +121,12 @@
     "cam": {
      "loc": [
       -6.5,
-      4.0,
+      6.9,
       3.0
      ],
      "target": [
       1.5,
-      4.0,
+      6.9,
       2.6
      ],
      "lens": 28
@@ -707,11 +707,19 @@
     "bg_crowd": 0,
     "shot": "MEDIUM",
     "camera": "locked",
-    "lens": 32,
-    "orbit": [
-     70,
-     1.6
-    ],
+    "cam": {
+     "loc": [
+      4.5,
+      0.2,
+      3.4
+     ],
+     "target": [
+      -1.8,
+      1.2,
+      3.0
+     ],
+     "lens": 32
+    },
     "cast": [
      "narrator_extra",
      "guest#empty"
@@ -992,14 +1000,14 @@
     "action": "Joe's shoulder in front of his dark window; his reflection in the glass",
     "cam": {
      "loc": [
-      8.7,
-      -7.6,
-      4.6
+      9.9,
+      -8.4,
+      5.6
      ],
      "target": [
-      7.4,
+      6.9,
       -1.0,
-      4.6
+      4.9
      ],
      "lens": 40
     },
@@ -1062,16 +1070,16 @@
     "action": "the reflection's head and its EMPTY tag",
     "cam": {
      "loc": [
-      7.5,
-      -6.4,
-      5.6
+      9.8,
+      -6.0,
+      5.3
      ],
      "target": [
-      7.5,
+      7.3,
       1.2,
-      5.6
+      4.7
      ],
-     "lens": 65
+     "lens": 55
     },
     "reflection": {
      "window": [
@@ -1964,7 +1972,19 @@
     "shot": "INSERT",
     "camera": "creep",
     "creep_per_s": 0.05,
-    "lens": 85,
+    "cam": {
+     "loc": [
+      -3.6,
+      -3.3,
+      6.2
+     ],
+     "target": [
+      -4.0,
+      2.3,
+      5.95
+     ],
+     "lens": 85
+    },
     "cast": [
      "guest#empty"
     ],

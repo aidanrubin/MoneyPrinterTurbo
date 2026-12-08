@@ -303,7 +303,11 @@ class TestL69InBlender(unittest.TestCase):
             "    bpy.context.scene.frame_set(f); ys.append(rig.location.y)\n"
             "assert all(b <= a + 0.02 for a, b in zip(ys, ys[1:])), ys\n"
             "assert ys[-1] < y0 - 1.0, ys\n"
-            "print('L70 OK')\n")
+            "print('L70 OK')\n"
+            "rig.location.y = 0; SS.add_shadow_pools(bpy.context.scene, {'j': rig})\n"
+            "pool = bpy.data.objects['FX_pool_j']; rig.location.y = -7; bpy.context.view_layer.update()\n"
+            "assert abs(pool.matrix_world.translation.y - rig.matrix_world.translation.y) < 0.3, 'pool follows walker'\n"
+            "print('L71 OK')\n")
         import tempfile
         with tempfile.NamedTemporaryFile("w", suffix=".py", delete=False) as fh:
             fh.write(code)
@@ -315,6 +319,7 @@ class TestL69InBlender(unittest.TestCase):
         os.unlink(fh.name)
         self.assertIn("L69 OK", r.stdout + r.stderr, (r.stdout + r.stderr)[-1500:])
         self.assertIn("L70 OK", r.stdout + r.stderr, (r.stdout + r.stderr)[-1500:])
+        self.assertIn("L71 OK", r.stdout + r.stderr, (r.stdout + r.stderr)[-1500:])
 
 
 if __name__ == "__main__":

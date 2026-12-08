@@ -559,6 +559,13 @@ def add_shadow_pools(scene, rigs):
         w = max(1.5, (max(xs) - min(xs)) * 0.9)
         o = C.make_plane(f"FX_pool_{uid}", w * 1.4, w * 1.1, (rig.location.x, rig.location.y, rig.location.z + 0.04),
                          m, coll)
+        # L71 (reviewer, walk kit v1): the pool was left at the start mark, so a walker's shadow slid across the
+        # empty road ahead of him; it now rides with the rig's root (hops move the Hips bone, so it stays down)
+        bpy.context.view_layer.update()
+        mw = o.matrix_world.copy()
+        o.parent = rig
+        o.matrix_parent_inverse = rig.matrix_world.inverted()
+        o.matrix_world = mw
         try:
             o.visible_shadow = False
         except AttributeError:
@@ -1942,17 +1949,17 @@ def add_mug(rig, coll):
     pb = rig.pose.bones.get("Forearm.R")
     if pb is None:
         return None
-    body = C.make_cylinder("PRP_mug", 0.24, 0.42, (0, 0, 0), C.material("#E2574C", 0.45), coll) \
+    body = C.make_cylinder("PRP_mug", 0.36, 0.56, (0, 0, 0), C.material("#E2574C", 0.45), coll) \
         if hasattr(C, "make_cylinder") else None
     if body is None:
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.24, depth=0.42, vertices=24)
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.36, depth=0.56, vertices=24)
         body = bpy.context.active_object
         body.name = "PRP_mug"
         body.data.materials.append(C.material("#E2574C", 0.45))
         for c in list(body.users_collection):
             c.objects.unlink(body)
         coll.objects.link(body)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.12, minor_radius=0.035)
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.05)
     handle = bpy.context.active_object
     handle.name = "PRP_mug_handle"
     handle.data.materials.append(C.material("#E2574C", 0.45))
@@ -1960,18 +1967,32 @@ def add_mug(rig, coll):
         c.objects.unlink(handle)
     coll.objects.link(handle)
     handle.rotation_euler = (math.radians(90), 0, 0)
-    handle.location = (0.26, 0, 0)
+    handle.location = (0.38, 0, 0)
     handle.parent = body
-    tea = C.make_cylinder("PRP_mug_tea", 0.2, 0.02, (0, 0, 0.2), C.material("#6B3E22", 0.4), coll) \
+    tea = C.make_cylinder("PRP_mug_tea", 0.3, 0.02, (0, 0, 0.27), C.material("#6B3E22", 0.4), coll) \
         if hasattr(C, "make_cylinder") else None
     if tea is not None:
         tea.parent = body
+    # L73 (ep12 stills 6.1/6.2): the old bone-space offset added a second forearm length (bone children start at
+    # the tail), so the mug floated by Joe's head. Now it sits in the fist, measured from the hand mesh, with its
+    # axis along the bone's -Z (upright when the forearm is bent level, as sip_mug holds it).
+    bpy.context.view_layer.update()
+    hands = [c for c in rig.children_recursive if c.type == "MESH" and c.parent_bone == "Forearm.R"
+             and c.name.lower().endswith("hand")]
+    bm = rig.matrix_world @ pb.matrix
+    if hands:
+        h = hands[0]
+        centre = sum((h.matrix_world @ Vector(v) for v in h.bound_box), Vector()) / 8
+    else:
+        centre = rig.matrix_world @ pb.tail
+    rot = bm.to_3x3() @ Matrix.Rotation(math.pi, 3, "X")
+    fwd = (bm.to_3x3() @ Vector((0, 0, 1))).normalized()
+    world = Matrix.Translation(centre - fwd * 0.05) @ rot.to_4x4()
     body.parent = rig
     body.parent_type = "BONE"
     body.parent_bone = "Forearm.R"
-    # bone space: Y runs along the forearm; the hand is at its tail. Hold the mug upright in the fist.
-    body.location = (0.0, pb.bone.length + 0.05, -0.32)
-    body.rotation_euler = (math.radians(-90), 0, 0)
+    bpy.context.view_layer.update()
+    body.matrix_world = world
     return body
 
 
@@ -2076,6 +2097,44 @@ def flicker_runs(flick):
 
 HOUSE_EXPOSURE = 0.25  # L60 (set thread, Dec 7): lightness 162 vs 130-140 on the house, so -0.25 stop
 LENS_CONE = 2.5  # L53: no body part within this many units in front of the lens
+
+
+def clear_fill_blockers(job, scene, cam, rigs, frames, report):
+    """L74 (ep12 stills 9.1): a set 'fill' tree stood between the over-shoulder camera and the window, filling half
+    the frame. Rays from the lens to the focus character's head and body (first, middle and last frame) that hit a
+    fill piece (scenery only: names with '_fill') hide that whole piece (all objects sharing its name stem)."""
+    focus = rigs.get(job.get("focus"))
+    targets = []
+    if focus is None:
+        tgt = (job.get("cam") or job["plate"]).get("target")
+        if tgt is None:
+            return
+    hidden = set()
+    for f in sorted({1, 1 + frames // 2, frames}):
+        scene.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        o = cam.matrix_world.translation.copy()
+        if focus is not None:
+            hp = head_point(focus)
+            targets = [hp, hp - Vector((0, 0, 1.2)), focus.matrix_world.translation + Vector((0, 0, 0.6))]
+        else:
+            targets = [Vector(tgt)]
+        for t in targets:
+            d = t - o
+            hit = scene.ray_cast(dg, o, d.normalized(), distance=max(0.0, d.length - 0.3))
+            ob = hit[4] if hit[0] else None
+            if ob is None or "_fill" not in ob.name:
+                continue
+            stem = ob.name.rsplit("_", 1)[0]
+            for x in bpy.data.objects:
+                if x.name.startswith(stem) and x.name not in hidden:
+                    x.hide_render = True
+                    x.hide_viewport = True
+                    hidden.add(x.name)
+    if hidden:
+        C.log(f"[cuberton] L74: hid {len(hidden)} fill pieces between the lens and {job.get('focus')}")
+    report["fill_hidden"] = sorted(hidden)
+    scene.frame_set(1)
 
 
 def clear_lens_cone(job, scene, cam, rigs, colls, frames, report):
@@ -3184,6 +3243,12 @@ def render_job(job: dict) -> dict:
     for u, rig in rigs.items():
         if "pin_walk" in rig:
             pin_feet(rig, *rig["pin_walk"], job.get("index"))
+            # L72 (reviewer, walk kit v1): a hand prop swinging with the walk read as a stray disc on the next
+            # character's chest; walkers put their hand props away
+            for c in rig.children_recursive:
+                if "_prop_" in c.name:
+                    c.hide_render = True
+                    c.hide_viewport = True
     for member in job["cast"]:
         uid = member.get("uid", member["id"])
         expr = job.get("expressions", {}).get(uid, member.get("expression", "neutral"))
@@ -3319,6 +3384,7 @@ def render_job(job: dict) -> dict:
                         slot.material = m
         report["reflection"] = dup.name if dup is not None else None
     clear_lens_cone(job, scene, cam, rigs, colls, frames, report)
+    clear_fill_blockers(job, scene, cam, rigs, frames, report)
     import house_kit
 
     report["fence_hidden"] = house_kit.clear_near_lens(scene, cam, frames)

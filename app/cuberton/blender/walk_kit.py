@@ -21,7 +21,10 @@ from mathutils import Vector
 R = math.radians
 L_REF = 2.0  # Joe's hip height in units: the reference leg for the cycle timings below
 GAITS = {  # frames per cycle at 30 fps for L_REF, thigh swing, knee at passing, forearm bend, torso lean, arm share
-    "walk": {"period": 16, "swing": 25.0, "knee": 50.0, "forearm": -18.0, "lean": 2.0, "arm": 0.9, "twist": 5.0},
+    # reviewer walk-kit v1 #4 (M8.12): shoulders swing 25-35 deg opposite the legs, forearms near straight down
+    # ep12 stills: the 16-frame cadence covered ~6 u/s, so a "walks in and stops" left the frame; a story walk is a
+    # calmer 20-frame cycle with a 22 deg stride (~4.5 u/s for Joe), arms at 1.4x (31 deg)
+    "walk": {"period": 20, "swing": 22.0, "knee": 48.0, "forearm": -6.0, "lean": 2.0, "arm": 1.4, "twist": 5.0},
     "run": {"period": 10, "swing": 42.0, "knee": 95.0, "forearm": -85.0, "lean": 11.0, "arm": 1.1, "twist": 8.0},
 }
 DOG_TROT = {"period": 10, "swing": 32.0, "bob": 0.05}
