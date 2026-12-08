@@ -4446,12 +4446,12 @@
               "guest_pos": {
                 "narrator_extra": [
                   0.0,
-                  3.0,
+                  5.5,
                   0.0
                 ],
                 "g_empty": [
                   0.8,
-                  5.0,
+                  7.5,
                   0.0
                 ]
               },
@@ -4470,13 +4470,13 @@
                   "who": "narrator_extra",
                   "act": "walk_cycle",
                   "start": 0,
-                  "end": 1.3
+                  "end": 0.45
                 },
                 {
                   "who": "g_empty",
                   "act": "walk_cycle",
                   "start": 0,
-                  "end": 1.4
+                  "end": 0.5
                 }
               ],
               "dur": 1.919,
@@ -4553,12 +4553,12 @@
               "cam": {
                 "loc": [
                   -6.5,
-                  4.0,
+                  6.9,
                   3.0
                 ],
                 "target": [
                   1.5,
-                  4.0,
+                  6.9,
                   2.6
                 ],
                 "lens": 28
@@ -4618,8 +4618,8 @@
               "action": "both pairs of feet walking in step, from behind",
               "cam": {
                 "loc": [
-                  1.2,
-                  10.5,
+                  1.5,
+                  12.5,
                   0.6
                 ],
                 "target": [
@@ -4629,25 +4629,26 @@
                 ],
                 "lens": 28
               },
+              "hide_tags": true,
               "guest_pos": {
                 "narrator_extra": [
-                  1.5,
+                  0.1,
                   3.0,
                   0.0
                 ],
                 "g_empty": [
-                  1.5,
-                  5.0,
+                  2.9,
+                  5.2,
                   0.0
                 ]
               },
               "guest_face": {
                 "narrator_extra": [
-                  1.5,
+                  0.1,
                   -300.0
                 ],
                 "g_empty": [
-                  1.5,
+                  2.9,
                   -300.0
                 ]
               },
@@ -5183,11 +5184,19 @@
               "bg_crowd": 0,
               "shot": "MEDIUM",
               "camera": "locked",
-              "lens": 32,
-              "orbit": [
-                70,
-                1.6
-              ],
+              "cam": {
+                "loc": [
+                  2.6,
+                  -1.6,
+                  3.4
+                ],
+                "target": [
+                  -1.8,
+                  1.2,
+                  3.0
+                ],
+                "lens": 24
+              },
               "cast": [
                 "narrator_extra",
                 "guest#empty"
@@ -5499,14 +5508,14 @@
               "action": "Joe's shoulder in front of his dark window; his reflection in the glass",
               "cam": {
                 "loc": [
-                  8.7,
-                  -7.6,
-                  4.6
+                  9.9,
+                  -8.4,
+                  5.6
                 ],
                 "target": [
-                  7.4,
+                  6.9,
                   -1.0,
-                  4.6
+                  4.9
                 ],
                 "lens": 40
               },
@@ -5570,16 +5579,16 @@
               "action": "the reflection's head and its EMPTY tag",
               "cam": {
                 "loc": [
-                  7.5,
-                  -6.4,
-                  5.6
+                  9.8,
+                  -6.0,
+                  5.3
                 ],
                 "target": [
-                  7.5,
+                  7.3,
                   1.2,
-                  5.6
+                  4.7
                 ],
-                "lens": 65
+                "lens": 55
               },
               "reflection": {
                 "window": [
@@ -6537,7 +6546,19 @@
               "shot": "INSERT",
               "camera": "creep",
               "creep_per_s": 0.05,
-              "lens": 85,
+              "cam": {
+                "loc": [
+                  -3.6,
+                  -3.3,
+                  6.2
+                ],
+                "target": [
+                  -4.0,
+                  2.3,
+                  5.95
+                ],
+                "lens": 85
+              },
               "cast": [
                 "guest#empty"
               ],
@@ -6569,6 +6590,9 @@
                   "act": "stand_breathe",
                   "start": 0
                 }
+              ],
+              "gate_exempt": [
+                "L60"
               ],
               "dur": 2.018,
               "location": "narrator_house"
@@ -6805,7 +6829,36 @@
       "lore_added": [],
       "source_prompt": true,
       "everyone_guest": true,
-      "manual_punches": true
+      "manual_punches": true,
+      "set_overrides": {
+        "narrator_house": [
+          [
+            "BLD_narrator_house_body",
+            "#9AA0A6",
+            "#F3E6C4"
+          ],
+          [
+            "BLD_narrator_house_roof",
+            "#1C1E22",
+            "#2A63BC"
+          ],
+          [
+            "BLD_narrator_house_roof",
+            "#202227",
+            "#2F6FD1"
+          ],
+          [
+            "BLD_narrator_house_roof",
+            "#26282E",
+            "#3A7BE0"
+          ],
+          [
+            "BLD_narrator_house_door",
+            "#5A5F66",
+            "#C8322A"
+          ]
+        ]
+      }
     }
   ]
 }
