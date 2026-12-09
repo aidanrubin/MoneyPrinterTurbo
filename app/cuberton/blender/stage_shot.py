@@ -2206,7 +2206,8 @@ def clear_lens_cone(job, scene, cam, rigs, colls, frames, report):
             # L79 (p2 gate 02, shot 42): bone points missed a block head whose corner came within the zone; check the
             # posed mesh boxes too. And a big crowd face cut by the frame edge reads as a limb entering, not a crowd
             pts = [rig.matrix_world @ v for pb in rig.pose.bones for v in (pb.head, pb.tail)]
-            pts += [m.matrix_world @ Vector(c) for m in rig.children_recursive if m.type == "MESH" for c in m.bound_box]
+            if uid not in keep and not str(uid).startswith("g_"):  # crowd only: named cast stay on the bone test
+                pts += [m.matrix_world @ Vector(c) for m in rig.children_recursive if m.type == "MESH" for c in m.bound_box]
             for pt in pts:
                 p = world_to_camera_view(scene, cam, pt)
                 if 0 < p.z < LENS_CONE and -0.15 <= p.x <= 1.15 and -0.15 <= p.y <= 1.15:
