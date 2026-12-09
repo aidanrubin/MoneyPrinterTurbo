@@ -219,7 +219,9 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         _loop_smooth(rig, "Torso", start, end, 3.2, [{"x": 0}, {"x": -3}], fps)
         for side, k in (("L", 1), ("R", -1)):
             _loop_smooth(rig, f"Arm.{side}", start, end, 3.2, [{"x": -2, "z": k * 3}, {"x": 2, "z": k * 4}], fps)
-        _hold(rig, "Head", start, end)
+        # L78 (p2 gate 02): a held head left 21 identical frames in a locked close-up where the breath turned
+        # round; a head drift on its own period keeps the frame alive between breaths
+        _loop_smooth(rig, "Head", start, end, 2.3, [{"x": 0, "z": 0}, {"x": -3, "z": 3}], fps)
     elif a == "sniff" and dog:  # Dice dips his nose twice, quick, then looks up
         for k, d in enumerate((0.0, 0.35)):
             f0 = start + int(d * fps)

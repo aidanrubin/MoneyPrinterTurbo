@@ -4764,7 +4764,8 @@
               ],
               "bg_crowd": 0,
               "shot": "MEDIUM",
-              "camera": "locked",
+              "camera": "creep",
+              "creep_per_s": 0.03,
               "lens": 32,
               "frame_x": 0.38,
               "cast": [
@@ -4794,7 +4795,8 @@
               "props": [],
               "bg_crowd": 0,
               "shot": "MEDIUM",
-              "camera": "locked",
+              "camera": "creep",
+              "creep_per_s": 0.03,
               "lens": 32,
               "orbit": [
                 180,
@@ -4836,7 +4838,8 @@
               ],
               "bg_crowd": 0,
               "shot": "MEDIUM",
-              "camera": "locked",
+              "camera": "creep",
+              "creep_per_s": 0.03,
               "lens": 32,
               "frame_x": 0.38,
               "cast": [
@@ -5337,7 +5340,8 @@
               "props": [],
               "bg_crowd": 0,
               "shot": "WIDE",
-              "camera": "locked",
+              "camera": "creep",
+              "creep_per_s": 0.02,
               "cam": {
                 "loc": [
                   0.0,
@@ -6639,7 +6643,7 @@
                 "guest#empty"
               ],
               "focus": "g_empty",
-              "camera": "locked",
+              "camera": "creep",
               "props": [
                 {
                   "id": "doormat",
@@ -6661,6 +6665,7 @@
               "bg_crowd": 0,
               "lens": 65,
               "light": "morning",
+              "creep_per_s": 0.03,
               "actions": [
                 {
                   "who": "g_empty",

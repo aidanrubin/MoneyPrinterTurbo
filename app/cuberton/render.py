@@ -859,7 +859,8 @@ def encode(job: dict, out_mp4: str) -> str:
         raise RenderError(f"encode failed for shot {job['index']}: {proc.stderr[-600:]}")
     with open(os.path.join(job["out_dir"], "grade.txt"), "w") as gf:  # L61: what this clip was graded with
         gf.write(str(float(job.get("grade_ev") or 0.0)))
-    bad = face_black_errors(job, pattern) + night_luma_errors(job, out_mp4) + sparkle_face_hits(job)
+    bad = face_black_errors(job, pattern) + night_luma_errors(job, out_mp4) + sparkle_face_hits(job) + \
+        frozen_frame_errors(job, out_mp4)
     if bad and os.environ.get("CUBERTON_GATE", "fail") != "warn":
         raise RenderError("; ".join(bad))
     return out_mp4
@@ -904,6 +905,35 @@ def sparkle_face_hits(job: dict) -> list[str]:
 
 
 NIGHT_LUMA_MIN = 40  # L63: director/reviewer target 45-60 for the midnight wide (it measured 17)
+
+
+
+FROZEN_SHARE_MAX, FROZEN_RUN_MAX = 0.6, 15  # L78: the reviewer's pixel gate (gate_pixels.sh) limits
+
+
+def frozen_frame_errors(job: dict, mp4: str) -> list[str]:
+    """L78: the encoded clip passes the pixel gate's frozen test: frame-to-frame mean luma difference under 0.05
+    counts as identical; no more than 60% identical and no run longer than 15 frames (after the pad)."""
+    if not os.path.isfile(mp4) or "L78" in (job.get("gate_exempt") or []):
+        return []
+    proc = subprocess.run(["ffmpeg", "-nostats", "-v", "error", "-ss", str(job.get("pad_seconds", 0.15)), "-i", mp4,
+                           "-vf", "tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+                           "-f", "null", "-"], capture_output=True, text=True)
+    vals = [float(ln.split("=", 1)[1]) for ln in proc.stdout.splitlines() if "YAVG" in ln]
+    if not vals:
+        return []
+    run = worst = same = 0
+    for v in vals:
+        if v < 0.05:
+            same += 1
+            run += 1
+            worst = max(worst, run)
+        else:
+            run = 0
+    if same / len(vals) > FROZEN_SHARE_MAX or worst > FROZEN_RUN_MAX:
+        return [f"L78 shot {job['index']}: {100 * same / len(vals):.0f}% identical frames, longest run {worst} f "
+                f"(max {FROZEN_RUN_MAX}); it reads as a frozen frame"]
+    return []
 
 
 def night_luma_errors(job: dict, mp4: str) -> list[str]:

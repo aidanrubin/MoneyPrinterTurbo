@@ -2317,6 +2317,9 @@ def cast_reads(job, scene, cam, rigs, frames) -> list:
     return errs
 
 
+FROZEN_RUN = 24  # L78: frames of under-half-pixel motion (calibrated on p2 gate 02: shot 2 measured 12 and passed the pixel gate, shot 39 measured 35 and failed it)
+
+
 def preflight(job, scene, cam, rigs, frames, report):
     """Release-gate guards that run BEFORE any frame renders (app/cuberton/LESSONS.md). Each one exists because
     an error shipped to review once; a failure stops the shot with the lesson id. CUBERTON_GATE=warn logs only."""
@@ -2416,6 +2419,24 @@ def preflight(job, scene, cam, rigs, frames, report):
                     h = rig.pose.bones[f"Forearm.{side}"].tail
                     if abs(h.x - (tb.head.x)) < half_w and z_lo + 0.1 < h.z < z_hi - 0.1 and abs(h.y - y_c) < half_w * 0.45:
                         errs.append(f"L20 frame {f}: {uid}'s {side} hand is inside the torso")
+    # L78 (p2 gate 02): on a locked camera the subject visibly moves: no run of FROZEN_RUN frames where its head and
+    # hands all move less than half a pixel on screen (the gate counts those as frozen frames)
+    if job.get("camera") == "locked" and job.get("focus") in rigs and "L78" not in (job.get("gate_exempt") or []):
+        rig = rigs[job["focus"]]
+        bones = [b for b in ("Forearm.L", "Forearm.R", "Body") if rig.pose.bones.get(b) is not None]
+        w = job.get("resolution", [540, 960])[0] * 2
+        prev, run, worst = None, 0, 0
+        for f in range(1, frames + 1):
+            scene.frame_set(f)
+            pts = [world_to_camera_view(scene, cam, head_point(rig, top=True))] + \
+                  [world_to_camera_view(scene, cam, rig.matrix_world @ rig.pose.bones[b].tail) for b in bones]
+            if prev is not None:
+                d = max(max(abs(a.x - b.x), abs(a.y - b.y)) for a, b in zip(pts, prev)) * w
+                run = run + 1 if d < 0.5 else 0
+                worst = max(worst, run)
+            prev = pts
+        if worst >= FROZEN_RUN:
+            errs.append(f"L78 {job['focus']} holds still for {worst} frames on a locked camera (reads as a frozen frame)")
     scene.frame_set(1 + frames // 2)
     for uid, rig in rigs.items():
         vis, p = _in_frame(scene, cam, head_point(rig))
