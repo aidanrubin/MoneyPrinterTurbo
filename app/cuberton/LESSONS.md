@@ -96,5 +96,6 @@ Read this file before every episode build. A shot that breaks a guard stops befo
 ## Process lessons
 - Render a short low-sample test of the riskiest shots before any full render. Then dry-run the preflight on every shot with `CUBERTON_PREFLIGHT_ONLY=1`.
 - A render that is killed loses nothing only if each shot is encoded as it finishes. Use per-shot workers, not one Blender run for the whole episode.
-- Never run a test render beside a 2-worker final render: the third Blender gets the box OOM-killing render workers (shots 8 and others were lost on Dec 6). Test between runs.
+- Never run a test render, or a preflight dry run, beside a 2-worker final render (Dec 9: a preflight beside the workers took the whole cloud container down): the third Blender gets the box OOM-killing render workers (shots 8 and others were lost on Dec 6). Test between runs.
 - A job-hash change re-renders every shot. Only add job keys when they're set, so cached shots stay valid.
+- The cloud container restarts when the thread idles, and after an out-of-memory kill. Run long renders as a background task of the session so it stays awake, and restart the Kokoro server (scripts/cuberton_kokoro_onnx_server.py --model-dir /opt/kokoro --port 8880) before any --make.
