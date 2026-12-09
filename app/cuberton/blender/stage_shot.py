@@ -2105,6 +2105,7 @@ def flicker_runs(flick):
 
 HOUSE_EXPOSURE = 0.25  # L60 (set thread, Dec 7): lightness 162 vs 130-140 on the house, so -0.25 stop
 LENS_CONE = 2.5  # L53: no body part within this many units in front of the lens
+EDGE_FACE_DEPTH = 7.0  # L79: a crowd face nearer than this, cut by the side edge, is removed
 
 
 def clear_fill_blockers(job, scene, cam, rigs, frames, report):
@@ -2155,14 +2156,19 @@ def clear_lens_cone(job, scene, cam, rigs, colls, frames, report):
         for uid, rig in rigs.items():
             if uid in near:
                 continue
-            for pb in rig.pose.bones:
-                for pt in (rig.matrix_world @ pb.head, rig.matrix_world @ pb.tail):
-                    p = world_to_camera_view(scene, cam, pt)
-                    if 0 < p.z < LENS_CONE and -0.15 <= p.x <= 1.15 and -0.15 <= p.y <= 1.15:
-                        near[uid] = (f, round(p.z, 2))
-                        break
-                if uid in near:
+            # L79 (p2 gate 02, shot 42): bone points missed a block head whose corner came within the zone; check the
+            # posed mesh boxes too. And a big crowd face cut by the frame edge reads as a limb entering, not a crowd
+            pts = [rig.matrix_world @ v for pb in rig.pose.bones for v in (pb.head, pb.tail)]
+            pts += [m.matrix_world @ Vector(c) for m in rig.children_recursive if m.type == "MESH" for c in m.bound_box]
+            for pt in pts:
+                p = world_to_camera_view(scene, cam, pt)
+                if 0 < p.z < LENS_CONE and -0.15 <= p.x <= 1.15 and -0.15 <= p.y <= 1.15:
+                    near[uid] = (f, round(p.z, 2))
                     break
+            if uid not in near and uid not in keep and not str(uid).startswith("g_"):
+                hp = world_to_camera_view(scene, cam, head_point(rig))
+                if 0 < hp.z < EDGE_FACE_DEPTH and (abs(hp.x - 0.5) > 0.42) and -0.05 <= hp.y <= 1.05:
+                    near[uid] = (f, round(hp.z, 2))
     named = []
     for uid, (f, d) in near.items():
         if uid in keep or str(uid).startswith("g_"):
