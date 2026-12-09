@@ -20,6 +20,8 @@ MAX_SAME_SETUP_RUN = 2  # L11: at most 2 consecutive shots with the same plate, 
 MAX_LOCKED_RUN = 3  # L11 / M8.5
 LOCKED_SHARE = (0.35, 0.55)  # M8.5 (warning only)
 MAX_FLY = 1  # L3 / M8.3: one fly-through per episode
+EMPTY_STILL_RUN = 15  # L82: longest still run on an empty locked shot (render.FROZEN_RUN_MAX, the pixel gate)
+POOF_FRAMES_S = 0.6  # props_lib.POOF_SECONDS
 
 
 def _members(job: dict) -> list[dict]:
@@ -51,11 +53,35 @@ def check_job(job: dict) -> list[str]:
     if render.fast_motion(job) and int(job.get("fps", 30)) < 30 and job.get("camera") in render.MOVING_CAMERAS \
             and not job.get("flat_move"):
         errs.append(f"L27 shot {job.get('index')}: hop shot with a {job.get('camera')} camera at 15 fps (judder)")
+    errs += empty_locked_errors(job)
     tags = [m.get("tag") for m in _members(job) if m.get("tag")]
     dupes = {t for t in tags if tags.count(t) > 1}
     if dupes:
         errs.append(f"L6 shot {job.get('index')}: number tags repeat in one shot: {sorted(dupes)}")
     return errs
+
+
+def empty_locked_errors(job: dict) -> list[str]:
+    """L82 (p2 Mac batch): a locked shot with no cast only moves during its events (poofs, the clock click), so a
+    long still stretch encodes as a frozen frame (shot 17: 95% identical, shot 23: an 18-frame still run).
+    Needs a creep camera, or events that keep every still stretch within EMPTY_STILL_RUN frames."""
+    if job.get("camera", "locked") != "locked" or _members(job):
+        return []
+    fps, frames = int(job.get("fps", 30)), int(job.get("frames", 0))
+    pad = float(job.get("pad_seconds", 0))
+    moving = [False] * (frames + 2)
+    for pf in job.get("poof_far") or []:
+        f0 = 1 + int(round((float(pf.get("at", 0)) + pad) * fps))
+        for f in range(f0, min(frames + 1, f0 + int(round(POOF_FRAMES_S * fps)))):
+            moving[f] = True
+    run = worst = 0
+    for f in range(1, frames + 1):
+        run = 0 if moving[f] else run + 1
+        worst = max(worst, run)
+    if worst > EMPTY_STILL_RUN:
+        return [f"L82 shot {job.get('index')}: locked shot with no cast stays still for {worst} frames "
+                f"(max {EMPTY_STILL_RUN}); use camera creep"]
+    return []
 
 
 def check_sequence(jobs: list[dict]) -> tuple[list[str], list[str]]:

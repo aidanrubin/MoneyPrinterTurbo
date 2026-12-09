@@ -1075,6 +1075,8 @@ NIGHT_RIM = ("#FFD9A0", 5.0, 14.0)  # warm rim from the far end of the street
 
 
 NIGHT_FACE_FILL = ("#FFD9A0", 0.3)  # L81 (p2 gate 03): warm fill on Joe, share of the moon key's irradiance
+# L82: an over-shoulder frames Joe as big as a close-up; under the front moon key his back blew out pink (hue 15)
+NIGHT_CLOSE_SHOTS = ("CLOSE-UP", "REACTION", "INSERT", "OVER-SHOULDER")
 
 
 def night_lights(scene, cam, preset, subject=None, close=False, receivers=None):
@@ -3589,7 +3591,7 @@ def render_job(job: dict) -> dict:
     joe = rigs.get("narrator_extra")
     report["night_lights"] = night_lights(scene, cam, job.get("sky_preset", "day"),
                                           subject=head_point(joe) + Vector((0, 0, -0.8)) if joe is not None else None,
-                                          close=job.get("shot") in ("CLOSE-UP", "REACTION", "INSERT"),
+                                          close=job.get("shot") in NIGHT_CLOSE_SHOTS,
                                           receivers=colls.get("narrator_extra"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)
     for rig in rigs.values():
