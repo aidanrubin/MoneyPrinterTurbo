@@ -609,6 +609,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     values = sorted({str(m["tag"]) for m in job.get("cast", []) if m.get("tag") is not None})  # "" = EMPTY (L59)
     if job.get("reflection") and job["reflection"].get("tag", True) and "" not in values:
         values.append("")  # L80 (p2 gate 03): the reflection's EMPTY tag is the blank Guest's card, not a thin frame
+    if job.get("joe_tag_flicker") and "" not in values:
+        values.append("")  # L83 (p2 gate 04): Joe's flicker tag is the EMPTY card too
     if values:  # L52 (gate 06): number tags are 2D cards with a true offset outline, checked before the render
         from app.cuberton import tag_cards
         for v in values:
@@ -940,18 +942,11 @@ def frozen_frame_errors(job: dict, mp4: str) -> list[str]:
 
 
 HOODIE_HUE, HOODIE_HUE_TOL, HOODIE_SAT_MIN = 31.0, 12.0, 0.10  # L81: Joe's tan #C9A27A is hue 31
+HOODIE_SAT = (0.25, 0.60)  # L83: HSV saturation of tan (#C9A27A = 0.40) +-0.15
+HOODIE_SKIN_V = 0.9  # L83: hoodie value at most this share of his skin's (materials: tan 0.79 vs skin 0.95 = 0.83; lit tests read 0.72-0.87)
 
 
-def hoodie_hue_errors(job: dict, pattern: str) -> list[str]:
-    """L81 (p2 gate 03): on a night shot Joe's tan hoodie keeps its hue (the blue moon key alone turned it grey-mauve).
-    Reads a small box of the rendered plate where preflight saw the hoodie (report.json hoodie_px)."""
-    rep = os.path.join(job["out_dir"], "report.json")
-    hp = json.load(open(rep)).get("hoodie_px") if os.path.isfile(rep) else None
-    if not hp:
-        return []
-    src = pattern % int(hp["frame"])
-    if not os.path.isfile(src):
-        return []
+def _px_hsv(src: str, hp: dict) -> tuple[float, float, float]:
     import colorsys
 
     from PIL import Image
@@ -961,13 +956,41 @@ def hoodie_hue_errors(job: dict, pattern: str) -> list[str]:
     px = [im.getpixel((x, y)) for x in range(max(0, cx - r), min(w, cx + r + 1))
           for y in range(max(0, cy - r), min(h, cy + r + 1))]
     rr, gg, bb = (sum(p[i] for p in px) / len(px) / 255 for i in range(3))
-    hue, _, sat = colorsys.rgb_to_hls(rr, gg, bb)
-    hue *= 360
+    hue, sat, val = colorsys.rgb_to_hsv(rr, gg, bb)
+    return hue * 360, sat, val
+
+
+def hoodie_hue_errors(job: dict, pattern: str) -> list[str]:
+    """L81 (p2 gate 03): on a night shot Joe's tan hoodie keeps its hue (the blue moon key alone turned it grey-mauve).
+    L83 (p2 gate 04): on night AND dusk shots it also keeps tan's saturation and stays darker than his skin (shots
+    19/29 washed it to skin tone, so he read as shirtless; 26 and dusk 15/16 burned it orange-brown).
+    Reads small boxes of the rendered plate where preflight saw the hoodie and the skin (report.json)."""
+    rep = os.path.join(job["out_dir"], "report.json")
+    data = json.load(open(rep)) if os.path.isfile(rep) else {}
+    hp, sp = data.get("hoodie_px"), data.get("skin_px")
+    if job.get("sky_preset") in ("night", "dusk") and "narrator_extra" in {m.get("id") for m in job.get("cast", [])} \
+            and data.get("heads", {}).get("narrator_extra") and not hp:
+        return [f"L83 shot {job['index']}: Joe is on screen but preflight found no hoodie pixel to check"]
+    if not hp:
+        return []
+    src = pattern % int(hp["frame"])
+    if not os.path.isfile(src):
+        return []
+    hue, sat, val = _px_hsv(src, hp)
+    errs = []
     dh = min(abs(hue - HOODIE_HUE), 360 - abs(hue - HOODIE_HUE))
-    if dh > HOODIE_HUE_TOL or sat < HOODIE_SAT_MIN:
-        return [f"L81 shot {job['index']}: Joe's hoodie reads hue {hue:.0f} sat {sat:.2f} at night (tan is {HOODIE_HUE:.0f}"
-                f" +-{HOODIE_HUE_TOL:.0f}); the warm face fill is missing or too weak"]
-    return []
+    if dh > HOODIE_HUE_TOL:
+        errs.append(f"L81 shot {job['index']}: Joe's hoodie reads hue {hue:.0f} (tan is {HOODIE_HUE:.0f}"
+                    f" +-{HOODIE_HUE_TOL:.0f}); the warm face fill is missing or too weak")
+    if not HOODIE_SAT[0] <= sat <= HOODIE_SAT[1]:
+        errs.append(f"L83 shot {job['index']}: Joe's hoodie saturation {sat:.2f} (tan reads {HOODIE_SAT[0]}-"
+                    f"{HOODIE_SAT[1]}): washed out to skin tone or burned orange")
+    if sp:
+        _, _, sval = _px_hsv(pattern % int(sp["frame"]), sp)
+        if val > HOODIE_SKIN_V * sval:
+            errs.append(f"L83 shot {job['index']}: Joe's hoodie (V {val:.2f}) isn't darker than his skin "
+                        f"(V {sval:.2f}); he reads as shirtless")
+    return errs
 
 
 def night_luma_errors(job: dict, mp4: str) -> list[str]:

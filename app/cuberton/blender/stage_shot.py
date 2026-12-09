@@ -80,7 +80,9 @@ SKY_PRESETS = {  # one change per episode at the twist (a shot's "sky" field)
     "dawn": ("#7FA6D9", "#FFC48A", 0.85, (1.0, 0.8, 0.6), 3.2),
     "still": ("#5E93D6", "#B9D6F0", 0.9, (1.0, 0.97, 0.92), 3.5),
     "uncanny": ("#7F93B3", "#C9CFD8", 0.75, (0.85, 0.9, 1.0), 2.6),  # rev 7: cool gradient + dim clouds (L58)
-    "dusk": ("#6B3FA0", "#FF8A3D", 0.8, (1.0, 0.62, 0.35), 3.5),  # ep012 director: sunset sky, low warm sun, lamp on
+    # L83 (p2 gate 04, shots 15/16): the sunset sun (1.0, 0.62, 0.35) merged Joe, his hoodie and the wall into one
+    # orange; dusk keeps the sunset sky but its sun is 40% less saturated
+    "dusk": ("#6B3FA0", "#FF8A3D", 0.8, (1.0, 0.77, 0.61), 3.5),  # ep012 director: sunset sky, low warm sun, lamp on
 }
 UNITS_PER_M = 2.4  # a Cuberton character is ~4.3 units tall; director heights are given in metres
 
@@ -150,10 +152,13 @@ def sunny_look(scene, preset="day"):
         add_cloud_puffs(scene, bpy.data.collections["CLOUDS"], preset=preset)
     add_horizon(scene)
     texture_set_materials(scene)
-    add_post(scene, horizon)
+    add_post(scene, horizon, preset)
 
 
-def add_post(scene, haze_hex):
+DUSK_SATURATION = 0.75  # L83 (p2 gate 04, shots 15/16): dusk 25% less saturated (0.6 went grey-mauve on test), so Joe, hoodie and wall separate
+
+
+def add_post(scene, haze_hex, preset="day"):
     """Compositor: distance haze toward the horizon color (mist pass), then a soft bloom on bright parts.
     Blender 5 compositor API; anything missing on another version is skipped (the frame still renders)."""
     try:
@@ -182,12 +187,13 @@ def add_post(scene, haze_hex):
                 pass
         ng.links.new(haze.outputs[2], glare.inputs["Image"])
         last = glare.outputs[0]
-        if LOOK["saturation"] != 1.0:
+        sat = LOOK["saturation"] * (DUSK_SATURATION if preset == "dusk" else 1.0)
+        if sat != 1.0:
             hs = ng.nodes.new("CompositorNodeHueSat")
             try:
-                hs.inputs["Saturation"].default_value = LOOK["saturation"]
+                hs.inputs["Saturation"].default_value = sat
             except (KeyError, TypeError):
-                hs.color_saturation = LOOK["saturation"]
+                hs.color_saturation = sat
             ng.links.new(last, hs.inputs["Image"])
             last = hs.outputs[0]
         ng.links.new(last, out.inputs[0])
@@ -1074,7 +1080,8 @@ NIGHT_KEY = ("#AFC3FF", 12.0, 35.0)  # L63 (director, gate 9 shot 17): cool moon
 NIGHT_RIM = ("#FFD9A0", 5.0, 14.0)  # warm rim from the far end of the street
 
 
-NIGHT_FACE_FILL = ("#FFD9A0", 0.3)  # L81 (p2 gate 03): warm fill on Joe, share of the moon key's irradiance
+NIGHT_FACE_FILL = ("#FFE9D2", 0.3)  # L81 (p2 gate 03): warm fill on Joe, share of the moon key's irradiance. L83: softer warm (#FFD9A0 burned the close-up hoodie to S 0.70)
+NIGHT_JOE_KEY = 0.4  # L83: Joe's own moon key, share of the street's key (light-linked)
 # L82: an over-shoulder frames Joe as big as a close-up; under the front moon key his back blew out pink (hue 15)
 NIGHT_CLOSE_SHOTS = ("CLOSE-UP", "REACTION", "INSERT", "OVER-SHOULDER")
 
@@ -1126,11 +1133,30 @@ def night_lights(scene, cam, preset, subject=None, close=False, receivers=None):
         scene.collection.objects.link(so)
         so.location = co + left * 0.8 + Vector((0, 0, 0.4))
         so.rotation_euler = (subject - so.location).to_track_quat("-Z", "Y").to_euler()
+        # L83 (p2 gate 04, shot 26): a 30-degree cone aimed at the chest missed the hair (near-black) and the hem
+        # (a dark band like a vignette) on a close-up. The cone covers Joe's whole height at this distance
+        sp.spot_size = max(math.radians(40), 2 * math.atan(3.2 / d))
+        sp.spot_blend = 0.3
         if receivers is not None:  # light linking: the fill lights Joe only, so the wall behind stays night-dark
             try:
                 so.light_linking.receiver_collection = receivers
             except AttributeError:
                 sp.spot_size = math.radians(16)
+            # L83 (p2 gate 04, shots 19/29): the full moon key from behind the lens washed his hoodie to skin
+            # tone (he read as shirtless). Joe takes the moon at NIGHT_JOE_KEY of the street's key instead
+            try:
+                ex = bpy.data.collections.new("LL_moon_not_joe")
+                ex.children.link(receivers)
+                ex.collection_children[0].light_linking.link_state = "EXCLUDE"
+                keys[0].light_linking.receiver_collection = ex
+                jm = bpy.data.lights.new("FX_night_joe_moon", type="SUN")
+                jm.color, jm.energy = keys[0].data.color, key_e * NIGHT_JOE_KEY
+                jo = bpy.data.objects.new("FX_night_joe_moon", jm)
+                scene.collection.objects.link(jo)
+                jo.rotation_euler = keys[0].rotation_euler.copy()
+                jo.light_linking.receiver_collection = receivers
+            except (AttributeError, IndexError, TypeError) as e:
+                print("L83 night joe moon: light linking unavailable:", e)
     rim = bpy.data.lights.new("FX_night_rim", type="SUN")
     rim.color, rim.energy = C.hex_to_linear(NIGHT_RIM[0])[:3], NIGHT_RIM[1]
     ro = bpy.data.objects.new("FX_night_rim", rim)
@@ -1956,10 +1982,12 @@ def guest_extras(job, rigs, colls, cam, frames, fps, pad):
             _hide_all(body, f + 2, True)
     drop_crowd_tags(job, rigs, cam, frames)
     if flick is not None and "narrator_extra" in rigs:  # beat 20: a faint empty tag over Joe, on 4 / off 4 / on 4
-        root, parts = make_tag("joe", rigs["narrator_extra"], "", cam, coll)
-        faint = C.material("#FFFFFF", 0.5, emissive=0.15)
-        for o in parts:
-            o.data.materials[0] = faint
+        # L83 (p2 gate 04, shot 28): Joe's flicker tag is the standard EMPTY card, not the old thin frame
+        root, parts = make_tag("joe", rigs["narrator_extra"], "", cam, coll, job.get("tag_card_dir"))
+        if not job.get("tag_card_dir"):
+            faint = C.material("#FFFFFF", 0.5, emissive=0.15)
+            for o in parts:
+                o.data.materials[0] = faint
         _hide_all(parts, 1, True)
         for f0, pattern in flicker_runs(flick):
             f, on = to_f(f0), False
@@ -2154,6 +2182,7 @@ def flicker_runs(flick):
 
 HOUSE_EXPOSURE = 0.25  # L60 (set thread, Dec 7): lightness 162 vs 130-140 on the house, so -0.25 stop
 LENS_CONE = 2.5  # L53: no body part within this many units in front of the lens
+NEAR_CAR = 4.5  # L83: a set car nearer the lens than this (units) is hidden
 EDGE_FACE_DEPTH = 7.0  # L79: a crowd face nearer than this, cut by the side edge, is removed
 
 
@@ -2241,6 +2270,35 @@ def clear_lens_cone(job, scene, cam, rigs, colls, frames, report):
         del rigs[uid]
         C.log(f"[cuberton] L53: removed {uid} (within {d} units of the lens on frame {f})")
     report["lens_cone_named"] = named
+    # L83 (p2 gate 04, shot 9): a parked set car 3 units from the lens filled the bottom corner as a cut red bonnet.
+    # A set car (STR_*_car<N>_*) with any corner nearer than NEAR_CAR in view on frame 1, mid or last is hidden whole
+    groups = {}
+    for o in scene.objects:
+        mt = re.match(r"(STR_\w*?_car\d+)_", o.name)
+        if mt and o.type == "MESH" and not o.hide_render:
+            groups.setdefault(mt.group(1), []).append(o)
+    gone = []
+    for g, objs in groups.items():
+        hit = False
+        for f in sorted({1, max(1, frames // 2), frames}):
+            scene.frame_set(f)
+            for o in objs:
+                for c in o.bound_box:
+                    p = world_to_camera_view(scene, cam, o.matrix_world @ Vector(c))
+                    if 0 < p.z < NEAR_CAR and -0.05 <= p.x <= 1.05 and -0.05 <= p.y <= 1.05:
+                        hit = True
+                        break
+                if hit:
+                    break
+            if hit:
+                break
+        if hit:
+            for o in objs:
+                o.hide_render = True
+            gone.append(g)
+    if gone:
+        report["near_cars_hidden"] = gone
+        C.log(f"[cuberton] L83: hid set cars near the lens: {gone}")
 
 
 def _in_frame(scene, cam, pt, margin=0.0):
@@ -2373,6 +2431,48 @@ def cast_reads(job, scene, cam, rigs, frames) -> list:
     return errs
 
 
+def _hit_material(dg, hit):
+    try:
+        ob = hit[4].evaluated_get(dg)
+        mi = ob.data.polygons[hit[3]].material_index
+        m = ob.material_slots[mi].material
+        return m.name if m else ""
+    except (AttributeError, IndexError):
+        return ""
+
+
+def joe_colour_px(scene, cam, jr, frame):
+    """L83: screen points (x, y from top) where the lens sees Joe's tan hoodie (material #C9A27A) and his skin."""
+    scene.frame_set(frame)
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    co = cam.matrix_world.translation
+    right = cam.matrix_world.to_3x3() @ Vector((1, 0, 0))
+    tb, hb = jr.pose.bones.get("Torso"), jr.pose.bones.get("Head")
+    want = []
+    if tb is not None:
+        want += [("hoodie_px", jr.matrix_world @ (tb.head * (1 - t) + tb.tail * t) + right * dx)
+                 for t in (0.4, 0.6, 0.25, 0.8) for dx in (0.0, -0.3, 0.3)]
+    if hb is not None:
+        want += [("skin_px", jr.matrix_world @ (hb.head * (1 - t) + hb.tail * t) + right * dx)
+                 for t in (0.2, 0.25, 0.3) for dx in (-0.4, 0.4, -0.45, 0.45)]  # lower cheeks, beside the mouth
+    out = {}
+    for key, q in want:
+        if key in out:
+            continue
+        p = world_to_camera_view(scene, cam, q)
+        if not (p.z > 0 and 0.03 < p.x < 0.97 and 0.03 < p.y < 0.97):
+            continue
+        hit = scene.ray_cast(dg, co, (q - co).normalized(), distance=(q - co).length + 0.6)
+        if not hit[0] or _rig_owning(hit[4], {jr}) is not jr:
+            continue
+        name = _hit_material(dg, hit).upper()
+        # the face decal covers the whole front of the head; its cheeks are printed skin
+        if (key == "hoodie_px" and "C9A27A" in name) or (key == "skin_px" and ("SKIN" in name or "FACE" in name)):
+            out[key] = {"frame": frame, "x": round(p.x, 4), "y": round(1 - p.y, 4)}
+    return out
+
+
 FROZEN_RUN = 24  # L78: frames of under-half-pixel motion (calibrated on p2 gate 02: shot 2 measured 12 and passed the pixel gate, shot 39 measured 35 and failed it)
 
 
@@ -2481,18 +2581,28 @@ def preflight(job, scene, cam, rigs, frames, report):
         rig = rigs[job["focus"]]
         bones = [b for b in ("Forearm.L", "Forearm.R", "Body") if rig.pose.bones.get(b) is not None]
         w = job.get("resolution", [540, 960])[0] * 2
-        prev, run, worst = None, 0, 0
+        prev, run, worst, still = None, 0, 0, 0
+        movers = [r for r in rigs.values() if _in_frame(scene, cam, head_point(r))[0]] or [rig]
         for f in range(1, frames + 1):
             scene.frame_set(f)
             pts = [world_to_camera_view(scene, cam, head_point(rig, top=True))] + \
                   [world_to_camera_view(scene, cam, rig.matrix_world @ rig.pose.bones[b].tail) for b in bones]
+            # L84: the share counts a frame as still only when every character in frame (not just the focus) is still
+            allp = [world_to_camera_view(scene, cam, head_point(r, top=True)) for r in movers]
             if prev is not None:
-                d = max(max(abs(a.x - b.x), abs(a.y - b.y)) for a, b in zip(pts, prev)) * w
+                d = max(max(abs(a.x - b.x), abs(a.y - b.y)) for a, b in zip(pts, prev[0])) * w
+                da = max([d] + [max(abs(a.x - b.x), abs(a.y - b.y)) * w for a, b in zip(allp, prev[1])])
                 run = run + 1 if d < 0.5 else 0
                 worst = max(worst, run)
-            prev = pts
+                still += da < 0.5
+            prev = (pts, allp)
         if worst >= FROZEN_RUN:
             errs.append(f"L78 {job['focus']} holds still for {worst} frames on a locked camera (reads as a frozen frame)")
+        # L84 (p2 Mac batch, shot 35): a share-of-still-frames test here was tried and dropped: head motion did
+        # not predict the pixel share (35: 60% here, 63% encoded; 29: 69% here, 38% encoded). The encode's
+        # render.frozen_frame_errors() is the share guard; report the estimate only
+        if frames > 1:
+            report["still_share_est"] = round(still / (frames - 1), 2)
     scene.frame_set(1 + frames // 2)
     for uid, rig in rigs.items():
         vis, p = _in_frame(scene, cam, head_point(rig))
@@ -2777,6 +2887,8 @@ def preflight(job, scene, cam, rigs, frames, report):
     # two legs cut by the top edge) and its head isn't hidden behind another character (shot 2: the Guest stood
     # straight behind Joe, so its empty tag floated by Joe's hair and read as his)
     errs += cast_reads(job, scene, cam, rigs, frames)
+    if job.get("joe_tag_flicker") is not None and bpy.data.objects.get("TAG_joe_card") is None:
+        errs.append("L83 Joe's flicker tag is not the standard EMPTY card (no tag_card_dir on the job)")
     if job.get("reflection") and bpy.data.objects.get("TAG_joe_reflection_card") is None and \
             job["reflection"].get("tag", True):
         errs.append("L80 the reflection's EMPTY tag is not the standard card (no tag_card_dir on the job)")
@@ -2802,21 +2914,12 @@ def preflight(job, scene, cam, rigs, frames, report):
                 hit = scene.ray_cast(dg, co, (h - co).normalized(), distance=(h - co).length)
                 if hit[0] and _rig_owning(hit[4], {src}) is src:
                     errs.append(f"L80 frame {f}: the real Joe blocks the lens's view of his reflection")
-    # L81: where Joe's hoodie is on screen on a night frame, for the encode's hue check (render.hoodie_hue_errors)
-    if job.get("sky_preset") == "night" and "narrator_extra" in rigs:
-        jr = rigs["narrator_extra"]
-        tb = jr.pose.bones.get("Torso")
+    # L81/L83: where Joe's hoodie and his skin are on screen on a night or dusk frame, for the encode's colour check
+    # (render.hoodie_hue_errors). L83: sampled by material, at several points, so a close-up or an arm in front
+    # still finds them (shots 19 and 26 recorded nothing and slipped past the check)
+    if job.get("sky_preset") in ("night", "dusk") and "narrator_extra" in rigs:
         mid = max(1, (frames + 1) // 2)
-        scene.frame_set(mid)
-        if tb is not None:
-            p = world_to_camera_view(scene, cam, jr.matrix_world @ (tb.head * 0.6 + tb.tail * 0.4))
-            if p.z > 0 and 0.05 < p.x < 0.95 and 0.05 < p.y < 0.95:
-                dg = bpy.context.evaluated_depsgraph_get()
-                q = jr.matrix_world @ (tb.head * 0.6 + tb.tail * 0.4)
-                co = cam.matrix_world.translation
-                hit = scene.ray_cast(dg, co, (q - co).normalized(), distance=(q - co).length + 0.5)
-                if hit[0] and _rig_owning(hit[4], {jr}) is jr:
-                    report["hoodie_px"] = {"frame": mid, "x": round(p.x, 4), "y": round(1 - p.y, 4)}
+        report.update(joe_colour_px(scene, cam, rigs["narrator_extra"], mid))
     # L81: Joe's flicker tag and his hair top stay inside the frame (with the comp's move crop) through the shot
     tj = bpy.data.objects.get("TAG_joe")
     if job.get("joe_tag_flicker") is not None and tj is not None and "narrator_extra" in rigs:

@@ -62,6 +62,7 @@ def _pb(rig, name):
 
 
 LOOK_UP_PITCH, LOOK_UP_EASE_S = 25.0, 0.67  # L65: degrees; 20 frames at 30 fps
+HEAD_DOWN_MAX = 15.0  # L83 (p2 gate 04, shots 6/8): a person's head pitches down at most this far, so the eyes show
 SIT_SETTLE_S, SIT_PITCH = 0.35, 18.0  # L77: Dice sits down on camera (s, degrees; the Body bone moves the whole mesh, so no drop)
 
 
@@ -69,6 +70,8 @@ def _key_rot(rig, bone, frame, x=0.0, y=0.0, z=0.0):
     pb = _pb(rig, bone)
     if pb is None:
         return
+    if bone == "Head" and rig.pose.bones.get("Body") is None and not rig.get("head_down_ok"):
+        x = min(x, HEAD_DOWN_MAX)  # L83: at 28 degrees the hair covered half of Joe's face (a "hair ball" on a phone)
     pb.rotation_euler = (R(x), R(y), R(z))
     pb.keyframe_insert("rotation_euler", frame=frame)
 
@@ -404,6 +407,7 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
         if dog:
             _hold(rig, "Head", start, end, x=-20)
         else:
+            rig["head_down_ok"] = True  # asleep: the face doesn't need to read
             _hold(rig, "Head", start, end, x=32, z=12)
             _hold(rig, "Torso", start, end, x=8)
             _hold(rig, "Arm.R", start, end, z=-6)
