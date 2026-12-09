@@ -2289,6 +2289,8 @@ def cast_reads(job, scene, cam, rigs, frames) -> list:
     mid = max(1, (frames + 1) // 2)
     scene.frame_set(mid)
     for u, r in named.items():
+        if u == job.get("focus"):
+            continue  # the subject of a close-up is framed at the chest on purpose; this is for the others
         pb = r.pose.bones.get("Hips") or r.pose.bones.get("Body")
         waist = r.matrix_world @ pb.head if pb is not None else r.matrix_world.translation + Vector((0, 0, 1.0))
         if not _in_frame(scene, cam, waist)[0] and _in_frame(scene, cam, head_point(r))[0]:
