@@ -5618,16 +5618,16 @@
               "action": "the reflection's head and its EMPTY tag",
               "cam": {
                 "loc": [
-                  9.8,
-                  -6.0,
+                  9.6,
+                  -6.4,
                   5.3
                 ],
                 "target": [
-                  7.3,
-                  1.2,
-                  4.7
+                  6.6,
+                  0.6,
+                  4.8
                 ],
-                "lens": 55
+                "lens": 40
               },
               "reflection": {
                 "window": [
@@ -5640,8 +5640,8 @@
               },
               "guest_pos": {
                 "narrator_extra": [
-                  7.5,
-                  -3.2,
+                  6.2,
+                  -2.4,
                   0.0
                 ]
               },

@@ -1074,7 +1074,10 @@ NIGHT_KEY = ("#AFC3FF", 12.0, 35.0)  # L63 (director, gate 9 shot 17): cool moon
 NIGHT_RIM = ("#FFD9A0", 5.0, 14.0)  # warm rim from the far end of the street
 
 
-def night_lights(scene, cam, preset):
+NIGHT_FACE_FILL = ("#FFD9A0", 0.3)  # L81 (p2 gate 03): warm fill on Joe, share of the moon key's irradiance
+
+
+def night_lights(scene, cam, preset, subject=None, close=False, receivers=None):
     """L63: the night key came from a fixed sun angle at 0.8, so the midnight wide measured mean luma 17
     (target 45-60). Aim the moon key from behind the camera's left at 35 degrees and add a warm rim from the far
     end of the street, both set from the camera so every night shot gets the same shape of light."""
@@ -1100,10 +1103,32 @@ def night_lights(scene, cam, preset):
             o.data.energy = 3.5 if i == 0 else 0.0
             aim(o, left * -1.0 + fwd * 0.3, 6.0)
         return {"key": keys[0].name, "key_energy": 3.5, "rim_energy": 0.0}
+    key_e = NIGHT_KEY[1] * (0.6 if close else 1.0)
     for i, o in enumerate(keys):
         o.data.color = C.hex_to_linear(NIGHT_KEY[0])[:3]
-        o.data.energy = NIGHT_KEY[1] if i == 0 else 0.0
-        aim(o, -fwd + left, NIGHT_KEY[2])
+        o.data.energy = key_e if i == 0 else 0.0
+        # L81: on a close shot the moon comes from the side, so a wall facing the lens stays dark (shot 27's wall
+        # measured luma 142 under the front key) and the face takes the warm fill
+        aim(o, (left + fwd * 0.5) if close else (-fwd + left), NIGHT_KEY[2])
+    if subject is not None:
+        # L81: under the blue moon alone Joe's tan hoodie and skin went grey-mauve. A warm spot from beside the lens
+        # lights only him, at NIGHT_FACE_FILL of the key's irradiance, so he keeps his colours
+        co = cam.matrix_world.translation
+        d = max(1.0, (subject - co).length)
+        sp = bpy.data.lights.new("FX_night_face", type="SPOT")
+        sp.color = C.hex_to_linear(NIGHT_FACE_FILL[0])[:3]
+        sp.energy = 4 * math.pi * d * d * key_e * NIGHT_FACE_FILL[1]
+        sp.spot_size = math.radians(30)
+        sp.spot_blend = 0.6
+        so = bpy.data.objects.new("FX_night_face", sp)
+        scene.collection.objects.link(so)
+        so.location = co + left * 0.8 + Vector((0, 0, 0.4))
+        so.rotation_euler = (subject - so.location).to_track_quat("-Z", "Y").to_euler()
+        if receivers is not None:  # light linking: the fill lights Joe only, so the wall behind stays night-dark
+            try:
+                so.light_linking.receiver_collection = receivers
+            except AttributeError:
+                sp.spot_size = math.radians(16)
     rim = bpy.data.lights.new("FX_night_rim", type="SUN")
     rim.color, rim.energy = C.hex_to_linear(NIGHT_RIM[0])[:3], NIGHT_RIM[1]
     ro = bpy.data.objects.new("FX_night_rim", rim)
@@ -1510,6 +1535,10 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
                 # L9 revised: chin 56-59% from the top (face clear of the fixed caption band, shoulders fill it).
                 # L51: 15% wider about the chin line so Joe's hair stays 3%+ inside the side edges (was 2.7..0.1)
                 lo_c, hi_c = top_z - 2.88 * body_s, top_z + 0.34 * body_s
+                if job.get("joe_tag_flicker") is not None and job.get("focus") == "narrator_extra":
+                    # L81 (p2 gate 03, shot 27): Joe's flicker tag is part of the close-up: room for it above the
+                    # hair (his hair touched the top edge and the tag was cut). Eyes land about 38-42% from the top
+                    lo_c, hi_c = top_z - 3.8 * body_s, top_z + TAG_HEIGHT + 0.75 * body_s
                 if job.get("cu_widen"):  # L62: chest-up = a wider span scaled about the chin line (57.5% from the top)
                     k, a = float(job["cu_widen"]), hi_c - 0.575 * (hi_c - lo_c)
                     lo_c, hi_c = a - 0.425 * (hi_c - lo_c) * k, a + 0.575 * (hi_c - lo_c) * k
@@ -1629,7 +1658,9 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         end_loc = Vector(loc) + (Vector(tgt) - Vector(loc)) * float(job.get("creep_per_s", CREEP_PER_S)) * dur
         moves = [(1, Vector(loc), Vector(tgt), lens), (frames, end_loc, Vector(job["wide_target_end"]), lens)]
     want = (Vector(loc) - Vector(tgt)).length
-    loc = clear_camera(Vector(loc), Vector(tgt))
+    if not job.get("reflection"):  # L80: the reflection's target sits behind the (not yet built) glass, inside the
+        # set; clearing pushed the lens up to the glass. The reflection panel hides the set behind it anyway
+        loc = clear_camera(Vector(loc), Vector(tgt))
     got = (Vector(loc) - Vector(tgt)).length
     if want > 1e-3 and got < want * 0.9:  # pushed in by a wall: widen the lens to keep the framing
         lens = max(16.0, lens * got / want)
@@ -2092,6 +2123,22 @@ def add_reflection(job, rigs, colls, cam, coll):
         c.parent_type = o.parent_type
         c.parent_bone = o.parent_bone
         c.matrix_parent_inverse = o.matrix_parent_inverse.copy()
+    # L80 (p2 gate 03, shot 22): the set's own house stood inside the fake room, so its white siding, a lit window
+    # and the porch lamp showed through the glass and the frame read as the real Joe on his porch. Everything of the
+    # set inside the room volume is hidden for this shot
+    lo = Vector((wx - w / 2 - 2, wy + 0.05, wz - h / 2 - 2))
+    hi = Vector((wx + w / 2 + 2, wy + depth, wz + h / 2 + 2))
+    own = set(parts) | {glass, mirror, dup, src} | set(dup.children_recursive) | set(src.children_recursive)
+    hidden = []
+    for o in bpy.data.objects:
+        if o in own or o.type not in ("MESH", "LIGHT", "CURVE", "FONT") or o.hide_render:
+            continue
+        cs = [o.matrix_world @ Vector(c) for c in o.bound_box] if o.type != "LIGHT" else [o.matrix_world.translation]
+        if all(min(c[i] for c in cs) < hi[i] and max(c[i] for c in cs) > lo[i] for i in range(3)):
+            o.hide_render = True
+            hidden.append(o.name)
+    if hidden:
+        C.log(f"[cuberton] L80: hid {len(hidden)} set pieces inside the reflection room")
     return dup
 
 
@@ -2727,6 +2774,58 @@ def preflight(job, scene, cam, rigs, frames, report):
     # two legs cut by the top edge) and its head isn't hidden behind another character (shot 2: the Guest stood
     # straight behind Joe, so its empty tag floated by Joe's hair and read as his)
     errs += cast_reads(job, scene, cam, rigs, frames)
+    if job.get("reflection") and bpy.data.objects.get("TAG_joe_reflection_card") is None and \
+            job["reflection"].get("tag", True):
+        errs.append("L80 the reflection's EMPTY tag is not the standard card (no tag_card_dir on the job)")
+    # L80 (p2 gate 03, shot 22): a reflection shot shows the reflection: the lens stays 1.5+ u in front of the glass,
+    # the mirrored Joe faces the lens, and the real Joe never stands on the line from the lens to his reflection
+    dup = bpy.data.objects.get("RFL_joe")
+    if job.get("reflection") and dup is not None:
+        wy = float(job["reflection"]["window"][1])
+        for f in sorted({1, frames}):
+            scene.frame_set(f)
+            co = cam.matrix_world.translation
+            if wy - co.y < 1.5:
+                errs.append(f"L80 frame {f}: the lens is {wy - co.y:.1f} u from the reflection glass (min 1.5)")
+            fwd = dup.matrix_world.to_3x3() @ Vector((0, -1, 0))
+            to_cam = (co - dup.matrix_world.translation)
+            fwd.z = to_cam.z = 0
+            if fwd.length and to_cam.length and fwd.normalized().dot(to_cam.normalized()) < 0.5:
+                errs.append(f"L80 frame {f}: the reflected Joe faces away from the lens (Joe must face the window)")
+            src = rigs.get(job["reflection"].get("who", "narrator_extra"))
+            if src is not None:
+                dg = bpy.context.evaluated_depsgraph_get()
+                h = head_point(dup)
+                hit = scene.ray_cast(dg, co, (h - co).normalized(), distance=(h - co).length)
+                if hit[0] and _rig_owning(hit[4], {src}) is src:
+                    errs.append(f"L80 frame {f}: the real Joe blocks the lens's view of his reflection")
+    # L81: where Joe's hoodie is on screen on a night frame, for the encode's hue check (render.hoodie_hue_errors)
+    if job.get("sky_preset") == "night" and "narrator_extra" in rigs:
+        jr = rigs["narrator_extra"]
+        tb = jr.pose.bones.get("Torso")
+        mid = max(1, (frames + 1) // 2)
+        scene.frame_set(mid)
+        if tb is not None:
+            p = world_to_camera_view(scene, cam, jr.matrix_world @ (tb.head * 0.6 + tb.tail * 0.4))
+            if p.z > 0 and 0.05 < p.x < 0.95 and 0.05 < p.y < 0.95:
+                dg = bpy.context.evaluated_depsgraph_get()
+                q = jr.matrix_world @ (tb.head * 0.6 + tb.tail * 0.4)
+                co = cam.matrix_world.translation
+                hit = scene.ray_cast(dg, co, (q - co).normalized(), distance=(q - co).length + 0.5)
+                if hit[0] and _rig_owning(hit[4], {jr}) is jr:
+                    report["hoodie_px"] = {"frame": mid, "x": round(p.x, 4), "y": round(1 - p.y, 4)}
+    # L81: Joe's flicker tag and his hair top stay inside the frame (with the comp's move crop) through the shot
+    tj = bpy.data.objects.get("TAG_joe")
+    if job.get("joe_tag_flicker") is not None and tj is not None and "narrator_extra" in rigs:
+        for f in sorted({1, frames // 2, frames}):
+            scene.frame_set(f)
+            pts = [world_to_camera_view(scene, cam, o.matrix_world @ Vector(c))
+                   for o in [tj, *tj.children_recursive] if o.type in ("MESH", "FONT") for c in o.bound_box]
+            pts.append(world_to_camera_view(scene, cam, head_point(rigs["narrator_extra"], top=True)))
+            top = max(q.y for q in pts)
+            if top > 1 - crop - 0.02:
+                errs.append(f"L81 frame {f}: Joe's flicker tag or hair reaches the top edge (y {top:.2f})")
+                break
     # L10 the character a beat names is on screen: Joe must be in frame for his tag flicker
     if job.get("joe_tag_flicker") is not None and "narrator_extra" in rigs:
         if not _in_frame(scene, cam, head_point(rigs["narrator_extra"], top=True), 0.03)[0]:
@@ -3486,7 +3585,11 @@ def render_job(job: dict) -> dict:
         report["view_puffs"] = add_view_puffs(scene, clouds, job.get("sky_preset", "day"), frames)
     add_face_fill(scene, cam, job.get("sky_preset", "day"))
     mood_dressing(scene, job.get("sky_preset", "day"))
-    report["night_lights"] = night_lights(scene, cam, job.get("sky_preset", "day"))
+    joe = rigs.get("narrator_extra")
+    report["night_lights"] = night_lights(scene, cam, job.get("sky_preset", "day"),
+                                          subject=head_point(joe) + Vector((0, 0, -0.8)) if joe is not None else None,
+                                          close=job.get("shot") in ("CLOSE-UP", "REACTION", "INSERT"),
+                                          receivers=colls.get("narrator_extra"))
     guest_extras(job, rigs, colls, cam, frames, fps, pad)
     for rig in rigs.values():
         if rig.get("mug"):
@@ -3497,6 +3600,22 @@ def render_job(job: dict) -> dict:
         dup = add_reflection(job, rigs, colls, cam, rcoll)
         if dup is not None and job["reflection"].get("tag", True):
             root, parts = make_tag("joe_reflection", dup, "", cam, rcoll, job.get("tag_card_dir"))
+            # L80 (p2 gate 03): behind the blended glass the card's clear area sorted wrong and the pill read as a
+            # thin dark rectangle. The reflection's tag sits ON the glass, where the lens sees the reflected head's
+            # tag, unmirrored and in front of the glass
+            scene.frame_set(1)
+            bpy.context.view_layer.update()
+            wpos = root.matrix_world.translation.copy()
+            co = cam.matrix_world.translation
+            gy = float(job["reflection"]["window"][1]) - 0.06
+            k = 1.0
+            if abs(wpos.y - co.y) > 1e-3:
+                k = (gy - co.y) / (wpos.y - co.y)
+                wpos = co + (wpos - co) * k
+            for c in [c for c in root.constraints if c.type == "COPY_LOCATION"]:
+                root.constraints.remove(c)
+            root.location = wpos
+            root.scale = (abs(k),) * 3  # same size on screen, nearer the lens
             for o in parts:
                 for slot in o.material_slots:
                     m = slot.material.copy() if slot.material else None

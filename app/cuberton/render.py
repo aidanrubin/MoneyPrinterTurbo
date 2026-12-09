@@ -607,6 +607,8 @@ def build_job(episode: dict, shot: dict, work: str, preview: bool, bible, overri
     if episode.get("everyone_guest"):
         job["guest_rev"] = 3  # hop arms, mute Guests, tag outline, capped fly start (Ep 11 self-check)
     values = sorted({str(m["tag"]) for m in job.get("cast", []) if m.get("tag") is not None})  # "" = EMPTY (L59)
+    if job.get("reflection") and job["reflection"].get("tag", True) and "" not in values:
+        values.append("")  # L80 (p2 gate 03): the reflection's EMPTY tag is the blank Guest's card, not a thin frame
     if values:  # L52 (gate 06): number tags are 2D cards with a true offset outline, checked before the render
         from app.cuberton import tag_cards
         for v in values:
@@ -860,7 +862,7 @@ def encode(job: dict, out_mp4: str) -> str:
     with open(os.path.join(job["out_dir"], "grade.txt"), "w") as gf:  # L61: what this clip was graded with
         gf.write(str(float(job.get("grade_ev") or 0.0)))
     bad = face_black_errors(job, pattern) + night_luma_errors(job, out_mp4) + sparkle_face_hits(job) + \
-        frozen_frame_errors(job, out_mp4)
+        frozen_frame_errors(job, out_mp4) + hoodie_hue_errors(job, pattern)
     if bad and os.environ.get("CUBERTON_GATE", "fail") != "warn":
         raise RenderError("; ".join(bad))
     return out_mp4
@@ -933,6 +935,38 @@ def frozen_frame_errors(job: dict, mp4: str) -> list[str]:
     if same / len(vals) > FROZEN_SHARE_MAX or worst > FROZEN_RUN_MAX:
         return [f"L78 shot {job['index']}: {100 * same / len(vals):.0f}% identical frames, longest run {worst} f "
                 f"(max {FROZEN_RUN_MAX}); it reads as a frozen frame"]
+    return []
+
+
+
+HOODIE_HUE, HOODIE_HUE_TOL, HOODIE_SAT_MIN = 31.0, 12.0, 0.10  # L81: Joe's tan #C9A27A is hue 31
+
+
+def hoodie_hue_errors(job: dict, pattern: str) -> list[str]:
+    """L81 (p2 gate 03): on a night shot Joe's tan hoodie keeps its hue (the blue moon key alone turned it grey-mauve).
+    Reads a small box of the rendered plate where preflight saw the hoodie (report.json hoodie_px)."""
+    rep = os.path.join(job["out_dir"], "report.json")
+    hp = json.load(open(rep)).get("hoodie_px") if os.path.isfile(rep) else None
+    if not hp:
+        return []
+    src = pattern % int(hp["frame"])
+    if not os.path.isfile(src):
+        return []
+    import colorsys
+
+    from PIL import Image
+    im = Image.open(src).convert("RGB")
+    w, h = im.size
+    cx, cy, r = int(hp["x"] * w), int(hp["y"] * h), max(2, w // 120)
+    px = [im.getpixel((x, y)) for x in range(max(0, cx - r), min(w, cx + r + 1))
+          for y in range(max(0, cy - r), min(h, cy + r + 1))]
+    rr, gg, bb = (sum(p[i] for p in px) / len(px) / 255 for i in range(3))
+    hue, _, sat = colorsys.rgb_to_hls(rr, gg, bb)
+    hue *= 360
+    dh = min(abs(hue - HOODIE_HUE), 360 - abs(hue - HOODIE_HUE))
+    if dh > HOODIE_HUE_TOL or sat < HOODIE_SAT_MIN:
+        return [f"L81 shot {job['index']}: Joe's hoodie reads hue {hue:.0f} sat {sat:.2f} at night (tan is {HOODIE_HUE:.0f}"
+                f" +-{HOODIE_HUE_TOL:.0f}); the warm face fill is missing or too weak"]
     return []
 
 
