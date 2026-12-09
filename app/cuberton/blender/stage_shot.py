@@ -1646,6 +1646,14 @@ def place_camera(job, subjects, cam_obj, shot, frames, fps, focus_rig, other_rig
         # Light background blur, focused on the subject's face (the format's look; not on wides).
         cam_obj.data.dof.use_dof = True
         cam_obj.data.dof.focus_distance = max(0.5, (Vector(loc) - face).length)
+        # L77 (part 2 gate 01, shot 42): a fixed focus distance stays where the move started, so a pull-back left
+        # the foreground crowd sharp and Joe soft. Focus on an empty at the face that rides with the subject.
+        fe = bpy.data.objects.new("FOCUS_face", None)
+        bpy.context.scene.collection.objects.link(fe)
+        fe.location = face
+        fe.parent = focus_rig
+        fe.matrix_parent_inverse = focus_rig.matrix_world.inverted()
+        cam_obj.data.dof.focus_object = fe
         cam_obj.data.dof.aperture_fstop = LOOK["fstop_close"] if shot in ("CLOSE-UP", "REACTION", "INSERT") else LOOK["fstop_medium"]
     if moves:
         for f, ml, t, ln in moves:
@@ -2257,6 +2265,56 @@ def void_rays(scene, cam, samples, rows=(0.03, 0.12, 0.22), cols=(0.1, 0.3, 0.5,
     return ""
 
 
+
+def _rig_owning(ob, rigset):
+    while ob is not None:
+        if ob in rigset:
+            return ob
+        ob = ob.parent
+    return None
+
+
+def cast_reads(job, scene, cam, rigs, frames) -> list:
+    """L77: each named (non-crowd) cast member's waist is on screen and its head is not behind another character."""
+    errs = []
+    if cam.data.dof.use_dof and cam.data.dof.focus_object is None and cam.animation_data is not None:
+        errs.append("L77 the camera moves but its focus is a fixed distance (the subject drifts out of focus)")
+    if job.get("shot") == "INSERT":
+        return errs
+    named = {u: r for u, r in rigs.items() if not re.fullmatch(r"guest\d+", u) and not _is_crowd_rig(r)}
+    if not named:
+        return errs
+    rigset = set(rigs.values())
+    dg = bpy.context.evaluated_depsgraph_get()
+    mid = max(1, (frames + 1) // 2)
+    scene.frame_set(mid)
+    for u, r in named.items():
+        pb = r.pose.bones.get("Hips") or r.pose.bones.get("Body")
+        waist = r.matrix_world @ pb.head if pb is not None else r.matrix_world.translation + Vector((0, 0, 1.0))
+        if not _in_frame(scene, cam, waist)[0] and _in_frame(scene, cam, head_point(r))[0]:
+            errs.append(f"L77 {u} is in the cast but only partly on screen (waist out of frame on frame {mid})")
+    if len(named) < 2:
+        return errs
+    for u, r in named.items():
+        hidden, seen = 0, 0
+        for f in sorted({1, mid, frames}):
+            scene.frame_set(f)
+            dg = bpy.context.evaluated_depsgraph_get()
+            h = head_point(r)
+            if not _in_frame(scene, cam, h)[0]:
+                continue
+            seen += 1
+            o = cam.matrix_world.translation
+            hit = scene.ray_cast(dg, o, (h - o).normalized(), distance=(h - o).length - 0.05)
+            other = _rig_owning(hit[4], rigset) if hit[0] else None
+            if other is not None and other is not r:
+                hidden += 1
+        if seen and hidden * 2 > seen:
+            errs.append(f"L77 {u}'s head is hidden behind another character on {hidden} of {seen} checked frames "
+                        f"(its tag reads as theirs)")
+    return errs
+
+
 def preflight(job, scene, cam, rigs, frames, report):
     """Release-gate guards that run BEFORE any frame renders (app/cuberton/LESSONS.md). Each one exists because
     an error shipped to review once; a failure stops the shot with the lesson id. CUBERTON_GATE=warn logs only."""
@@ -2636,6 +2694,10 @@ def preflight(job, scene, cam, rigs, frames, report):
                     im = c.active_material.node_tree.nodes.get("Image Texture").image if c.active_material else None
                     if im is None or not im.size[0]:
                         errs.append(f"L52 tag {t.name[4:]}: card image missing")
+    # L77 (part 2 gate 01): every named cast member reads. Its waist is in frame (shot 14 showed the blank Guest as
+    # two legs cut by the top edge) and its head isn't hidden behind another character (shot 2: the Guest stood
+    # straight behind Joe, so its empty tag floated by Joe's hair and read as his)
+    errs += cast_reads(job, scene, cam, rigs, frames)
     # L10 the character a beat names is on screen: Joe must be in frame for his tag flicker
     if job.get("joe_tag_flicker") is not None and "narrator_extra" in rigs:
         if not _in_frame(scene, cam, head_point(rigs["narrator_extra"], top=True), 0.03)[0]:

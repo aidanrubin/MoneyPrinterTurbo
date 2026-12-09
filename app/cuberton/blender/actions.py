@@ -18,7 +18,7 @@ R = math.radians
 
 ACTION_NAMES = ("idle", "idle_still", "deadpan_idle", "walk_cycle", "turn_head_left", "turn_head_right", "look_down", "look_up",
                 "point", "shrug", "wave", "talk_gesture", "sleep", "sit", "jump", "fall_over", "pet", "hold_item",
-                "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit",
+                "lift_overhead", "place_on", "write_ticket", "snip", "knit", "dice_wag", "dice_ears_up", "dice_sit", "dice_sat",
                 "nod", "talk", "run", "cheer", "stare", "lean_in", "clap", "flip_book", "drop", "hands_up", "walk_by",
                 "peek", "flex", "lift_reps", "shrug_loop", "hop", "circle_jump", "sit_still", "slow_look_up", "stand_still",
                 "hop_travel", "wander", "jump_once", "stand_breathe", "sniff", "pat_arms", "look_around", "sip_mug")
@@ -62,6 +62,7 @@ def _pb(rig, name):
 
 
 LOOK_UP_PITCH, LOOK_UP_EASE_S = 25.0, 0.67  # L65: degrees; 20 frames at 30 fps
+SIT_SETTLE_S, SIT_PITCH = 0.35, 18.0  # L77: Dice sits down on camera (s, degrees; the Body bone moves the whole mesh, so no drop)
 
 
 def _key_rot(rig, bone, frame, x=0.0, y=0.0, z=0.0):
@@ -464,8 +465,16 @@ def apply(rig, act: str, start: int, end: int, fps: int, seed: int = 0):
     elif a == "dice_wag":
         _loop(rig, "Body", start, end, 0.25, [{"z": 7}, {"z": -7}], fps)
         _bob(rig, start, end, fps, 0.08, 0.5, "Body")
+    elif a == "dice_sat":  # already sitting (a later shot of the same sit): held tilt, breath and head drift
+        _hold(rig, "Body", start, end, x=-SIT_PITCH)
+        _loop_smooth(rig, "Head", start, end, 2.4, [{"x": 0, "z": 0}, {"x": -4, "z": 3}], fps)
     elif a == "dice_sit":  # L69: sitting, with a slow breath and a small head drift (a held pose froze him, L1)
-        _hold(rig, "Body", start, end, x=-18)
+        # L77 (part 2 gate 01): a sit that starts already held never reads as "sat down", least of all from the front.
+        # Dice now settles from standing: the body tips back over SIT_SETTLE_S, then holds
+        s1 = min(end, start + max(2, int(round(SIT_SETTLE_S * fps))))
+        _key_rot(rig, "Body", start, x=0)
+        _key_rot(rig, "Body", s1, x=-SIT_PITCH)
+        _key_rot(rig, "Body", end, x=-SIT_PITCH)
         _loop_smooth(rig, "Head", start, end, 2.4, [{"x": 0, "z": 0}, {"x": -4, "z": 3}], fps)
     elif a == "lean_in":
         _key_rot(rig, "Torso", start)

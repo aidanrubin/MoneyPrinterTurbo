@@ -111,7 +111,7 @@
       0.0
      ],
      "g_empty": [
-      0.8,
+      1.35,
       2.5,
       0.0
      ]
@@ -682,17 +682,29 @@
      }
     ],
     "bg_crowd": 0,
-    "shot": "CLOSE-UP",
+    "shot": "DICE LOW",
     "camera": "creep",
     "creep_per_s": 0.03,
-    "lens": 65,
     "cast": [
      "dog",
      "guest#empty"
     ],
     "focus": "dog",
     "light": "morning",
-    "action": "Dice looking up at the Guest",
+    "action": "Dice sniffs the Guest, then sits beside it on the mat (p2 gate 01)",
+    "cam": {
+     "loc": [
+      -0.6,
+      -3.4,
+      1.1
+     ],
+     "target": [
+      -3.3,
+      2.0,
+      1.8
+     ],
+     "lens": 24
+    },
     "guest_pos": {
      "dog": [
       -2.9,
@@ -705,11 +717,23 @@
       0.0
      ]
     },
+    "guest_face": {
+     "dog": [
+      -4.0,
+      2.3
+     ]
+    },
     "actions": [
      {
       "who": "dog",
+      "act": "sniff",
+      "start": 0,
+      "end": 0.35
+     },
+     {
+      "who": "dog",
       "act": "dice_sit",
-      "start": 0
+      "start": 0.35
      },
      {
       "who": "g_empty",
@@ -717,6 +741,7 @@
       "start": 0
      }
     ],
+    "grade_ev": -0.3,
     "dur": 2.694
    }
   ],
@@ -1724,7 +1749,7 @@
      },
      {
       "who": "dog",
-      "act": "dice_sit",
+      "act": "dice_sat",
       "start": 0
      },
      {
@@ -1795,7 +1820,7 @@
      },
      {
       "who": "dog",
-      "act": "dice_sit",
+      "act": "dice_sat",
       "start": 0
      }
     ],
@@ -1850,7 +1875,7 @@
      },
      {
       "who": "dog",
-      "act": "dice_sit",
+      "act": "dice_sat",
       "start": 0
      }
     ],
@@ -2243,7 +2268,7 @@
      },
      {
       "who": "dog",
-      "act": "dice_sit",
+      "act": "dice_sat",
       "start": 0
      }
     ],
