@@ -2468,7 +2468,9 @@ def joe_colour_px(scene, cam, jr, frame):
             continue
         name = _hit_material(dg, hit).upper()
         # the face decal covers the whole front of the head; its cheeks are printed skin
-        if (key == "hoodie_px" and "C9A27A" in name) or (key == "skin_px" and ("SKIN" in name or "FACE" in name)):
+        # L83b (shot 21): only the face counts as skin. From behind, the back of the head sits in the same light as
+        # the hoodie's back, so the ratio means nothing there; a shot with no face visible skips the ratio check
+        if (key == "hoodie_px" and "C9A27A" in name) or (key == "skin_px" and "FACE" in name):
             out[key] = {"frame": frame, "x": round(p.x, 4), "y": round(1 - p.y, 4)}
     return out
 
@@ -2526,6 +2528,13 @@ def preflight(job, scene, cam, rigs, frames, report):
                 if near and (not inside or crop > 0) and not (0.05 + crop <= p.y <= 0.95 - crop and 0.05 <= p.x <= 0.95):
                     if 0.0 <= p.x <= 1.0 and p.y > 0.95 - crop:
                         errs.append(f"L8 frame {f}: tag {t.name[4:]} cropped at the top (y {p.y:.2f})")
+                # L85 (p2 gate 05, shot 12): the centre test passed a card whose top edge was past the 95% line
+                elif near and 0.05 <= p.x <= 0.95:
+                    top = max((world_to_camera_view(scene, cam, c.matrix_world @ Vector(v)).y
+                               for c in parts if c.type == "MESH" for v in c.bound_box), default=p.y)
+                    if top > 0.95 - crop:
+                        errs.append(f"L85 frame {f}: tag {t.name[4:]} top edge at {1 - top:.2f} from the top "
+                                    f"(inside 5% needed)")
         for t in tags:  # L19 (gate A3): a tag never sits on the caption band or over a face
             if not any(not c.hide_render for c in t.children):
                 continue
