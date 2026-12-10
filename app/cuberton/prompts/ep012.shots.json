@@ -215,13 +215,13 @@
     "cam": {
      "loc": [
       1.5,
-      12.5,
+      13.5,
       0.6
      ],
      "target": [
       1.5,
       4.0,
-      1.0
+      2.4
      ],
      "lens": 28
     },
@@ -593,7 +593,7 @@
      "target": [
       -4.8,
       2.2,
-      0.6
+      1.3
      ],
      "lens": 24
     },
@@ -867,7 +867,8 @@
    {
     "plate": "clock_nine",
     "shot": "INSERT",
-    "camera": "locked",
+    "camera": "creep",
+    "creep_per_s": 0.03,
     "lens": 50,
     "cast": [],
     "props": [],
@@ -1136,6 +1137,7 @@
     ],
     "focus": "narrator_extra",
     "light": "night",
+    "grade_ev": 1.7,
     "action": "the reflection's head and its EMPTY tag",
     "cam": {
      "loc": [
@@ -1192,7 +1194,8 @@
     "props": [],
     "bg_crowd": 0,
     "shot": "HIGH ANGLE",
-    "camera": "locked",
+    "camera": "creep",
+    "creep_per_s": 0.03,
     "cast": [],
     "light": "night",
     "cam": {
@@ -1272,7 +1275,8 @@
     "props": [],
     "bg_crowd": 0,
     "shot": "HIGH ANGLE",
-    "camera": "locked",
+    "camera": "creep",
+    "creep_per_s": 0.03,
     "cast": [],
     "light": "night",
     "cam": {
@@ -1856,7 +1860,8 @@
     ],
     "bg_crowd": 0,
     "shot": "MEDIUM",
-    "camera": "locked",
+    "camera": "creep",
+    "creep_per_s": 0.03,
     "lens": 32,
     "orbit": [
      70,
